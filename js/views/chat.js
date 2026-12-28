@@ -24,7 +24,6 @@ export default {
     page.append(composer);
     const title = head.querySelector('.vh-t');
     const right = head.querySelector('.vh-r');
-    right.append(h('button.glass', { 'aria-label': '角色', onclick: () => push(CharEdit, { id: c.id }) }, icon('more')));
 
     ta.addEventListener('input', () => { ta.style.height = 'auto'; ta.style.height = Math.min(120, ta.scrollHeight) + 'px'; send.disabled = !ta.value.trim(); });
     ta.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && matchMedia('(pointer:fine)').matches) { e.preventDefault(); doSend(); } });
@@ -61,7 +60,6 @@ export default {
         t('heart', c.mode === 'offline' ? '回线上' : '见面', toggleMode),
         t('mail', '转账', transfer),
         t('orbit', '发动态', async () => { toast('他在想发什么…'); try { await postMoment(c); toast('他发了一条动态'); } catch (e) { toast(e.message); } }),
-        t('spark', '记忆', () => push(MemoryView, { charId: c.id })),
         t('refresh', '重回', regenerate),
         t('phone', '语音通话', () => toast('语音通话还没接上，需要先在设置里配置语音 API'), true),
         t('tool', '工具箱', () => toast('工具箱待接：之后可接天气、搜索、MCP'), true),
@@ -307,7 +305,7 @@ export const ChatTab = {
       const c = await activeChar(); if (!alive) return;
       if (!c) {
         ctx.head.querySelector('.vh-t').replaceChildren(h('b', {}, 'eve'), h('small', {}, 'nobody here yet'));
-        el.append(h('div.empty', { style: { marginTop: '18vh' } }, h('b', {}, '这里还空着'), '先让他住进来吧。', h('div.btns', {}, h('button.btn.dark', { onclick: async () => { const { CharEdit } = await import('./character.js'); push(CharEdit, {}); } }, icon('plus', 18), '新建角色'))));
+        el.append(h('div.empty', { style: { marginTop: '18vh' } }, h('b', {}, '这里还空着')));
         ctx.entry.reload = () => window.__eveGo && window.__eveGo('chat');
         return;
       }

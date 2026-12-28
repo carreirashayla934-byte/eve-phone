@@ -28,8 +28,8 @@ export default {
       if (tab === 'candidate' && !cnt.candidate) tab = cnt.total ? 'long' : 'candidate';
       seg.replaceChildren(...TABS.map(([k, n]) => h('button' + (tab === k ? '.on' : ''), { onclick: () => { tab = k; draw(); } }, `${n} ${cnt[k] || ''}`)));
       const rows = await mem.list(charId, tab);
-      if (!rows.length) { list.replaceChildren(h('div.empty', {}, h('b', {}, '还没有东西'), HINT[tab])); return; }
-      list.replaceChildren(h('p.note', {}, HINT[tab]), h('section.group-card.glass', {}, ...rows.map(m => h('div.mem', {},
+      if (!rows.length) { list.replaceChildren(h('div.empty', {}, h('b', {}, '还没有东西'))); return; }
+      list.replaceChildren(h('section.group-card.glass', {}, ...rows.map(m => h('div.mem', {},
         h('div.t', {}, m.text, h('small', {}, [fmtTime(m.createdAt), m.from, m.hits ? `想起 ${m.hits} 次` : '', m.conflict ? `像：「${m.conflict.slice(0, 16)}」` : ''].filter(Boolean).join(' · '))),
         h('div.a', {},
           tab === 'candidate' ? h('button', { 'aria-label': '记住', onclick: async () => { await mem.approve(m, 'long'); toast('已放进长期记忆'); draw(); } }, icon('check', 18)) : null,

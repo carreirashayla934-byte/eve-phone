@@ -85,7 +85,7 @@ export function confirmBox(text, okText = '确定', danger = false) {
 }
 
 // form helpers
-export function field(label, input, hint) { return h('label.field', {}, h('span.fl', {}, label), input, hint ? h('span.fh', {}, hint) : null); }
+export function field(label, input, hint) { return h('label.field', {}, h('span.fl', {}, label), input, null); }
 export const input = (v = '', ph = '', type = 'text') => h('input.in', { value: v, placeholder: ph, type });
 export const area = (v = '', ph = '', rows = 4) => h('textarea.in', { placeholder: ph, rows, value: v });
 export function toggle(on, onchange) {

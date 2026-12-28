@@ -27,7 +27,7 @@ export const ApiList = {
           row('chat', '聊天用', name(bind.chat), () => pickBind('chat', list, draw)),
           row('spark', '整理记忆用', bind.summary ? name(bind.summary) : '跟随聊天', () => pickBind('summary', list, draw)),
           row('doc', '使用的预设', bind.preset || 'default', async () => pickPreset(draw))),
-        h('p.note', {}, '密钥只存在这台设备的浏览器里，不会上传到任何地方；导出备份时默认不带密钥。'),
+
       );
     };
     entry.reload = draw; draw();
@@ -105,7 +105,7 @@ export const MaskEdit = {
       const f = { name: input(m.name || '', '他怎么称呼你'), cap1: input(m.cap1 || '', '你的头像旁第一行'), cap2: input(m.cap2 || '', '第二行（英文花体）'), persona: area(m.persona || '', '你是谁、你们是什么关系、他应该知道的关于你的事……', 7) };
       const avEl = async () => { const u = m.avatar ? await blobUrl(m.avatar) : ''; const d = h('div.av.lg'); if (u) d.style.backgroundImage = `url(${u})`; else d.textContent = (m.name || '我').slice(0, 1); return d; };
       const avBtn = h('button', { style: { margin: '8px auto 0', display: 'flex' }, onclick: async () => { const file = await pickImage(); if (!file) return; try { m.avatar = await saveBlob(await shrinkImage(file, 512)); avBtn.replaceChildren(await avEl()); toast('头像已更换，记得保存'); } catch (e) { toast('换头像失败：' + (e.message || e)); } } }, await avEl());
-      box.append(avBtn, h('p.note', { style: { textAlign: 'center' } }, '点头像更换'),
+      box.append(avBtn,
         card(field('你的名字', f.name), field('头像旁·第一行', f.cap1), field('头像旁·第二行', f.cap2)),
         card(field('你的设定', f.persona, '会作为「你的面具」放进预设。不同的面具可以是不同的你。')),
         h('div.btns', {},
@@ -128,20 +128,18 @@ export const SettingsHome = {
       const num = (k, label, unit) => { const i = h('input.in', { type: 'number', value: ax[k], min: 1, style: { width: '72px', textAlign: 'center', padding: '8px' } }); i.onchange = async () => { ax[k] = Math.max(1, +i.value || 1); await kvSet('anxious', ax); }; return h('div.kv', {}, h('span', {}, label), h('div', { style: { display: 'flex', alignItems: 'center', gap: '6px' } }, i, h('span', {}, unit))); };
       box.replaceChildren(
         h('div.section-t', { style: { marginTop: '4px' } }, 'Connection'),
-        listCard(row('link', 'API 配置', api ? `${api.name} · ${api.model || '未选模型'}` : '未连接，点这里添加', () => push(ApiList))),
+        listCard(row('link', 'API 配置', api ? `${api.name} · ${api.model || '未选模型'}` : '未连接', () => push(ApiList))),
         h('div.section-t', {}, 'Bilingual'),
         card(h('div.kv', {}, h('span', {}, '双语回复'), toggle(bi.on, async v => { bi.on = v; await kvSet('bilingual', bi); })),
-          h('p.note', { style: { margin: '4px 0 0' } }, '他用外语说话，每条下面带一行中文翻译。'), langSeg),
+          langSeg),
         h('div.section-t', {}, 'Anxious'),
         card(h('div.kv', {}, h('span', {}, '焦虑连发'), toggle(ax.on, async v => { ax.on = v; await kvSet('anxious', ax); })),
-          h('p.note', { style: { margin: '4px 0 0' } }, '你太久没回，他会按自己的性格连着发几条：追问、撒娇、生闷气或者假装不在意。'),
-          num('wait', '多久没回开始', '分钟'), num('count', '最多连发几轮', '轮')),
+                    num('wait', '多久没回开始', '分钟'), num('count', '最多连发几轮', '轮')),
         h('div.section-t', {}, 'Prompt'),
-        listCard(row('doc', '预设', '条目顺序 · 场景标签', () => push(PresetEditor)), row('regex', '正则美化', '只改显示', () => push(RegexList))),
-        h('div.section-t', {}, 'Look & Data'),
-        listCard(row('tune', '玻璃与壁纸', '折射 · 高光 · 波动 · 开屏', () => push(GlassTuner)), row('box', '备份与存储', '导出 · 导入 · 空间', () => push(BackupView)),
-          row('wave', '语音', '待接', () => toast('语音待接：下一版接入'), h('span.badge', {}, '待接'))),
-        h('p.note', { style: { textAlign: 'center', marginTop: '24px' } }, 'eve · v0.2 · 数据只在这台设备'));
+        listCard(row('doc', '预设', '', () => push(PresetEditor)), row('regex', '正则美化', '', () => push(RegexList))),
+        h('div.section-t', {}, 'Voice'),
+        listCard(row('wave', '语音', '', () => toast('语音待接'), h('span.badge', {}, '待接'))),
+        h('p.note', { style: { textAlign: 'center', marginTop: '24px' } }, 'eve · v0.3'));
     };
     entry.reload = draw; draw();
   },
@@ -171,8 +169,7 @@ export const PresetEditor = {
       });
       box.replaceChildren(
         h('div.section-t', {}, P.name.toUpperCase ? P.name : 'PRESET', h('button.btn.sm', { onclick: () => push(EntryEdit, { pid: P.id }) }, icon('plus', 16), '条目')),
-        h('section.group-card.glass', {}, ...rows),
-        h('p.note', {}, '◇ 是位置标记：角色描述、记忆、世界书、最近对话会在这些位置自动放进去。标签决定条目在哪个场景生效（聊天 / 线下 / 动态 / 日记，通用=全部）。从上到下就是发给模型的顺序。'));
+        h('section.group-card.glass', {}, ...rows));
     };
     async function move(i, d) { const j = i + d; if (j < 0 || j >= P.entries.length) return; [P.entries[i], P.entries[j]] = [P.entries[j], P.entries[i]]; await put('presets', P); draw(); }
     async function presetMenu() {
@@ -298,8 +295,7 @@ export const GlassTuner = {
       card(h('div.kv', {}, h('span', {}, '壁纸（自动转黑白）'), h('div', { style: { display: 'flex', gap: '8px' } },
         h('button.btn.sm', { onclick: async () => { const f = await pickImage(); if (!f) return; try { toast('处理中…'); const b = await shrinkImage(f, 1600); const id = await saveBlob(b); await kvSet('wallpaper', id); await setWallpaper(await blobUrl(id)); toast('壁纸已更换'); } catch (e) { toast('换壁纸失败：' + (e.message || e)); } } }, '更换'),
         h('button.btn.sm', { onclick: async () => { await kvSet('wallpaper', null); await setWallpaper(null); toast('已恢复默认壁纸'); } }, '默认'))),
-        h('div.kv', {}, h('span', {}, '开屏文字'), h('button.btn.sm', { onclick: async () => { const n = prompt('开屏显示的名字', await kvGet('splashName', 'eve')); if (n != null) { await kvSet('splashName', n); toast('下次打开生效'); } } }, '修改'))),
-      h('p.note', {}, '基线：折射 26 · 染白 0 · 模糊 0 · 边宽 25 · 高光 13 · 波动 15。像潮湿空气里的玻璃，不像奶白塑料。'));
+        h('div.kv', {}, h('span', {}, '开屏文字'), h('button.btn.sm', { onclick: async () => { const n = prompt('开屏显示的名字', await kvGet('splashName', 'eve')); if (n != null) { await kvSet('splashName', n); toast('下次打开生效'); } } }, '修改'))));
   },
 };
 
@@ -315,8 +311,7 @@ export const BackupView = {
       card(h('div.kv', {}, h('span', {}, '导出时包含 API 密钥'), toggle(false, v => { withKeys = v; })),
         h('div.btns', {}, h('button.btn.dark', { onclick: async () => { const d = await exportAll({ includeKeys: withKeys }); download(`eve-backup-${new Date().toISOString().slice(0, 10)}.json`, d); } }, '导出全部'),
           h('button.btn', { onclick: async () => { const j = await pickJson(); if (!j) return; if (!(await confirmBox('导入会覆盖这台设备上的全部数据，确定吗？', '覆盖导入', true))) return; try { await importAll(j); toast('导入完成，正在重启'); setTimeout(() => location.reload(), 800); } catch (e) { toast(e.message); } } }, '导入备份')),
-        info),
-      h('p.note', {}, '所有聊天、角色、记忆、图片都只存在这台设备的浏览器里。换手机、清理 Safari 数据、换网址之前，记得先导出。iPhone 用 Safari 打开后「分享 → 添加到主屏幕」体验最好。'));
+        info));
   },
 };
 

@@ -28,21 +28,20 @@ export default {
       for (const m of ms) {
         const on = m.id === am;
         mf.push(folder({ name: m.name || '未命名', photo: m.avatar ? await blobUrl(m.avatar) : '', letter: (m.name || '我').slice(0, 1), on, mark: on ? 'wearing' : '' },
-          async () => { if (!on) { await useMask(m.id); toast(`戴上了「${m.name || '未命名'}」`); } push(MaskEdit, { id: m.id }); }));
+          async () => { if (!on) await useMask(m.id); push(MaskEdit, { id: m.id }); }));
       }
       mf.push(addFolder('新面具', () => push(MaskEdit, { create: true })));
       const cf = [];
       for (const c of cs) {
         const on = ac?.id === c.id;
         cf.push(folder({ name: c.name, photo: await avatarUrl(c), letter: c.name.slice(0, 1), on, mark: on ? 'with you' : '' },
-          async () => { if (!on) { await setActive(c.id); toast(`现在和${c.name}说话`); } push(CharEdit, { id: c.id }); }));
+          async () => { if (!on) await setActive(c.id); window.__eveGo && window.__eveGo('persona'); }));
       }
-      cf.push(addFolder('新角色', () => push(CharEdit, {})));
       const note = t => h('span', { style: { fontFamily: 'var(--sans)', fontSize: '11px', letterSpacing: 0 } }, t);
       box.replaceChildren(
-        h('div.section-t', { style: { marginTop: '4px' } }, 'You', note('点开就换上')),
+        h('div.section-t', { style: { marginTop: '4px' } }, 'You'),
         h('div.folders', {}, ...mf),
-        h('div.section-t', { style: { marginTop: '28px' } }, 'With', note('点开就和他说话')),
+        h('div.section-t', { style: { marginTop: '28px' } }, 'With'),
         h('div.folders', {}, ...cf));
     };
     entry.reload = draw; draw();

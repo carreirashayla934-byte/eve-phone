@@ -256,3 +256,6 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:22px;heigh
 .fd.open .ph2{transform:translateY(-20%) rotate(6deg)}
 .fd.add .bk{background:linear-gradient(180deg,#d9d9dd,#c9c9ce)}
 .fd.add .ic{color:rgba(40,40,44,.45);font-family:var(--sans);font-size:30px;font-weight:300}
+/* no explanatory copy: empty states show only their title */
+.empty{font-size:0}.empty b{font-size:var(--f-lg)}.empty .btns{font-size:var(--f-md)}
+.fh{display:none}

@@ -41,11 +41,9 @@ async function openDrawer() {
   const mask = hh('div.mask');
   const item = (ic, t, fn) => hh('button', { onclick: () => { close(); setTimeout(fn, 200); } }, icon(ic, 20), t);
   const d = hh('aside.drawer.glass', {},
-    hh('div.me', {}, av, hh('div', {}, hh('b', {}, m.name || '还没有名字'), hh('small', {}, m.cap2 || 'this is me'))),
+    hh('div.me', {}, av, hh('div', {}, hh('b', {}, m.name || '还没有名字'), hh('small', {}, m.cap2 || ''))),
     hh('div.dl', {},
       item('plus', '新建角色', () => push(CharEdit, {})),
-      item('user', '我的资料', () => push(MaskEdit, {})),
-      item('mask', '新面具', () => push(MaskEdit, { create: true })),
       hh('div.lab', {}, 'Mine'),
       item('image', '壁纸与玻璃', () => push(GlassTuner)),
       item('box', '备份与存储', () => push(BackupView))),
