@@ -63,7 +63,8 @@ export function go(i) { activeTab = i; push(TABS[i].view, {}, { root: true }); d
 window.__eveGo = (id) => go(TABS.findIndex(t => t.id === id));
 
 function buildDock() {
-  const dock = h('nav.dock.glass', { id: 'dock' }, h('span.sel'));
+  const BEND = 14; // px the bar's ends dip below its middle
+  const dock = h('nav.dock.glass', { id: 'dock', 'data-bend': BEND }, h('span.sel'));
   const tabs = TABS.map((t, i) => {
     const b = t.id === 'chat' ? h('button.mid', { 'aria-label': t.label }, h('span.dav')) : h('button', { 'aria-label': t.label }, icon(t.icon, 24));
     dock.append(b); return b;
@@ -76,6 +77,7 @@ function buildDock() {
     dav.style.backgroundImage = u ? `url(${u})` : ''; dav.textContent = u ? '' : (c?.name || 'e').slice(0, 1);
   };
   paintAv(); document.addEventListener('route', paintAv);
+  tabs.forEach((b, i) => { const t = (i + .5) / tabs.length * 2 - 1; b.style.setProperty('--dy', (BEND * t * t).toFixed(1) + 'px'); });
   const cap = h('div.cap.glass.off');
   document.body.append(dock, cap);
   const sel = dock.querySelector('.sel');
@@ -113,12 +115,13 @@ function buildDock() {
     const kl = liftT ? 900 : 700, cl = liftT ? 48 : 46; liftV += (kl * (liftT - lift) - cl * liftV) * dt; lift += liftV * dt;
     if (!dragging) stretch += (Math.min(.15, Math.abs(vx) / 800 * .15) - stretch) * .25;
     const g = geo(), u = Math.max(0, Math.min(1.15, lift));
-    const restW = g.slot, restH = g.d.height - 8;
+    const restW = g.slot, restH = 62 - 8;
     const w = (restW + 18 * u) * (1 + stretch * u);
-    const hh = (restH + (g.d.height + 14 - restH) * u) * (1 - 1.4 * stretch * u);
-    sel.style.width = restW + 'px'; sel.style.transform = `translateX(${x - g.d.left - 4 - restW / 2}px)`; sel.style.opacity = u > .25 ? 0 : 1;
+    const hh = (restH + (62 + 14 - restH) * u) * (1 - 1.4 * stretch * u);
+    sel.style.width = restW + 'px'; const tt = Math.max(-1, Math.min(1, (x - g.d.left - g.d.width / 2) / (g.d.width / 2))); const dy = BEND * tt * tt;
+    sel.style.transform = `translate(${x - g.d.left - 4 - restW / 2}px,${dy}px)`; sel.style.opacity = u > .25 ? 0 : 1;
     const away = dock.classList.contains('away');
-    if (u > .02 && !away) { cap.classList.remove('off'); cap.style.width = w + 'px'; cap.style.height = hh + 'px'; cap.style.transform = `translate(${x - w / 2}px,${g.d.top + g.d.height / 2 - hh / 2}px)`; }
+    if (u > .02 && !away) { cap.classList.remove('off'); cap.style.width = w + 'px'; cap.style.height = hh + 'px'; cap.style.transform = `translate(${x - w / 2}px,${g.d.top + 35 + dy - hh / 2}px)`; }
     else cap.classList.add('off');
     tabs.forEach((t, i) => t.classList.toggle('mag', u > .4 && Math.abs(g.centers[i] - x) < g.slot * .5));
     requestAnimationFrame(step);

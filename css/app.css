@@ -24,7 +24,8 @@ svg.i.on-dark{stroke:url(#icgw)}
 svg.i .acc{stroke-width:1.4}
 .btn.dark svg.i,.send svg.i,.toast svg.i{stroke:#fff}
 input,textarea,select{font:inherit;color:inherit}
-#bgc,#glc{position:fixed;inset:0;width:100%;height:100%;display:block}
+#bgc,#glc{position:fixed;left:0;top:0;width:100%;height:100%;height:100lvh;display:block}
+#lvh{position:fixed;left:0;top:0;width:1px;height:100vh;height:100lvh;visibility:hidden;pointer-events:none}
 #bgc{z-index:0}#glc{z-index:1;pointer-events:none}
 #root{position:fixed;inset:0;z-index:2}
 html{background:#f5f5f6}
@@ -382,17 +383,23 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:22px;heigh
 .tk-io{flex:1;min-width:0;color:var(--ink-3);font-family:var(--mono);font-size:10px}.tk-io i{font-style:normal;color:var(--ink-2)}
 .tk-req b{font-weight:700;font-variant-numeric:tabular-nums}.tk-req b small{font-weight:400;color:var(--ink-3)}
 
-/* ===== dock v3: bowed thick-glass bar, icons only, avatar in the middle, lit capsule (after user ref IMG_2684) ===== */
-.dock{height:70px;width:min(400px,calc(100% - 28px));padding:6px;border-radius:44px 44px 40px 40px / 40px 40px 34px 34px;
-  box-shadow:inset 0 2px 1px rgba(255,255,255,.95),inset 0 -4px 8px rgba(0,0,0,.07),inset 0 0 0 .5px rgba(255,255,255,.7),0 14px 30px -10px rgba(0,0,0,.22),0 2px 4px rgba(0,0,0,.05)}
-.dock button{gap:0;font-size:0;color:var(--ink-2)}
-.dock .sel{top:6px;bottom:6px;left:6px;border-radius:30px;
-  background:linear-gradient(180deg,rgba(255,255,255,.55),rgba(255,255,255,.25));
-  box-shadow:inset 0 1px 0 rgba(255,255,255,.9),inset 0 -2px 5px rgba(0,0,0,.06),0 2px 6px rgba(0,0,0,.06)}
-.dock .sel::after{content:"";position:absolute;right:16%;top:-5px;width:18px;height:18px;border-radius:50%;
-  background:radial-gradient(circle at 40% 35%,#fff 0 35%,rgba(255,255,255,.65) 55%,rgba(255,255,255,0) 72%);filter:blur(.4px);
-  box-shadow:0 0 10px 3px rgba(255,255,255,.75)}
+/* ===== dock v3: bowed bar shape only (ends dip, ref IMG_2684), icons only, avatar in the middle; material stays the liquid glass ===== */
+.dock{height:76px;width:min(400px,calc(100% - 28px));padding:4px;border-radius:34px;bottom:calc(var(--safe-b) + 6px)}
+.dock button{gap:0;font-size:0;color:var(--ink-2);height:62px;align-self:start;transform:translateY(var(--dy,0px))}
+.dock button.mag{transform:translateY(var(--dy,0px)) scale(1.14)}
+.dock .sel{top:4px;bottom:auto;height:62px}
 .dock .dav{width:46px;height:46px;border-radius:50%;background:linear-gradient(160deg,#fff,#d6d6da) center/cover;display:grid;place-items:center;
-  font-family:var(--serif);font-size:18px;color:var(--ink-3);box-shadow:0 4px 10px rgba(0,0,0,.16),inset 0 0 0 1.5px rgba(255,255,255,.9);transform:translateY(-3px);transition:transform .3s var(--ease),box-shadow .3s}
-.dock button.mid.on .dav{transform:translateY(-6px) scale(1.06);box-shadow:0 6px 14px rgba(0,0,0,.2),0 0 0 2px rgba(255,255,255,.95),0 0 0 3.5px rgba(0,0,0,.75)}
-.cap{border-radius:32px}
+  font-family:var(--serif);font-size:18px;color:var(--ink-3);box-shadow:0 3px 8px rgba(0,0,0,.14);transition:transform .3s var(--ease),box-shadow .3s}
+.dock button.mid.on .dav{transform:scale(1.06);box-shadow:0 4px 10px rgba(0,0,0,.18),0 0 0 1.5px rgba(255,255,255,.9),0 0 0 2.5px rgba(0,0,0,.7)}
+
+/* Nucleo glass icons */
+svg.i.gi{stroke:none;fill:none;overflow:visible}
+/* two-tone duo: ink back shape + pale front shape; flips on dark wallpaper */
+svg.i.gi .b{fill:#a2a2a8}svg.i.gi .f{fill:#1d1d20}
+svg.i.gi.on-dark .b{fill:#85858c}svg.i.gi.on-dark .f{fill:#fff}
+
+.tints{display:flex;gap:8px;align-items:center}
+.tint{width:26px;height:26px;border-radius:50%;box-shadow:inset 0 0 0 1px rgba(255,255,255,.7),0 1px 3px rgba(0,0,0,.15);position:relative;overflow:hidden}
+.tint.on{box-shadow:0 0 0 2px #fff,0 0 0 3.5px var(--ink)}
+.tint.custom{background:conic-gradient(#d9b3b8,#d8bf94,#a9b8a0,#9fb4cc,#c3b4d6,#d9b3b8)}
+.tint.custom input{position:absolute;inset:0;opacity:0;width:100%;height:100%}

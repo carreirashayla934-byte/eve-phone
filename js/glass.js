@@ -5,7 +5,7 @@ export const DEFAULTS = { refract: 26, tint: 0, blur: 0, edge: 25, shine: 13, wo
 const MAX = 24;
 const P = { ...DEFAULTS };
 let bgc, bx, glc, gl, prog, tex, U = {}, W = 0, H = 0, DPR = 1, wallImg = null, dirty = true, ok = false;
-const rectArr = new Float32Array(MAX * 4), radArr = new Float32Array(MAX);
+const rectArr = new Float32Array(MAX * 4), radArr = new Float32Array(MAX), bendArr = new Float32Array(MAX);
 
 export function setParams(p) { Object.assign(P, p); }
 export function params() { return { ...P }; }
@@ -85,9 +85,11 @@ function drawBgInner() {
 const VS = `attribute vec2 a;void main(){gl_Position=vec4(a,0.,1.);}`;
 const FS = `precision highp float;
 uniform sampler2D uBg;uniform vec2 uRes;uniform float uDpr,uT;
-uniform vec4 uRect[${MAX}];uniform float uRad[${MAX}];uniform int uN;
+uniform vec4 uRect[${MAX}];uniform float uRad[${MAX}];uniform float uBend[${MAX}];uniform int uN;
 uniform float uRefract,uTint,uBlur,uEdge,uShine,uWobble;
-float roundBox(vec2 p,vec2 b,float r){vec2 q=abs(p)-b+r;return length(max(q,0.))+min(max(q.x,q.y),0.)-r;}
+float roundBox0(vec2 p,vec2 b,float r){vec2 q=abs(p)-b+r;return length(max(q,0.))+min(max(q.x,q.y),0.)-r;}
+float K=0.;
+float roundBox(vec2 p,vec2 b,float r){float t=clamp(p.x/b.x,-1.2,1.2);p.y-=K*t*t;return roundBox0(p,b,r);}
 vec3 bg(vec2 px){return texture2D(uBg,clamp(px/uRes,0.,1.)).rgb;}
 vec3 bgBlur(vec2 px,float r){if(r<.5)return bg(px);vec3 c=vec3(0.);float w=0.;
  for(int i=-2;i<=2;i++)for(int j=-2;j<=2;j++){vec2 o=vec2(float(i),float(j))*r*.5;float k=exp(-dot(o,o)/(r*r));c+=bg(px+o)*k;w+=k;}return c/w;}
@@ -95,7 +97,7 @@ void main(){
  vec2 p=vec2(gl_FragCoord.x,uRes.y-gl_FragCoord.y);
  vec3 col=bg(p);float shadow=0.;
  for(int i=0;i<${MAX};i++){ if(i>=uN)break;
-  vec4 R=uRect[i];vec2 c=R.xy+R.zw*.5;vec2 b=R.zw*.5;float rad=min(uRad[i],min(b.x,b.y));
+  vec4 R=uRect[i];K=uBend[i];vec2 c=R.xy+R.zw*.5;vec2 b=R.zw*.5;c.y-=K*.5;b.y-=K*.5;float rad=min(uRad[i],min(b.x,b.y));
   float d=roundBox(p-c,b,rad);
   if(d>0.){shadow=max(shadow,exp(-d/(16.*uDpr))*.085*smoothstep(-b.y,b.y*1.2,p.y-c.y+b.y*.4));continue;}
   vec2 n=normalize(vec2(roundBox(p-c+vec2(1.,0.),b,rad)-roundBox(p-c-vec2(1.,0.),b,rad),roundBox(p-c+vec2(0.,1.),b,rad)-roundBox(p-c-vec2(0.,1.),b,rad))+1e-5);
@@ -135,11 +137,16 @@ function collect() {
     const st = getComputedStyle(el);
     if (st.visibility === 'hidden' || st.display === 'none' || +st.opacity < .05) continue;
     rectArr.set([r.left * DPR, r.top * DPR, r.width * DPR, r.height * DPR], n * 4);
-    radArr[n] = (parseFloat(st.borderTopLeftRadius) || 0) * DPR; n++;
+    radArr[n] = (parseFloat(st.borderTopLeftRadius) || 0) * DPR; bendArr[n] = (+el.dataset.bend || 0) * DPR; n++;
   }
   return n;
 }
-function resize() { DPR = Math.min(devicePixelRatio || 1, 2); W = innerWidth; H = innerHeight; if (glc) { glc.width = W * DPR; glc.height = H * DPR; } drawBg(); }
+let probe = null;
+function fullH() {
+  if (!probe) { probe = document.createElement('div'); probe.id = 'lvh'; document.body.append(probe); }
+  return Math.max(innerHeight, document.documentElement.clientHeight, probe.offsetHeight || 0, screen.height && matchMedia('(display-mode: standalone)').matches ? screen.height : 0);
+}
+function resize() { DPR = Math.min(devicePixelRatio || 1, 2); W = innerWidth; H = fullH(); for (const c of [bgc, glc]) if (c) c.style.height = H + 'px'; if (glc) { glc.width = W * DPR; glc.height = H * DPR; } drawBg(); }
 const t0 = performance.now();
 function frame() {
   if (ok && !document.hidden) {
@@ -147,7 +154,7 @@ function frame() {
     const n = collect();
     gl.viewport(0, 0, glc.width, glc.height);
     gl.uniform1i(U.uBg, 0); gl.uniform2f(U.uRes, glc.width, glc.height); gl.uniform1f(U.uDpr, DPR); gl.uniform1f(U.uT, (performance.now() - t0) / 1000);
-    gl.uniform4fv(U.uRect, rectArr); gl.uniform1fv(U.uRad, radArr); gl.uniform1i(U.uN, n);
+    gl.uniform4fv(U.uRect, rectArr); gl.uniform1fv(U.uRad, radArr); gl.uniform1fv(U.uBend, bendArr); gl.uniform1i(U.uN, n);
     gl.uniform1f(U.uRefract, P.refract); gl.uniform1f(U.uTint, P.tint); gl.uniform1f(U.uBlur, P.blur);
     gl.uniform1f(U.uEdge, P.edge); gl.uniform1f(U.uShine, P.shine); gl.uniform1f(U.uWobble, P.wobble);
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
@@ -162,7 +169,7 @@ export function initGlass(bgCanvas, glCanvas) {
     prog = gl.createProgram(); gl.attachShader(prog, sh(gl.VERTEX_SHADER, VS)); gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, FS)); gl.linkProgram(prog); gl.useProgram(prog);
     const buf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, buf); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
     const a = gl.getAttribLocation(prog, 'a'); gl.enableVertexAttribArray(a); gl.vertexAttribPointer(a, 2, gl.FLOAT, false, 0, 0);
-    ['uBg', 'uRes', 'uDpr', 'uT', 'uRect', 'uRad', 'uN', 'uRefract', 'uTint', 'uBlur', 'uEdge', 'uShine', 'uWobble'].forEach(k => U[k] = gl.getUniformLocation(prog, k));
+    ['uBg', 'uRes', 'uDpr', 'uT', 'uRect', 'uRad', 'uBend', 'uN', 'uRefract', 'uTint', 'uBlur', 'uEdge', 'uShine', 'uWobble'].forEach(k => U[k] = gl.getUniformLocation(prog, k));
     tex = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, tex);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);

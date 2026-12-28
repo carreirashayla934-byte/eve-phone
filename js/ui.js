@@ -63,9 +63,29 @@ function ensureDefs() {
   document.body.prepend(d);
 }
 
+import GI from './glass-icons.js';
+let giN = 0;
+// colour themes for glass icons: back shape gradient (b1→b2) + frosted front (f1→f2)
+export const ICON_TINTS = {
+  silver: ['月银', '#c9ccd3', '#6e727c', '#ffffffcc', '#e6e8ecaa'],
+  graphite: ['石墨', '#575757', '#151515', '#E3E3E599', '#BBBBC099'],
+  mist: ['雾蓝', '#9fb4cc', '#3f5670', '#f1f5fa cc'.replace(' ', ''), '#cfd9e5aa'],
+  rose: ['烟粉', '#d9b3b8', '#7d4f57', '#fbf2f3cc', '#ead3d6aa'],
+  moss: ['苔绿', '#a9b8a0', '#4b5a44', '#f3f6f1cc', '#d5ddd0aa'],
+  amber: ['琥珀', '#d8bf94', '#7a5a2c', '#fbf6edcc', '#ebdcc2aa'],
+};
+export function setIconTint(k, custom) {
+  const t = ICON_TINTS[k] || (custom ? ['', custom, shade(custom, -.55), '#ffffffcc', '#eeeeeeaa'] : ICON_TINTS.silver);
+  const r = document.documentElement.style;
+  r.setProperty('--nc-gradient-1-color-1', t[1]); r.setProperty('--nc-gradient-1-color-2', t[2]);
+  r.setProperty('--nc-gradient-2-color-1', t[3]); r.setProperty('--nc-gradient-2-color-2', t[4]);
+}
+function shade(hex, f) { const n = parseInt(hex.slice(1, 7), 16); const c = [n >> 16, n >> 8 & 255, n & 255].map(v => Math.round(f < 0 ? v * (1 + f) : v + (255 - v) * f)); return '#' + c.map(v => v.toString(16).padStart(2, '0')).join(''); }
+const LINE_ONLY = new Set(['back', 'chev', 'plus', 'close', 'check', 'up', 'down', 'more', 'menu', 'send']);
 export function icon(name, size = 22) {
   const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
   s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('class', 'i'); s.setAttribute('width', size); s.setAttribute('height', size);
+  if (GI[name] && !LINE_ONLY.has(name)) { s.setAttribute('class', 'i gi'); s.innerHTML = GI[name]; return s; }
   ensureDefs();
   s.innerHTML = (P[name] || '') + (size >= 20 && !NO_ACCENT.has(name) ? ACCENT : ''); return s;
 }
