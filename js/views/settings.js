@@ -1,4 +1,4 @@
-import { h, icon, push, pop, toast, field, input, area, toggle, confirmBox, sheet, pickImage, shrinkImage } from '../ui.js';
+import { h, icon, push, pop, toast, field, input, area, toggle, confirmBox, sheet, pickImage, pickFile, shrinkImage } from '../ui.js';
 import { all, get, put, del, uid, kvGet, kvSet, exportAll, importAll, usage, saveBlob, blobUrl } from '../db.js';
 import { listModels, testProfile } from '../api.js';
 import { MARKERS, SCENES, defaultPreset } from '../prompt.js';
@@ -289,5 +289,5 @@ export function download(name, obj) {
   const a = h('a', { href: URL.createObjectURL(b), download: name }); document.body.append(a); a.click(); setTimeout(() => a.remove(), 100);
 }
 export function pickJson() {
-  return new Promise(res => { const i = h('input', { type: 'file', accept: '.json,application/json' }); i.onchange = async () => { try { res(JSON.parse(await i.files[0].text())); } catch { toast('文件不是有效的 JSON'); res(null); } }; i.click(); });
+  return pickFile('.json,application/json').then(async f => { if (!f) return null; try { return JSON.parse(await f.text()); } catch { toast('文件不是有效的 JSON'); return null; } });
 }

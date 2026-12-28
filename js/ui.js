@@ -93,11 +93,22 @@ export function toggle(on, onchange) {
   t.onclick = (e) => { e.preventDefault(); e.stopPropagation(); t.classList.toggle('on'); onchange && onchange(t.classList.contains('on')); };
   return t;
 }
-export function pickImage() {
-  return new Promise(res => { const i = h('input', { type: 'file', accept: 'image/*' }); i.onchange = () => res(i.files[0] || null); i.click(); });
+// iOS Safari only fires `change` reliably when the input is in the document
+export function pickFile(accept) {
+  return new Promise(res => {
+    const i = h('input', { type: 'file', accept, style: { position: 'fixed', left: '-9999px', opacity: '0' } });
+    document.body.append(i);
+    let done = false;
+    const finish = (f) => { if (done) return; done = true; res(f); setTimeout(() => i.remove(), 1000); };
+    i.addEventListener('change', () => finish(i.files[0] || null));
+    i.addEventListener('cancel', () => finish(null));
+    i.click();
+  });
 }
+export const pickImage = () => pickFile('image/*');
 export async function shrinkImage(file, max = 640) {
-  const im = new Image(); im.src = URL.createObjectURL(file); await im.decode();
+  const im = new Image(); im.src = URL.createObjectURL(file);
+  await new Promise((ok, bad) => { if (im.complete && im.naturalWidth) ok(); im.onload = ok; im.onerror = () => bad(new Error('图片读取失败，换一张试试')); });
   const s = Math.min(1, max / Math.max(im.width, im.height));
   const c = h('canvas', { width: Math.round(im.width * s), height: Math.round(im.height * s) });
   c.getContext('2d').drawImage(im, 0, 0, c.width, c.height);

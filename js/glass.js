@@ -13,7 +13,8 @@ export function markDirty() { dirty = true; }
 export function supported() { return ok; }
 export async function setWallpaper(blob) {
   if (!blob) { wallImg = null; drawBg(); return; }
-  const im = new Image(); im.src = URL.createObjectURL(blob); await im.decode().catch(() => {});
+  const im = new Image(); im.src = URL.createObjectURL(blob);
+  await new Promise(ok => { if (im.complete && im.naturalWidth) ok(); im.onload = ok; im.onerror = ok; });
   wallImg = im; drawBg();
 }
 
@@ -27,9 +28,14 @@ function drawBg() {
   if (wallImg && wallImg.width) {
     const s = Math.max(W / wallImg.width, H / wallImg.height);
     bx.fillStyle = '#f5f5f6'; bx.fillRect(0, 0, W, H);
-    bx.filter = 'grayscale(1) contrast(.92) brightness(1.06)';
     bx.drawImage(wallImg, (W - wallImg.width * s) / 2, (H - wallImg.height * s) / 2, wallImg.width * s, wallImg.height * s);
-    bx.filter = 'none'; dirty = true; return;
+    // grayscale by hand (Safari lacks ctx.filter)
+    try {
+      const d = bx.getImageData(0, 0, bgc.width, bgc.height), p = d.data;
+      for (let i = 0; i < p.length; i += 4) { let y = .299 * p[i] + .587 * p[i + 1] + .114 * p[i + 2]; y = 128 + (y - 128) * .92 + 10; p[i] = p[i + 1] = p[i + 2] = y < 0 ? 0 : y > 255 ? 255 : y; }
+      bx.putImageData(d, 0, 0);
+    } catch (e) { /* tainted canvas: keep color */ }
+    dirty = true; return;
   }
   const g = bx.createLinearGradient(0, 0, W, H); g.addColorStop(0, '#fcfcfd'); g.addColorStop(1, '#ececee');
   bx.fillStyle = g; bx.fillRect(0, 0, W, H);
