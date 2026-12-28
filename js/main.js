@@ -64,7 +64,18 @@ window.__eveGo = (id) => go(TABS.findIndex(t => t.id === id));
 
 function buildDock() {
   const dock = h('nav.dock.glass', { id: 'dock' }, h('span.sel'));
-  const tabs = TABS.map((t, i) => { const b = h('button', {}, icon(t.icon, 22), t.label); dock.append(b); return b; });
+  const tabs = TABS.map((t, i) => {
+    const b = t.id === 'chat' ? h('button.mid', { 'aria-label': t.label }, h('span.dav')) : h('button', { 'aria-label': t.label }, icon(t.icon, 24));
+    dock.append(b); return b;
+  });
+  // center tab shows who you're talking to
+  const dav = dock.querySelector('.dav');
+  const paintAv = async () => {
+    const { activeChar, avatarUrl } = await import('./store.js');
+    const c = await activeChar(); const u = c ? await avatarUrl(c) : '';
+    dav.style.backgroundImage = u ? `url(${u})` : ''; dav.textContent = u ? '' : (c?.name || 'e').slice(0, 1);
+  };
+  paintAv(); document.addEventListener('route', paintAv);
   const cap = h('div.cap.glass.off');
   document.body.append(dock, cap);
   const sel = dock.querySelector('.sel');
