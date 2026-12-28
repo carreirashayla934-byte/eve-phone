@@ -1,0 +1,272 @@
+import { h, icon, push, toast, sheet, confirmBox, field, input } from '../ui.js';
+import { char, saveChar, messages, addMessage, updateMessage, removeMessage, avatarUrl, applyRegex, kvGet } from '../store.js';
+import { build, fmtTime } from '../prompt.js';
+import { complete, profileFor } from '../api.js';
+import * as mem from '../memory.js';
+import { CharEdit } from './character.js';
+import MemoryView from './memory.js';
+import { postMoment } from './moments.js';
+
+const GAP_SEP = 10 * 60 * 1000, GAP_RUN = 3 * 60 * 1000;
+
+export default {
+  id: 'chat', cls: 'chat',
+  title: '', 
+  render(el, { charId }, { head, page, entry }) {
+    let c, mask, list = [], busy = false, timer = null, abort = null;
+    const msgs = h('div.msgs');
+    el.append(msgs);
+    const ta = h('textarea', { rows: 1, placeholder: '说点什么…', enterkeyhint: 'send' });
+    const send = h('button.send', { 'aria-label': '发送', disabled: true }, icon('send', 20));
+    const plus = h('button', { 'aria-label': '更多' }, icon('plus'));
+    const tools = h('div.tools');
+    const composer = h('div.composer', {}, h('div.bar.glass', {}, plus, ta, send), tools);
+    page.append(composer);
+    const title = head.querySelector('.vh-t');
+    const right = head.querySelector('.vh-r');
+    right.append(h('button.glass', { 'aria-label': '角色', onclick: () => push(CharEdit, { id: c.id }) }, icon('more')));
+
+    ta.addEventListener('input', () => { ta.style.height = 'auto'; ta.style.height = Math.min(120, ta.scrollHeight) + 'px'; send.disabled = !ta.value.trim(); });
+    ta.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && matchMedia('(pointer:fine)').matches) { e.preventDefault(); doSend(); } });
+    send.onclick = doSend;
+    plus.onclick = () => tools.classList.toggle('show');
+
+    let ready = Promise.resolve();
+    function load() { ready = doLoad(); return ready; }
+    async function doLoad() {
+      c = await char(charId); mask = await kvGet('mask', { name: '' });
+      if (!c) { toast('角色不存在'); return; }
+      page.classList.toggle('offline', c.mode === 'offline');
+      title.replaceChildren(...[h('b', {}, c.name), h('small', {}, c.subtitle || (c.mode === 'offline' ? 'face to face' : 'always online')),
+        c.mood ? h('span.modechip', {}, c.mood) : null].filter(Boolean));
+      buildTools();
+      list = await messages(c.id);
+      if (!list.length && c.greeting && !c.greeted) {
+        c.greeted = true; await saveChar(c);
+        for (const line of c.greeting.split('\n').filter(Boolean)) list.push(await addMessage({ charId: c.id, role: 'assistant', content: line, mode: c.mode || 'online' }));
+      }
+      await renderAll();
+      scrollEnd(false);
+    }
+
+    function buildTools() {
+      const t = (ic, label, fn, pending) => h('button', { onclick: () => { tools.classList.remove('show'); fn(); } }, h('span.ic.cglass', {}, icon(ic)), label);
+      tools.replaceChildren(
+        t('heart', c.mode === 'offline' ? '回线上' : '见面', toggleMode),
+        t('mail', '转账', transfer),
+        t('orbit', '发动态', async () => { toast('他在想发什么…'); try { await postMoment(c); toast('他发了一条动态'); } catch (e) { toast(e.message); } }),
+        t('spark', '记忆', () => push(MemoryView, { charId: c.id })),
+        t('refresh', '重回', regenerate),
+        t('phone', '语音通话', () => toast('语音通话还没接上，需要先在设置里配置语音 API'), true),
+        t('tool', '工具箱', () => toast('工具箱待接：之后可接天气、搜索、MCP'), true),
+        t('trash', '清空', clearAll),
+      );
+    }
+
+    // ---------- rendering ----------
+    let avatarC = '', avatarU = '';
+    async function renderAll() {
+      avatarC = await avatarUrl(c); avatarU = mask.avatar ? await (await import('../db.js')).blobUrl(mask.avatar) : '';
+      const frag = document.createDocumentFragment();
+      let prev = null;
+      for (const m of list) { frag.append(await node(m, prev)); prev = m; }
+      msgs.replaceChildren(frag);
+      linkRails();
+    }
+    function av(isMe) {
+      const u = isMe ? avatarU : avatarC; const d = h('div.av.sm');
+      if (u) d.style.backgroundImage = `url(${u})`; else d.textContent = ((isMe ? mask.name : c.name) || '·').slice(0, 1);
+      return d;
+    }
+    function actsHtml(txt) {
+      // （动作） or *动作* → action font
+      const esc = s => s.replace(/[&<>]/g, x => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[x]));
+      return esc(txt).replace(/（([^）]*)）|\(([^)]*)\)|\*([^*]+)\*/g, (_, a, b, d) => `<span class="act">${a ?? b ?? d}</span>`);
+    }
+    async function node(m, prev) {
+      const frag = document.createDocumentFragment();
+      if (!prev || m.at - prev.at > GAP_SEP) frag.append(h('div.tsep', {}, fmtTime(m.at)));
+      if (m.kind === 'sys') { frag.append(sysNote(m)); return frag; }
+      const isMe = m.role === 'user';
+      if (m.mode === 'offline') {
+        const paras = (await applyRegex(m.content, 'offline')).split('\n').filter(Boolean);
+        const box = h('div.scene' + (isMe ? '.me' : '.cglass'), { 'data-id': m.id });
+        if (!prev || prev.role !== m.role || prev.mode !== 'offline') box.append(h('span.nm', {}, isMe ? (mask.name || 'you') : (c.enName || c.name)));
+        for (const p of paras) box.append(h('p', { html: actsHtml(p) }));
+        bindPress(box, m); frag.append(box); return frag;
+      }
+      const run = prev && prev.role === m.role && prev.kind !== 'sys' && prev.mode !== 'offline' && m.at - prev.at < GAP_RUN;
+      const row = h('div.m' + (isMe ? '.me' : ''), { 'data-id': m.id, 'data-role': m.role });
+      if (!run) row.append(h('div.who', {}, av(isMe), h('div.caps', {},
+        h('div.cap1', {}, isMe ? (mask.cap1 || mask.name || '我') : (c.cap1 || c.name)),
+        h('div.cap2', {}, isMe ? (mask.cap2 || '') : (c.cap2 || c.enName || '')))));
+      row.append(h('div.rail', {}, h('i')));
+      if (m.kind === 'ticket') {
+        const [amt, note] = (m.content || '').split('|');
+        row.append(h('div.ticket', {}, h('div.amt', {}, h('small', {}, '¥'), amt || '0'), h('div.tn', {}, note || (isMe ? '给你的' : '拿去花')), h('div.ts', {}, isMe ? 'TRANSFER · SENT' : 'TRANSFER · FOR YOU')));
+      } else {
+        const b = h('div.b' + (isMe ? '' : '.cglass'));
+        b.innerHTML = (await applyRegex(m.content, 'chat'));
+        if (!/<[a-z][\s\S]*>/i.test(b.innerHTML)) b.textContent = await applyRegex(m.content, 'chat');
+        if (m.failed) b.classList.add('fail');
+        row.append(b);
+      }
+      bindPress(row, m);
+      frag.append(row); return frag;
+    }
+    function sysNote(m) {
+      const n = h('div.sysn', { 'data-id': m.id }, m.content);
+      if (m.memId) {
+        n.append(h('span.acts', {},
+          h('button', { onclick: async () => { const r = (await mem.list(c.id, 'candidate')).find(x => x.id === m.memId); if (r) await mem.approve(r, 'long'); m.content = '已记住：' + m.content.replace(/^他想记住：/, ''); delete m.memId; await updateMessage(m); n.replaceWith(sysNote(m)); toast('已放进长期记忆'); } }, '记住'),
+          h('button', { onclick: async () => { await mem.remove(m.memId); await removeMessage(m.id); n.remove(); } }, '忽略')));
+      }
+      if (m.retry) n.append(h('span.acts', {}, h('button', { onclick: () => { removeMessage(m.id); n.remove(); list = list.filter(x => x.id !== m.id); reply(); } }, '重试')));
+      return n;
+    }
+    function linkRails() {
+      const rows = [...msgs.querySelectorAll('.m')];
+      rows.forEach((r, i) => {
+        const nx = r.nextElementSibling, pv = r.previousElementSibling;
+        r.classList.toggle('cont-down', !!(nx && nx.classList.contains('m') && nx.dataset.role === r.dataset.role && !nx.querySelector('.who')));
+        r.classList.toggle('cont-up', !!(pv && pv.classList.contains('m') && pv.dataset.role === r.dataset.role && !r.querySelector('.who')));
+      });
+    }
+    function scrollEnd(smooth = true) { requestAnimationFrame(() => el.scrollTo({ top: el.scrollHeight, behavior: smooth ? 'smooth' : 'auto' })); }
+    function bindPress(node, m) {
+      let t = null;
+      const start = () => { t = setTimeout(() => menu(m), 480); };
+      const end = () => clearTimeout(t);
+      node.addEventListener('touchstart', start, { passive: true }); node.addEventListener('touchend', end); node.addEventListener('touchmove', end, { passive: true });
+      node.addEventListener('contextmenu', e => { e.preventDefault(); menu(m); });
+    }
+    function menu(m) {
+      const s = sheet(null, h('div.group-card', { style: { marginTop: 0 } },
+        h('button.row', { onclick: () => { navigator.clipboard?.writeText(m.content); toast('已复制'); s.close(); } }, icon('doc'), h('div.t', {}, h('b', {}, '复制'))),
+        h('button.row', { onclick: () => { s.close(); edit(m); } }, icon('edit'), h('div.t', {}, h('b', {}, '编辑'))),
+        m.role === 'assistant' ? h('button.row', { onclick: async () => { s.close(); await mem.add(c.id, 'long', m.content, { from: '手动' }); toast('已存进长期记忆'); } }, icon('spark'), h('div.t', {}, h('b', {}, '记住这句'))) : null,
+        h('button.row', { onclick: async () => { s.close(); await removeMessage(m.id); list = list.filter(x => x.id !== m.id); renderAll(); } }, icon('trash'), h('div.t', {}, h('b', {}, '删除')))));
+    }
+    function edit(m) {
+      const i = h('textarea.in', { value: m.content, rows: 4 });
+      const s = sheet('编辑消息', i, { actions: [h('button.btn.ghost', { onclick: () => s.close() }, '取消'), h('button.btn.dark', { onclick: async () => { m.content = i.value; await updateMessage(m); s.close(); renderAll(); } }, '保存')] });
+    }
+
+    // ---------- sending ----------
+    async function doSend() {
+      const v = ta.value.trim(); if (!v) return;
+      await ready;
+      ta.value = ''; ta.style.height = 'auto'; send.disabled = true;
+      const lines = c.mode === 'offline' ? [v] : v.split('\n').filter(Boolean);
+      for (const line of lines) {
+        const m = await addMessage({ charId: c.id, role: 'user', content: line, mode: c.mode || 'online' });
+        const prev = list[list.length - 1]; list.push(m); msgs.append(await node(m, prev));
+      }
+      linkRails(); scrollEnd();
+      // wait a beat so several quick messages get one reply, like a real person reading
+      clearTimeout(timer); timer = setTimeout(reply, c.mode === 'offline' ? 300 : 1400);
+    }
+    async function transfer() {
+      const a = input('', '金额', 'number'), n = input('', '备注（可不填）');
+      const s = sheet('转账', h('div', {}, field('金额', a), field('备注', n)), { actions: [h('button.btn.ghost', { onclick: () => s.close() }, '取消'), h('button.btn.dark', { onclick: async () => {
+        if (!a.value) return; s.close();
+        const m = await addMessage({ charId: c.id, role: 'user', kind: 'ticket', content: `${a.value}|${n.value}` });
+        const prev = list[list.length - 1]; list.push(m); msgs.append(await node(m, prev)); linkRails(); scrollEnd();
+        clearTimeout(timer); timer = setTimeout(reply, 1200);
+      } }, '转给他')] });
+    }
+    async function toggleMode() {
+      c.mode = c.mode === 'offline' ? 'online' : 'offline'; await saveChar(c);
+      const m = await addMessage({ charId: c.id, role: 'system', kind: 'sys', system: true, content: c.mode === 'offline' ? '—— 你们见面了 ——' : '—— 回到手机上 ——' });
+      list.push(m); await load();
+    }
+    async function clearAll() {
+      if (!(await confirmBox('清空和他的全部聊天记录？记忆会保留。', '清空', true))) return;
+      for (const m of list) await removeMessage(m.id);
+      list = []; renderAll();
+    }
+    async function regenerate() {
+      while (list.length && list[list.length - 1].role === 'assistant') { const m = list.pop(); await removeMessage(m.id); }
+      await renderAll(); reply();
+    }
+    function historyFor() {
+      return list.filter(m => !m.summarized && m.kind !== 'sys').slice(-24).map(m => ({
+        role: m.role === 'user' ? 'user' : 'assistant',
+        content: m.kind === 'ticket' ? `[转账 ¥${m.content.split('|')[0]} ${m.content.split('|')[1] || ''}]` : m.content,
+      }));
+    }
+
+    async function reply() {
+      if (busy) return; busy = true;
+      const scene = c.mode === 'offline' ? 'offline' : 'chat';
+      const hist = historyFor();
+      // the newest user turns become `input`, the rest stays as history
+      let input = '';
+      while (hist.length && hist[hist.length - 1].role === 'user') input = hist.pop().content + (input ? '\n' + input : '');
+      const typing = h('div.m', { 'data-role': 'assistant' }, h('div.rail', {}, h('i')), h('div.b.cglass.typing', {}, h('span'), h('span'), h('span')));
+      const typingScene = h('div.scene.cglass', {}, h('p', { html: '<span class="act">……</span>' }));
+      msgs.append(scene === 'offline' ? typingScene : typing); scrollEnd();
+      const shown = []; let lastPrev = list[list.length - 1];
+      const emitLine = async (line) => {
+        const r = await handleSpecial(line); if (r === null) return;
+        const m = await addMessage({ charId: c.id, role: 'assistant', content: r.content, kind: r.kind, mode: c.mode || 'online' });
+        list.push(m); shown.push(m);
+        const n = await node(m, lastPrev); lastPrev = m;
+        (scene === 'offline' ? typingScene : typing).before(n); linkRails(); scrollEnd();
+        await new Promise(r => setTimeout(r, scene === 'offline' ? 60 : Math.min(900, 280 + line.length * 28)));
+      };
+      try {
+        const p = await profileFor('chat');
+        const { messages: prompt } = await build({ scene, char: c, history: hist, input });
+        abort = new AbortController();
+        let done = 0; let queue = Promise.resolve();
+        const full = await complete(p, prompt, { signal: abort.signal, onDelta: (txt) => {
+          if (scene === 'offline') return; // offline renders as one block at the end
+          const parts = txt.split('\n');
+          while (done < parts.length - 1) { const ln = parts[done++].trim(); if (ln) queue = queue.then(() => emitLine(ln)); }
+        } });
+        await queue;
+        if (scene === 'offline') {
+          const body = full.split('\n').map(s => s.trim()).filter(Boolean);
+          const specials = body.filter(l => /^\[(心情|记住|动态)\]/.test(l));
+          for (const s of specials) await handleSpecial(s);
+          const text = body.filter(l => !/^\[(心情|记住|动态)\]/.test(l)).join('\n');
+          if (text) await emitLine(text);
+        } else {
+          const rest = full.split('\n').slice(done).map(s => s.trim()).filter(Boolean);
+          for (const ln of rest) await emitLine(ln);
+        }
+        if (!shown.length) throw new Error('他没有回复（返回为空），换个模型或重试');
+        mem.maybeSummarize(c, mask.name || '我', s => toast(s)).catch(() => {});
+      } catch (e) {
+        if (e.name !== 'AbortError') {
+          const m = await addMessage({ charId: c.id, role: 'system', kind: 'sys', system: true, content: '没有收到回复：' + e.message, retry: true });
+          list.push(m); (scene === 'offline' ? typingScene : typing).before(sysNote(m));
+        }
+      } finally {
+        typing.remove(); typingScene.remove(); busy = false; abort = null; scrollEnd();
+      }
+    }
+    // special lines: [心情] [记住] [动态] [转账]
+    async function handleSpecial(line) {
+      const mm = line.match(/^\[(心情|记住|动态|转账)\]\s*(.*)$/);
+      if (!mm) return { content: line };
+      const [, k, v] = mm;
+      if (k === '心情') { c.mood = v.slice(0, 8); await saveChar(c); title.querySelector('.modechip')?.remove(); title.append(h('span.modechip', {}, c.mood)); await mem.add(c.id, 'event', `心情变成了「${c.mood}」`); return null; }
+      if (k === '记住') {
+        const conflict = await mem.conflictOf(c.id, v);
+        const r = await mem.add(c.id, 'candidate', v, { from: '聊天', conflict: conflict?.text });
+        const m = await addMessage({ charId: c.id, role: 'system', kind: 'sys', system: true, content: '他想记住：' + v + (conflict ? '（和已有记忆有点像）' : ''), memId: r.id });
+        list.push(m); msgs.lastElementChild.before(sysNote(m)); return null;
+      }
+      if (k === '动态') { await postMoment(c, v); const m = await addMessage({ charId: c.id, role: 'system', kind: 'sys', system: true, content: '他发了一条动态' }); list.push(m); msgs.lastElementChild.before(sysNote(m)); return null; }
+      if (k === '转账') return { content: v.includes('|') ? v : v + '|', kind: 'ticket' };
+      return { content: line };
+    }
+
+    entry.reload = load;
+    load();
+    return () => { abort && abort.abort(); clearTimeout(timer); composer.remove(); };
+  },
+  onResume(body, params, entry) { entry.reload && entry.reload(); },
+};

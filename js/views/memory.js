@@ -1,0 +1,59 @@
+import { h, icon, toast, sheet, confirmBox, area } from '../ui.js';
+import { char, kvGet, kvSet } from '../store.js';
+import * as mem from '../memory.js';
+import { fmtTime } from '../prompt.js';
+
+const TABS = [['candidate', '待确认'], ['core', '核心'], ['long', '长期'], ['event', '事件流'], ['summary', '回顾']];
+const HINT = {
+  candidate: '他想记住、或整理旧对话时提出的事。点 ✓ 才会放进长期记忆；和已有记忆相似的会标出来，不会自动合并。',
+  core: '每次说话都会带上：你们是什么关系、绝对不能忘的事。',
+  long: '按话题召回：聊到相关的词时才会想起来。被想起越多次越靠前。',
+  event: '最近发生的事，按时间带上最新的十几条。',
+  summary: '旧对话被整理成的回顾。可以改，可以删。',
+};
+
+export default {
+  id: 'memory', title: '记忆', sub: 'memories',
+  render(el, { charId }, { head }) {
+    let tab = 'candidate';
+    head.querySelector('.vh-r').append(h('button.glass', { 'aria-label': '新增', onclick: () => editor() }, icon('plus')));
+    const seg = h('div.seg');
+    const list = h('div');
+    const box = h('div.wrap', {}, seg, list); el.append(box);
+    let c;
+    async function draw() {
+      c = c || await char(charId);
+      head.querySelector('.vh-t b').textContent = `${c?.name || ''}的记忆`;
+      const cnt = await mem.counts(charId);
+      if (tab === 'candidate' && !cnt.candidate) tab = cnt.total ? 'long' : 'candidate';
+      seg.replaceChildren(...TABS.map(([k, n]) => h('button' + (tab === k ? '.on' : ''), { onclick: () => { tab = k; draw(); } }, `${n} ${cnt[k] || ''}`)));
+      const rows = await mem.list(charId, tab);
+      if (!rows.length) { list.replaceChildren(h('div.empty', {}, h('b', {}, '还没有东西'), HINT[tab])); return; }
+      list.replaceChildren(h('p.note', {}, HINT[tab]), h('section.group-card.glass', {}, ...rows.map(m => h('div.mem', {},
+        h('div.t', {}, m.text, h('small', {}, [fmtTime(m.createdAt), m.from, m.hits ? `想起 ${m.hits} 次` : '', m.conflict ? `像：「${m.conflict.slice(0, 16)}」` : ''].filter(Boolean).join(' · '))),
+        h('div.a', {},
+          tab === 'candidate' ? h('button', { 'aria-label': '记住', onclick: async () => { await mem.approve(m, 'long'); toast('已放进长期记忆'); draw(); } }, icon('check', 18)) : null,
+          tab === 'long' ? h('button', { 'aria-label': '升为核心', onclick: async () => { m.layer = 'core'; await mem.update(m); toast('升为核心记忆'); draw(); } }, icon('up', 18)) : null,
+          h('button', { 'aria-label': '编辑', onclick: () => editor(m) }, icon('edit', 18)),
+          h('button', { 'aria-label': '删除', onclick: async () => { if (await confirmBox('删掉这条记忆？', '删除', true)) { await mem.remove(m.id); draw(); } } }, icon('trash', 18)))))),
+      tab === 'summary' ? h('div.btns', {}, h('button.btn', { onclick: settings }, '整理设置')) : null);
+    }
+    function editor(m) {
+      const t = area(m?.text || '', '写下要记住的事', 4);
+      let layer = m?.layer || (tab === 'candidate' ? 'long' : tab);
+      const lr = h('div.seg', { style: { marginTop: '12px' } }, ...TABS.filter(x => x[0] !== 'candidate').map(([k, n]) => { const b = h('button' + (layer === k ? '.on' : ''), { onclick: () => { layer = k; lr.querySelectorAll('button').forEach(x => x.classList.remove('on')); b.classList.add('on'); } }, n); return b; }));
+      const s = sheet(m ? '编辑记忆' : '新增记忆', h('div', {}, t, lr), { actions: [h('button.btn.ghost', { onclick: () => s.close() }, '取消'), h('button.btn.dark', { onclick: async () => {
+        if (!t.value.trim()) return;
+        if (m) { m.text = t.value.trim(); m.layer = layer; await mem.update(m); } else await mem.add(charId, layer, t.value, { from: '手写' });
+        s.close(); tab = layer; draw();
+      } }, '保存')] });
+    }
+    async function settings() {
+      const cf = await mem.cfg();
+      const f = (k, label) => { const i = h('input.in', { type: 'number', value: cf[k] }); i.onchange = () => { cf[k] = +i.value; }; return h('div.kv', {}, h('span', {}, label), h('div', { style: { width: '90px' } }, i)); };
+      const s = sheet('整理设置', h('div', {}, f('summarizeAfter', '未整理消息超过多少条开始整理'), f('keepRaw', '保留最近多少条原文'), f('recallTop', '每次最多想起几条长期记忆'), f('eventsShown', '带上多少条最近事件')),
+        { actions: [h('button.btn.dark', { onclick: async () => { await kvSet('memoryCfg', cf); s.close(); toast('已保存'); } }, '保存')] });
+    }
+    draw();
+  },
+};
