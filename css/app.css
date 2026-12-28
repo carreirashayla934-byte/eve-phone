@@ -17,14 +17,14 @@
   --safe-t:env(safe-area-inset-top);--safe-b:env(safe-area-inset-bottom);
 }
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
-html,body{height:100%;min-height:100dvh;background:var(--bg);color:var(--ink);font-family:var(--sans);font-size:var(--f-md);overflow:hidden;-webkit-font-smoothing:antialiased;-webkit-text-size-adjust:100%}
+html,body{height:100%;background:var(--bg);color:var(--ink);font-family:var(--sans);font-size:var(--f-md);overflow:hidden;-webkit-font-smoothing:antialiased;-webkit-text-size-adjust:100%}
 button{background:none;border:0;color:inherit;font:inherit;display:inline-flex;align-items:center;justify-content:center;cursor:pointer}
 svg.i{stroke:currentColor;fill:none;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;flex:none}
 input,textarea,select{font:inherit;color:inherit}
 #bgc,#glc{position:fixed;inset:0;width:100%;height:100%;display:block}
 #bgc{z-index:0}#glc{z-index:1;pointer-events:none}
 #root{position:fixed;inset:0;z-index:2}
-html{background:#f5f5f6}body{position:fixed;inset:0;width:100%}
+html{background:#f5f5f6}
 
 /* glass shell: optics come from WebGL, CSS only shapes it */
 .glass{position:relative;isolation:isolate;background:transparent;border:0}
@@ -259,3 +259,25 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:22px;heigh
 /* no explanatory copy: empty states show only their title */
 .empty{font-size:0}.empty b{font-size:var(--f-lg)}.empty .btns{font-size:var(--f-md)}
 .fh{display:none}
+
+/* ===== frosted glass — recipe from the user's own repo (lover: liquid.css / glass-tex.css) ===== */
+:root{
+  --lg-fill:rgba(48,54,62,.10);
+  --lg-surface:linear-gradient(#ffffff1c,#ffffff06 48%,#ffffff0e);
+  --lg-filter:blur(6px) saturate(120%);
+  --lg-edge:rgba(214,225,235,.20);
+  --lg-shadow:0 2px 7px rgba(0,0,0,.10),inset 0 .5px 0 rgba(255,255,255,.25),inset 0 -.5px 0 rgba(0,0,0,.10);
+  --ga:.5;--gb:18px;--gs:150%;
+}
+/* switch: off = frosted trough, on = black pill */
+.tg{background-color:var(--lg-fill);background-image:var(--lg-surface);-webkit-backdrop-filter:var(--lg-filter);backdrop-filter:var(--lg-filter);box-shadow:inset 0 0 0 1px var(--lg-edge),var(--lg-shadow)}
+.tg::before{display:none}
+.tg.on{background:#111;background-image:none;box-shadow:none}
+.tg i{background:#fff;box-shadow:0 2px 6px rgba(0,0,0,.18)}
+/* inputs */
+.in{background-color:var(--lg-fill);background-image:none;-webkit-backdrop-filter:var(--lg-filter);backdrop-filter:var(--lg-filter);box-shadow:inset 0 0 0 1px var(--lg-edge)}
+/* frosted surfaces (drawer, sheets, segmented) */
+.drawer,.sheet{background-color:rgba(255,255,255,var(--ga));background-image:linear-gradient(180deg,rgba(255,255,255,.35),rgba(255,255,255,0) 60%);
+  -webkit-backdrop-filter:blur(var(--gb)) saturate(var(--gs));backdrop-filter:blur(var(--gb)) saturate(var(--gs));
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.75),inset 0 0 0 .5px rgba(255,255,255,.5),0 8px 24px -14px rgba(0,0,0,.18)}
+.seg{background-color:var(--lg-fill);background-image:var(--lg-surface);-webkit-backdrop-filter:var(--lg-filter);backdrop-filter:var(--lg-filter);box-shadow:inset 0 0 0 1px var(--lg-edge),var(--lg-shadow)}
