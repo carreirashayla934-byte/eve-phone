@@ -19,10 +19,10 @@ export const ApiList = {
       const list = await kvGet('apiProfiles', []); const bind = await kvGet('binding', {});
       const name = id => list.find(x => x.id === id)?.name || (list[0] ? list[0].name + '（默认）' : '未设置');
       box.replaceChildren(
-        h('div.section-t', {}, 'PROFILES'),
+        h('div.section-t', {}, 'Profiles'),
         list.length ? listCard(...list.map(x => row('link', x.name, `${x.model || '未选模型'} · ${hostOf(x.url)}`, () => push(ApiEdit, { id: x.id })))) :
           h('div.empty', {}, h('b', {}, '还没有连接'), '填入接口地址、密钥和模型，就能让他开口说话。支持 DeepSeek、Kimi、智谱、硅基流动、OpenAI 等所有 OpenAI 兼容接口。', h('div.btns', {}, h('button.btn.dark', { onclick: () => push(ApiEdit, {}) }, '添加 API'))),
-        h('div.section-t', {}, 'BINDING'),
+        h('div.section-t', {}, 'Binding'),
         listCard(
           row('chat', '聊天用', name(bind.chat), () => pickBind('chat', list, draw)),
           row('spark', '整理记忆用', bind.summary ? name(bind.summary) : '跟随聊天', () => pickBind('summary', list, draw)),
@@ -96,19 +96,56 @@ export const ApiEdit = {
 /* ================= MASK ================= */
 export const MaskEdit = {
   id: 'mask', title: '面具', sub: 'who you are',
-  render(el) {
+  render(el, { id, create } = {}) {
     const box = h('div.wrap'); el.append(box);
     (async () => {
-      const m = await kvGet('mask', {});
+      const { masks, saveMask, useMask } = await import('../store.js');
+      const list = await masks(); const act = await kvGet('activeMask');
+      const m = create ? { name: '', persona: '' } : { ...(list.find(x => x.id === (id || act)) || list[0] || {}) };
       const f = { name: input(m.name || '', '他怎么称呼你'), cap1: input(m.cap1 || '', '你的头像旁第一行'), cap2: input(m.cap2 || '', '第二行（英文花体）'), persona: area(m.persona || '', '你是谁、你们是什么关系、他应该知道的关于你的事……', 7) };
       const avEl = async () => { const u = m.avatar ? await blobUrl(m.avatar) : ''; const d = h('div.av.lg'); if (u) d.style.backgroundImage = `url(${u})`; else d.textContent = (m.name || '我').slice(0, 1); return d; };
       const avBtn = h('button', { style: { margin: '8px auto 0', display: 'flex' }, onclick: async () => { const file = await pickImage(); if (!file) return; m.avatar = await saveBlob(await shrinkImage(file, 512)); avBtn.replaceChildren(await avEl()); } }, await avEl());
-      box.append(avBtn, h('p.note', { style: { textAlign: 'center' } }, '你的头像'),
+      box.append(avBtn, h('p.note', { style: { textAlign: 'center' } }, '点头像更换'),
         card(field('你的名字', f.name), field('头像旁·第一行', f.cap1), field('头像旁·第二行', f.cap2)),
-        card(field('你的设定', f.persona, '会作为「你的面具」放进预设。')),
-        h('div.btns', {}, h('button.btn.dark', { onclick: async () => { Object.assign(m, { name: f.name.value.trim(), cap1: f.cap1.value.trim(), cap2: f.cap2.value.trim(), persona: f.persona.value.trim() }); await kvSet('mask', m); toast('已保存'); pop(); } }, '保存')));
+        card(field('你的设定', f.persona, '会作为「你的面具」放进预设。不同的面具可以是不同的你。')),
+        h('div.btns', {},
+          !create && list.length > 1 ? h('button.btn.danger', { onclick: async () => { if (await confirmBox('删除这个面具？', '删除', true)) { const { removeMask } = await import('../store.js'); await removeMask(m.id); pop(); } } }, '删除') : null,
+          h('button.btn.dark', { onclick: async () => { Object.assign(m, { name: f.name.value.trim(), cap1: f.cap1.value.trim(), cap2: f.cap2.value.trim(), persona: f.persona.value.trim() }); await saveMask(m); if (create) await useMask(m.id); toast(create ? '已创建并戴上' : '已保存'); pop(); } }, create ? '创建并使用' : '保存')));
     })();
   },
+};
+
+/* ================= SETTINGS HOME (tab) ================= */
+export const SettingsHome = {
+  id: 'settings', title: '设置', sub: 'settings',
+  render(el, p, { entry }) {
+    const box = h('div.wrap'); el.append(box);
+    const draw = async () => {
+      const api = await (await import('../api.js')).profileFor('chat');
+      const bi = await kvGet('bilingual', { on: false, lang: '英语' });
+      const ax = await kvGet('anxious', { on: false, wait: 5, count: 3 });
+      const langSeg = h('div.seg', { style: { marginTop: '10px' } }, ...['英语', '韩语', '日语', '法语'].map(l => { const b = h('button' + (bi.lang === l ? '.on' : ''), { onclick: async () => { bi.lang = l; await kvSet('bilingual', bi); langSeg.querySelectorAll('button').forEach(x => x.classList.remove('on')); b.classList.add('on'); } }, l); return b; }));
+      const num = (k, label, unit) => { const i = h('input.in', { type: 'number', value: ax[k], min: 1, style: { width: '72px', textAlign: 'center', padding: '8px' } }); i.onchange = async () => { ax[k] = Math.max(1, +i.value || 1); await kvSet('anxious', ax); }; return h('div.kv', {}, h('span', {}, label), h('div', { style: { display: 'flex', alignItems: 'center', gap: '6px' } }, i, h('span', {}, unit))); };
+      box.replaceChildren(
+        h('div.section-t', { style: { marginTop: '4px' } }, 'Connection'),
+        listCard(row('link', 'API 配置', api ? `${api.name} · ${api.model || '未选模型'}` : '未连接，点这里添加', () => push(ApiList))),
+        h('div.section-t', {}, 'Bilingual'),
+        card(h('div.kv', {}, h('span', {}, '双语回复'), toggle(bi.on, async v => { bi.on = v; await kvSet('bilingual', bi); })),
+          h('p.note', { style: { margin: '4px 0 0' } }, '他用外语说话，每条下面带一行中文翻译。'), langSeg),
+        h('div.section-t', {}, 'Anxious'),
+        card(h('div.kv', {}, h('span', {}, '焦虑连发'), toggle(ax.on, async v => { ax.on = v; await kvSet('anxious', ax); })),
+          h('p.note', { style: { margin: '4px 0 0' } }, '你太久没回，他会按自己的性格连着发几条：追问、撒娇、生闷气或者假装不在意。'),
+          num('wait', '多久没回开始', '分钟'), num('count', '最多连发几轮', '轮')),
+        h('div.section-t', {}, 'Prompt'),
+        listCard(row('doc', '预设', '条目顺序 · 场景标签', () => push(PresetEditor)), row('regex', '正则美化', '只改显示', () => push(RegexList))),
+        h('div.section-t', {}, 'Look & Data'),
+        listCard(row('tune', '玻璃与壁纸', '折射 · 高光 · 波动 · 开屏', () => push(GlassTuner)), row('box', '备份与存储', '导出 · 导入 · 空间', () => push(BackupView)),
+          row('wave', '语音', '待接', () => toast('语音待接：下一版接入'), h('span.badge', {}, '待接'))),
+        h('p.note', { style: { textAlign: 'center', marginTop: '24px' } }, 'eve · v0.2 · 数据只在这台设备'));
+    };
+    entry.reload = draw; draw();
+  },
+  onResume(b, p, e) { e.reload && e.reload(); },
 };
 
 /* ================= PRESET ================= */

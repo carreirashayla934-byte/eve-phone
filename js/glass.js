@@ -2,7 +2,7 @@
 // WebGL defines light: one shared background source, resampled per element rect,
 // rounded-rect mask, full-surface refraction, low-frequency interior wave, UL/LR edge glint.
 export const DEFAULTS = { refract: 26, tint: 0, blur: 0, edge: 25, shine: 13, wobble: 15 };
-const MAX = 16;
+const MAX = 24;
 const P = { ...DEFAULTS };
 let bgc, bx, glc, gl, prog, tex, U = {}, W = 0, H = 0, DPR = 1, wallImg = null, dirty = true, ok = false;
 const rectArr = new Float32Array(MAX * 4), radArr = new Float32Array(MAX);

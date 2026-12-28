@@ -47,6 +47,12 @@ export default {
       }
       await renderAll();
       scrollEnd(false);
+      const lastReal = list.filter(m => m.kind !== 'sys').slice(-1)[0];
+      if (lastReal && lastReal.role === 'assistant') {
+        const ax = await kvGet('anxious', { on: false, wait: 5 });
+        if (ax.on && Date.now() - lastReal.at > ax.wait * 60000 && !lastReal.anxDone) { lastReal.anxDone = true; await updateMessage(lastReal); setTimeout(() => reply({ anxious: true }), 1200); }
+        else armAnxious();
+      }
     }
 
     function buildTools() {
@@ -106,8 +112,10 @@ export default {
         row.append(h('div.ticket', {}, h('div.amt', {}, h('small', {}, '¥'), amt || '0'), h('div.tn', {}, note || (isMe ? '给你的' : '拿去花')), h('div.ts', {}, isMe ? 'TRANSFER · SENT' : 'TRANSFER · FOR YOU')));
       } else {
         const b = h('div.b' + (isMe ? '' : '.cglass'));
-        b.innerHTML = (await applyRegex(m.content, 'chat'));
-        if (!/<[a-z][\s\S]*>/i.test(b.innerHTML)) b.textContent = await applyRegex(m.content, 'chat');
+        const [main, tr] = m.content.split(/\s*\/\/\s*/);
+        const shown = await applyRegex(tr != null && !isMe ? main : m.content, 'chat');
+        if (/<[a-z][\s\S]*>/i.test(shown)) b.innerHTML = shown; else b.textContent = shown;
+        if (tr != null && !isMe) b.append(h('span.tr', {}, tr));
         if (m.failed) b.classList.add('fail');
         row.append(b);
       }
@@ -157,6 +165,7 @@ export default {
       const v = ta.value.trim(); if (!v) return;
       await ready;
       ta.value = ''; ta.style.height = 'auto'; send.disabled = true;
+      clearTimeout(anxTimer); anxRound = 0;
       const lines = c.mode === 'offline' ? [v] : v.split('\n').filter(Boolean);
       for (const line of lines) {
         const m = await addMessage({ charId: c.id, role: 'user', content: line, mode: c.mode || 'online' });
@@ -196,7 +205,14 @@ export default {
       }));
     }
 
-    async function reply() {
+    let anxTimer = null, anxRound = 0;
+    async function armAnxious() {
+      clearTimeout(anxTimer);
+      const ax = await kvGet('anxious', { on: false, wait: 5, count: 3 });
+      if (!ax.on || anxRound >= ax.count || c.mode === 'offline') return;
+      anxTimer = setTimeout(() => reply({ anxious: true }), ax.wait * 60000);
+    }
+    async function reply(opt = {}) {
       if (busy) return; busy = true;
       const scene = c.mode === 'offline' ? 'offline' : 'chat';
       const hist = historyFor();
@@ -218,6 +234,14 @@ export default {
       try {
         const p = await profileFor('chat');
         const { messages: prompt } = await build({ scene, char: c, history: hist, input });
+        const bi = await kvGet('bilingual', { on: false, lang: '英语' });
+        if (bi.on && scene === 'chat') prompt.push({ role: 'system', content: `（双语模式：每条消息都写成「${bi.lang}原文 // 中文翻译」，特殊行除外。）` });
+        if (opt.anxious) {
+          const lastAt = list.filter(m => m.role === 'assistant').slice(-1)[0]?.at || Date.now();
+          const mins = Math.max(1, Math.round((Date.now() - lastAt) / 60000));
+          anxRound++;
+          prompt.push({ role: 'system', content: `（${mask.name || '对方'}已经${mins}分钟没回你了，这是你第${anxRound}次忍不住发消息。按你的性格再发 1~3 条：可以追问、撒娇、生闷气、担心，或者假装不在意。不要重复之前说过的话。）` });
+        }
         abort = new AbortController();
         let done = 0; let queue = Promise.resolve();
         const full = await complete(p, prompt, { signal: abort.signal, onDelta: (txt) => {
@@ -228,15 +252,16 @@ export default {
         await queue;
         if (scene === 'offline') {
           const body = full.split('\n').map(s => s.trim()).filter(Boolean);
-          const specials = body.filter(l => /^\[(心情|记住|动态)\]/.test(l));
+          const specials = body.filter(l => /^\[(心情|状态|记住|动态)\]/.test(l));
           for (const s of specials) await handleSpecial(s);
-          const text = body.filter(l => !/^\[(心情|记住|动态)\]/.test(l)).join('\n');
+          const text = body.filter(l => !/^\[(心情|状态|记住|动态)\]/.test(l)).join('\n');
           if (text) await emitLine(text);
         } else {
           const rest = full.split('\n').slice(done).map(s => s.trim()).filter(Boolean);
           for (const ln of rest) await emitLine(ln);
         }
         if (!shown.length) throw new Error('他没有回复（返回为空），换个模型或重试');
+        armAnxious();
         mem.maybeSummarize(c, mask.name || '我', s => toast(s)).catch(() => {});
       } catch (e) {
         if (e.name !== 'AbortError') {
@@ -249,10 +274,11 @@ export default {
     }
     // special lines: [心情] [记住] [动态] [转账]
     async function handleSpecial(line) {
-      const mm = line.match(/^\[(心情|记住|动态|转账)\]\s*(.*)$/);
+      const mm = line.match(/^\[(心情|状态|记住|动态|转账)\]\s*(.*)$/);
       if (!mm) return { content: line };
       const [, k, v] = mm;
       if (k === '心情') { c.mood = v.slice(0, 8); await saveChar(c); title.querySelector('.modechip')?.remove(); title.append(h('span.modechip', {}, c.mood)); await mem.add(c.id, 'event', `心情变成了「${c.mood}」`); return null; }
+      if (k === '状态') { c.doing = v.slice(0, 12); await saveChar(c); return null; }
       if (k === '记住') {
         const conflict = await mem.conflictOf(c.id, v);
         const r = await mem.add(c.id, 'candidate', v, { from: '聊天', conflict: conflict?.text });
@@ -266,7 +292,29 @@ export default {
 
     entry.reload = load;
     load();
-    return () => { abort && abort.abort(); clearTimeout(timer); composer.remove(); };
+    return () => { abort && abort.abort(); clearTimeout(timer); clearTimeout(anxTimer); composer.remove(); };
   },
   onResume(body, params, entry) { entry.reload && entry.reload(); },
+};
+
+// center tab: the chat with whoever is "with you" now
+export const ChatTab = {
+  id: 'chat-tab', cls: 'chat', title: '',
+  render(el, p, ctx) {
+    let cleanup = null, alive = true;
+    (async () => {
+      const { activeChar } = await import('../store.js');
+      const c = await activeChar(); if (!alive) return;
+      if (!c) {
+        ctx.head.querySelector('.vh-t').replaceChildren(h('b', {}, 'eve'), h('small', {}, 'nobody here yet'));
+        el.append(h('div.empty', { style: { marginTop: '18vh' } }, h('b', {}, '这里还空着'), '先让他住进来吧。', h('div.btns', {}, h('button.btn.dark', { onclick: async () => { const { CharEdit } = await import('./character.js'); push(CharEdit, {}); } }, icon('plus', 18), '新建角色'))));
+        ctx.entry.reload = () => window.__eveGo && window.__eveGo('chat');
+        return;
+      }
+      const Chat = (await import('./chat.js')).default;
+      cleanup = Chat.render(el, { charId: c.id }, ctx);
+    })();
+    return () => { alive = false; cleanup && cleanup(); };
+  },
+  onResume(b, p, e) { e.reload && e.reload(); },
 };

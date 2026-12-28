@@ -118,13 +118,14 @@ export async function shrinkImage(file, max = 640) {
 // ---- view stack ----
 // A view is {title, render(el, params) -> optional cleanup, header?:false}
 const stack = [];
-let root;
-export function initRouter(el) { root = el; }
+let root, openDrawer = null;
+export function initRouter(el, drawer) { root = el; openDrawer = drawer; }
 export function current() { return stack[stack.length - 1]; }
 export function push(view, params = {}, { replace = false, root: isRoot = false } = {}) {
-  const page = h('section.view' + (view.header === false ? '.root-view' : '') + (view.cls ? '.' + view.cls : ''), { 'data-v': view.id || '' });
+  const page = h('section.view' + (isRoot ? '.root-view' : '') + (view.cls ? '.' + view.cls : ''), { 'data-v': view.id || '' });
   const head = view.header === false ? null : h('header.vh', {},
-    h('button.vh-back.glass', { 'aria-label': '返回', onclick: () => pop() }, icon('back')),
+    isRoot ? h('button.vh-back.glass', { 'aria-label': '菜单', onclick: () => openDrawer && openDrawer() }, icon('menu'))
+      : h('button.vh-back.glass', { 'aria-label': '返回', onclick: () => pop() }, icon('back')),
     h('div.vh-t', {}, h('b', {}, view.title || ''), view.sub ? h('small', {}, view.sub) : null),
     h('div.vh-r'));
   const body = h('div.vb');

@@ -2,17 +2,22 @@ import { initGlass, setParams, setWallpaper } from './glass.js';
 import { initRouter, push, depth, h, icon } from './ui.js';
 import { ensureDefaults, kvGet } from './store.js';
 import { get } from './db.js';
-import Home from './views/home.js';
-import Chats from './views/chats.js';
-import Moments from './views/moments.js';
-import Me from './views/me.js';
+import Persona from './views/persona.js';
+import { ChatTab } from './views/chat.js';
+import Masks from './views/masks.js';
+import { WorldbookList, SettingsHome, MaskEdit, GlassTuner, BackupView } from './views/settings.js';
+import { CharEdit } from './views/character.js';
+import { h as hh, sheet } from './ui.js';
+import { blobUrl } from './db.js';
 
 const TABS = [
-  { id: 'home', label: '主页', view: Home, icon: 'spark' },
-  { id: 'chats', label: '对话', view: Chats, icon: 'chat' },
-  { id: 'moments', label: '动态', view: Moments, icon: 'orbit' },
-  { id: 'me', label: '我', view: Me, icon: 'user' },
+  { id: 'persona', label: '人设', view: Persona, icon: 'user' },
+  { id: 'world', label: '世界', view: { ...WorldbookList, title: '世界', sub: 'world book' }, icon: 'book' },
+  { id: 'chat', label: '聊天', view: ChatTab, icon: 'chat' },
+  { id: 'masks', label: '面具', view: Masks, icon: 'mask' },
+  { id: 'settings', label: '设置', view: SettingsHome, icon: 'gear' },
 ];
+const START = 2;
 
 async function boot() {
   const splash = runSplash();
@@ -20,14 +25,39 @@ async function boot() {
   await ensureDefaults();
   setParams(await kvGet('glass', {}));
   const wp = await kvGet('wallpaper'); if (wp) { const b = await get('blobs', wp); if (b) await setWallpaper(b.blob); }
-  initRouter(document.getElementById('root'));
+  initRouter(document.getElementById('root'), openDrawer);
   buildDock();
-  go(0);
+  go(START);
   splash.done();
   if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('./sw.js').catch(() => {});
 }
 
-let activeTab = 0, dockApi;
+let activeTab = START, dockApi;
+
+// left half drawer: new character + your own settings
+async function openDrawer() {
+  const m = await kvGet('mask', {});
+  const av = hh('div.av'); const u = m.avatar ? await blobUrl(m.avatar) : ''; if (u) av.style.backgroundImage = `url(${u})`; else av.textContent = (m.name || '我').slice(0, 1);
+  const mask = hh('div.mask');
+  const item = (ic, t, fn) => hh('button', { onclick: () => { close(); setTimeout(fn, 200); } }, icon(ic, 20), t);
+  const d = hh('aside.drawer.glass', {},
+    hh('div.me', {}, av, hh('div', {}, hh('b', {}, m.name || '还没有名字'), hh('small', {}, m.cap2 || 'this is me'))),
+    hh('div.dl', {},
+      item('plus', '新建角色', () => push(CharEdit, {})),
+      item('user', '我的资料', () => push(MaskEdit, {})),
+      item('mask', '新面具', () => push(MaskEdit, { create: true })),
+      hh('div.lab', {}, 'Mine'),
+      item('image', '壁纸与玻璃', () => push(GlassTuner)),
+      item('box', '备份与存储', () => push(BackupView))),
+    hh('div.foot', {}, 'eve, always here'));
+  const wrap = hh('div.drawer-wrap', {}, mask, d);
+  document.body.append(wrap);
+  requestAnimationFrame(() => wrap.classList.add('show'));
+  function close() { wrap.classList.remove('show'); setTimeout(() => wrap.remove(), 420); }
+  mask.onclick = close;
+  let x0 = null; d.addEventListener('touchstart', e => { x0 = e.touches[0].clientX; }, { passive: true });
+  d.addEventListener('touchend', e => { if (x0 != null && e.changedTouches[0].clientX - x0 < -50) close(); x0 = null; });
+}
 export function go(i) { activeTab = i; push(TABS[i].view, {}, { root: true }); dockApi && dockApi.set(i); }
 window.__eveGo = (id) => go(TABS.findIndex(t => t.id === id));
 
@@ -37,7 +67,7 @@ function buildDock() {
   const cap = h('div.cap.glass.off');
   document.body.append(dock, cap);
   const sel = dock.querySelector('.sel');
-  let active = 0, x = 0, vx = 0, target = 0, lift = 0, liftT = 0, liftV = 0, stretch = 0, dragging = false, lastPX = 0, lastT = 0, landTimer = null, downAt = 0, moved = 0;
+  let active = START, x = 0, vx = 0, target = 0, lift = 0, liftT = 0, liftV = 0, stretch = 0, dragging = false, lastPX = 0, lastT = 0, landTimer = null, downAt = 0, moved = 0;
   const geo = () => { const d = dock.getBoundingClientRect(); const pad = 4, slot = (d.width - pad * 2) / tabs.length; return { d, pad, slot, centers: tabs.map((_, i) => d.left + pad + slot * (i + .5)) }; };
   const nearest = px => { const g = geo(); let b = 0, bd = 1e9; g.centers.forEach((c, i) => { const dd = Math.abs(c - px); if (dd < bd) { bd = dd; b = i; } }); return b; };
   const mark = i => tabs.forEach((t, k) => t.classList.toggle('on', k === i));

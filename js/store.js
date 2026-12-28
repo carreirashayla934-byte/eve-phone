@@ -2,9 +2,27 @@
 import { all, get, put, del, byIndex, delByIndex, kvGet, kvSet, uid, blobUrl } from './db.js';
 import { defaultPreset } from './prompt.js';
 
+// masks (user personas). kv 'mask' always mirrors the active one so prompt code reads one place.
+export async function masks() {
+  let list = await kvGet('masks', null);
+  if (!list) { const m = await kvGet('mask', {}); list = [{ id: 'm_default', ...m }]; await kvSet('masks', list); await kvSet('activeMask', 'm_default'); }
+  return list;
+}
+export async function saveMask(m) {
+  const list = await masks(); if (!m.id) m.id = uid('m_');
+  const i = list.findIndex(x => x.id === m.id); if (i >= 0) list[i] = m; else list.push(m);
+  await kvSet('masks', list);
+  if ((await kvGet('activeMask')) === m.id) await kvSet('mask', m);
+  return m;
+}
+export async function useMask(id) { const m = (await masks()).find(x => x.id === id); if (m) { await kvSet('activeMask', id); await kvSet('mask', m); } }
+export async function removeMask(id) { const list = (await masks()).filter(x => x.id !== id); await kvSet('masks', list); if ((await kvGet('activeMask')) === id && list[0]) await useMask(list[0].id); }
+
 export async function ensureDefaults() {
-  if (!(await get('presets', 'default'))) await put('presets', defaultPreset());
+  const dp = await get('presets', 'default');
+  if (!dp || (dp.builtin && (dp.version || 1) < 2)) await put('presets', defaultPreset());
   if (!(await kvGet('mask'))) await kvSet('mask', { name: '', persona: '' });
+  await masks();
 }
 
 // characters

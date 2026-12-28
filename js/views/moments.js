@@ -32,7 +32,7 @@ export default {
       const posts = (await all('moments')).sort((a, b) => b.at - a.at);
       const cs = await chars(); const byId = Object.fromEntries(cs.map(c => [c.id, c]));
       const mask = await kvGet('mask', {});
-      const head = h('div', {}, h('div.section-t', { style: { marginTop: '8px' } }, 'MOMENTS',
+      const head = h('div', {}, h('div.section-t', { style: { marginTop: '8px' } }, 'Moments',
         h('div', { style: { display: 'flex', gap: '8px' } },
           h('button.btn.sm', { onclick: write }, icon('pen', 16), '发动态'),
           h('button.btn.sm.dark', { onclick: async () => { const c = await activeChar(); if (!c) return toast('先创建一个角色'); toast(`${c.name}在想发什么…`); try { await postMoment(c); draw(); } catch (e) { toast(e.message); } } }, '让他发'))));

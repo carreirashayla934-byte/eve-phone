@@ -1,1 +1,1 @@
-{"name":"eve","short_name":"eve","start_url":"./","display":"standalone","background_color":"#f5f5f6","theme_color":"#f5f5f6","icons":[{"src":"icon.png","sizes":"512x512","type":"image/png"}]}
+{"name":"eve","short_name":"eve","start_url":"./","display":"standalone","display_override":["fullscreen","standalone"],"orientation":"portrait","background_color":"#f5f5f6","theme_color":"#f5f5f6","icons":[{"src":"icon.png","sizes":"512x512","type":"image/png"}]}
