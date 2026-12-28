@@ -19,7 +19,10 @@
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
 html,body{height:100%;background:var(--bg);color:var(--ink);font-family:var(--sans);font-size:var(--f-md);overflow:hidden;-webkit-font-smoothing:antialiased;-webkit-text-size-adjust:100%}
 button{background:none;border:0;color:inherit;font:inherit;display:inline-flex;align-items:center;justify-content:center;cursor:pointer}
-svg.i{stroke:currentColor;fill:none;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;flex:none}
+svg.i{stroke:url(#icg);fill:none;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;flex:none;overflow:visible}
+svg.i.on-dark{stroke:url(#icgw)}
+svg.i .acc{stroke-width:1.4}
+.btn.dark svg.i,.send svg.i,.toast svg.i{stroke:#fff}
 input,textarea,select{font:inherit;color:inherit}
 #bgc,#glc{position:fixed;inset:0;width:100%;height:100%;display:block}
 #bgc{z-index:0}#glc{z-index:1;pointer-events:none}
@@ -281,3 +284,8 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:22px;heigh
   -webkit-backdrop-filter:blur(var(--gb)) saturate(var(--gs));backdrop-filter:blur(var(--gb)) saturate(var(--gs));
   box-shadow:inset 0 1px 0 rgba(255,255,255,.75),inset 0 0 0 .5px rgba(255,255,255,.5),0 8px 24px -14px rgba(0,0,0,.18)}
 .seg{background-color:var(--lg-fill);background-image:var(--lg-surface);-webkit-backdrop-filter:var(--lg-filter);backdrop-filter:var(--lg-filter);box-shadow:inset 0 0 0 1px var(--lg-edge),var(--lg-shadow)}
+
+/* adaptive ink on dark wallpaper */
+.ink-light{--ink:#fff;--ink-2:rgba(255,255,255,.86);--ink-3:rgba(255,255,255,.62);--ink-4:rgba(255,255,255,.42);--line:rgba(255,255,255,.14);color:var(--ink)}
+.ink-light .in{color:#fff}
+.ink-light .seg button.on{color:#111}

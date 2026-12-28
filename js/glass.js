@@ -23,7 +23,24 @@ function star(x, y, r, a) {
   for (let i = 0; i < 8; i++) { const rr = i % 2 ? r * .22 : r, an = i * Math.PI / 4 - Math.PI / 2; bx.lineTo(Math.cos(an) * rr, Math.sin(an) * rr); }
   bx.closePath(); bx.fill(); bx.restore();
 }
-function drawBg() {
+function drawBg() { drawBgInner(); buildLum(); }
+// coarse luminance map of the wallpaper so icons can adapt (dark ink on light, white ink on dark)
+const LW = 18, LH = 36; let lum = null;
+function buildLum() {
+  try {
+    const c = document.createElement('canvas'); c.width = LW; c.height = LH;
+    const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(bgc, 0, 0, LW, LH);
+    const d = x.getImageData(0, 0, LW, LH).data; lum = new Float32Array(LW * LH);
+    for (let i = 0; i < LW * LH; i++) lum[i] = (.299 * d[i * 4] + .587 * d[i * 4 + 1] + .114 * d[i * 4 + 2]) / 255;
+  } catch (e) { lum = null; }
+  dispatchEvent(new Event('eve-bg'));
+}
+export function lumAt(px, py) {
+  if (!lum || !W) return 1;
+  const i = Math.min(LW - 1, Math.max(0, Math.floor(px / W * LW))), j = Math.min(LH - 1, Math.max(0, Math.floor(py / H * LH)));
+  return lum[j * LW + i];
+}
+function drawBgInner() {
   bgc.width = W * DPR; bgc.height = H * DPR; bx.setTransform(DPR, 0, 0, DPR, 0, 0);
   if (wallImg && wallImg.width) {
     const s = Math.max(W / wallImg.width, H / wallImg.height);

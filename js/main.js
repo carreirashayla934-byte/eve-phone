@@ -1,4 +1,4 @@
-import { initGlass, setParams, setWallpaper } from './glass.js';
+import { initGlass, setParams, setWallpaper, lumAt } from './glass.js';
 import { initRouter, push, depth, h, icon } from './ui.js';
 import { ensureDefaults, kvGet } from './store.js';
 import { get } from './db.js';
@@ -26,6 +26,9 @@ async function boot() {
   setParams(await kvGet('glass', {}));
   const wp = await kvGet('wallpaper'); if (wp) { const b = await get('blobs', wp); if (b) await setWallpaper(b.url || b.blob); }
   initRouter(document.getElementById('root'), openDrawer);
+  { const ui = await import('./ui.js'); ui.setLumSource(lumAt);
+    new MutationObserver(ui.scheduleAdapt).observe(document.body, { childList: true, subtree: true });
+    addEventListener('scroll', ui.scheduleAdapt, true); addEventListener('eve-bg', ui.scheduleAdapt); addEventListener('resize', ui.scheduleAdapt); }
   buildDock();
   go(START);
   splash.done();
