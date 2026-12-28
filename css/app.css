@@ -281,3 +281,9 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:22px;heigh
   -webkit-backdrop-filter:blur(var(--gb)) saturate(var(--gs));backdrop-filter:blur(var(--gb)) saturate(var(--gs));
   box-shadow:inset 0 1px 0 rgba(255,255,255,.75),inset 0 0 0 .5px rgba(255,255,255,.5),0 8px 24px -14px rgba(0,0,0,.18)}
 .seg{background-color:var(--lg-fill);background-image:var(--lg-surface);-webkit-backdrop-filter:var(--lg-filter);backdrop-filter:var(--lg-filter);box-shadow:inset 0 0 0 1px var(--lg-edge),var(--lg-shadow)}
+
+/* Safari: let the document itself scroll (hidden scrollbar) so the browser bars collapse and the app fills the screen.
+   Everything visible is position:fixed, so the page never visibly moves. */
+html{overflow-y:auto!important;overflow-x:hidden;scrollbar-width:none;-ms-overflow-style:none;height:auto}
+html::-webkit-scrollbar,body::-webkit-scrollbar{display:none;width:0;height:0}
+body{overflow:visible!important;height:auto;min-height:calc(100vh + 120px)}
