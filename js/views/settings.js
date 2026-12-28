@@ -104,7 +104,7 @@ export const MaskEdit = {
       const m = create ? { name: '', persona: '' } : { ...(list.find(x => x.id === (id || act)) || list[0] || {}) };
       const f = { name: input(m.name || '', '他怎么称呼你'), cap1: input(m.cap1 || '', '你的头像旁第一行'), cap2: input(m.cap2 || '', '第二行（英文花体）'), persona: area(m.persona || '', '你是谁、你们是什么关系、他应该知道的关于你的事……', 7) };
       const avEl = async () => { const u = m.avatar ? await blobUrl(m.avatar) : ''; const d = h('div.av.lg'); if (u) d.style.backgroundImage = `url(${u})`; else d.textContent = (m.name || '我').slice(0, 1); return d; };
-      const avBtn = h('button', { style: { margin: '8px auto 0', display: 'flex' }, onclick: async () => { const file = await pickImage(); if (!file) return; m.avatar = await saveBlob(await shrinkImage(file, 512)); avBtn.replaceChildren(await avEl()); } }, await avEl());
+      const avBtn = h('button', { style: { margin: '8px auto 0', display: 'flex' }, onclick: async () => { const file = await pickImage(); if (!file) return; try { m.avatar = await saveBlob(await shrinkImage(file, 512)); avBtn.replaceChildren(await avEl()); toast('头像已更换，记得保存'); } catch (e) { toast('换头像失败：' + (e.message || e)); } } }, await avEl());
       box.append(avBtn, h('p.note', { style: { textAlign: 'center' } }, '点头像更换'),
         card(field('你的名字', f.name), field('头像旁·第一行', f.cap1), field('头像旁·第二行', f.cap2)),
         card(field('你的设定', f.persona, '会作为「你的面具」放进预设。不同的面具可以是不同的你。')),
@@ -296,7 +296,7 @@ export const GlassTuner = {
       card(h('span.fl', {}, 'CSS 定义形 · WebGL 定义光'), ...sl,
         h('div.btns', {}, h('button.btn.sm', { onclick: () => { Object.assign(P, GLASS_DEF); setParams(P); kvSet('glass', {}); sl.forEach(d => d._set(P[d._k])); } }, '恢复默认'))),
       card(h('div.kv', {}, h('span', {}, '壁纸（自动转黑白）'), h('div', { style: { display: 'flex', gap: '8px' } },
-        h('button.btn.sm', { onclick: async () => { const f = await pickImage(); if (!f) return; const b = await shrinkImage(f, 1600); const id = await saveBlob(b); await kvSet('wallpaper', id); await setWallpaper(b); toast('已更换'); } }, '更换'),
+        h('button.btn.sm', { onclick: async () => { const f = await pickImage(); if (!f) return; try { toast('处理中…'); const b = await shrinkImage(f, 1600); const id = await saveBlob(b); await kvSet('wallpaper', id); await setWallpaper(await blobUrl(id)); toast('壁纸已更换'); } catch (e) { toast('换壁纸失败：' + (e.message || e)); } } }, '更换'),
         h('button.btn.sm', { onclick: async () => { await kvSet('wallpaper', null); await setWallpaper(null); toast('已恢复默认壁纸'); } }, '默认'))),
         h('div.kv', {}, h('span', {}, '开屏文字'), h('button.btn.sm', { onclick: async () => { const n = prompt('开屏显示的名字', await kvGet('splashName', 'eve')); if (n != null) { await kvSet('splashName', n); toast('下次打开生效'); } } }, '修改'))),
       h('p.note', {}, '基线：折射 26 · 染白 0 · 模糊 0 · 边宽 25 · 高光 13 · 波动 15。像潮湿空气里的玻璃，不像奶白塑料。'));

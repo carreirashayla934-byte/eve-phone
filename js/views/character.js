@@ -47,7 +47,7 @@ export const CharEdit = {
       };
       const avWrap = h('button', { style: { margin: '8px auto 0', display: 'flex' }, onclick: async () => {
         const file = await pickImage(); if (!file) return;
-        c.avatar = await saveBlob(await shrinkImage(file, 512)); avWrap.replaceChildren(await avatarEl(c, 'lg'));
+        try { c.avatar = await saveBlob(await shrinkImage(file, 512)); avWrap.replaceChildren(await avatarEl(c, 'lg')); toast('头像已更换，记得保存'); } catch (e) { toast('换头像失败：' + (e.message || e)); }
       } }, await avatarEl(c, 'lg'));
       box.append(
         avWrap, h('p.note', { style: { textAlign: 'center' } }, '点头像更换'),

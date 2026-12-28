@@ -233,3 +233,26 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:22px;heigh
 .m.me .b .tr{border-top-color:rgba(255,255,255,.15);color:rgba(255,255,255,.6)}
 
 .chat.root-view .vb{-webkit-mask-image:none;mask-image:none;padding-bottom:var(--s2)}
+/* folder archive (面具) */
+.folders{display:grid;grid-template-columns:1fr 1fr;gap:var(--s5) var(--s4);margin-top:var(--s3)}
+.fd{display:flex;flex-direction:column;align-items:center;gap:var(--s3);-webkit-tap-highlight-color:transparent}
+.fd .fo{position:relative;width:100%;aspect-ratio:1.18;filter:drop-shadow(0 10px 18px rgba(0,0,0,.14))}
+.fd .bk{position:absolute;left:4%;right:4%;top:0;bottom:6%;border-radius:18px;background:linear-gradient(180deg,#3d3d40,#2a2a2c)}
+.fd .ph{position:absolute;left:13%;right:15%;top:7%;height:60%;border-radius:12px;background:#f4f4f5 center/cover;display:flex;align-items:center;justify-content:center;font-family:var(--serif);font-size:34px;color:#b9b9be;
+  box-shadow:0 2px 6px rgba(0,0,0,.18),inset 0 0 0 .5px rgba(0,0,0,.06);transform:rotate(-2.5deg);transition:transform .45s cubic-bezier(.3,1.4,.5,1)}
+.fd .ph2{left:30%;right:8%;top:12%;transform:rotate(3deg);background:#e9e9ec;box-shadow:0 2px 6px rgba(0,0,0,.12)}
+.fd .fr{position:absolute;left:0;right:0;bottom:0;height:72%;
+  background:linear-gradient(180deg,rgba(236,236,240,.62),rgba(160,160,166,.55) 70%,rgba(110,110,116,.6));
+  backdrop-filter:blur(7px) saturate(110%);-webkit-backdrop-filter:blur(7px) saturate(110%);
+  clip-path:polygon(0 6%,1.2% 1.5%,4% 0,50% 0,53% 1%,57% 12%,60% 15%,96% 15%,98.8% 16.5%,100% 21%,100% 100%,0 100%);
+  border-radius:0 0 16px 16px;box-shadow:inset 0 1px 0 rgba(255,255,255,.6)}
+.fd .fr::after{content:"";position:absolute;inset:0;background:radial-gradient(ellipse at 30% 10%,rgba(255,255,255,.35),transparent 60%)}
+.fd .ic{position:absolute;left:0;right:0;bottom:16%;text-align:center;font-family:var(--script);font-size:26px;color:rgba(40,40,44,.35);z-index:1}
+.fd.on .ic{color:rgba(20,20,22,.6)}
+.fd .lb{font-size:var(--f-sm);color:var(--ink-2);letter-spacing:1px;display:flex;align-items:center;gap:8px}
+.fd .lb::before,.fd .lb::after{content:"♡";font-size:11px;color:var(--ink-3)}
+.fd.on .lb{color:var(--ink);font-weight:600}
+.fd.open .ph{transform:translateY(-46%) rotate(0deg) scale(1.08)}
+.fd.open .ph2{transform:translateY(-20%) rotate(6deg)}
+.fd.add .bk{background:linear-gradient(180deg,#d9d9dd,#c9c9ce)}
+.fd.add .ic{color:rgba(40,40,44,.45);font-family:var(--sans);font-size:30px;font-weight:300}

@@ -65,12 +65,14 @@ export async function kvSet(k, v) { await put('kv', { k, v }); return v; }
 
 // images are Blobs stored by id; records only keep the id
 const urlCache = new Map();
-export async function saveBlob(blob) { const id = uid('b_'); await put('blobs', { id, blob }); return id; }
+// images are stored as data-URL strings: iOS Safari can fail to store Blob objects in IndexedDB
+export async function saveBlob(blob) { const id = uid('b_'); const url = await toDataURL(blob); await put('blobs', { id, url }); urlCache.set(id, url); return id; }
+export async function blobSrc(id) { const r = id ? await get('blobs', id) : null; return r ? (r.url || r.blob) : null; }
 export async function blobUrl(id) {
   if (!id) return '';
   if (urlCache.has(id)) return urlCache.get(id);
   const r = await get('blobs', id); if (!r) return '';
-  const u = URL.createObjectURL(r.blob); urlCache.set(id, u); return u;
+  const u = r.url || URL.createObjectURL(r.blob); urlCache.set(id, u); return u;
 }
 
 // whole-house backup (keys excluded unless asked)
@@ -79,7 +81,7 @@ export async function exportAll({ includeKeys = false } = {}) {
   for (const name of Object.keys(STORES)) {
     let rows = await all(name);
     if (name === 'blobs') {
-      rows = await Promise.all(rows.map(async r => ({ id: r.id, type: r.blob.type, data: await toB64(r.blob) })));
+      rows = await Promise.all(rows.map(async r => r.url ? { id: r.id, url: r.url } : { id: r.id, url: await toDataURL(r.blob) }));
     }
     if (name === 'kv' && !includeKeys) {
       rows = rows.map(r => r.k === 'apiProfiles' ? { k: r.k, v: (r.v || []).map(p => ({ ...p, key: '' })) } : r);
@@ -93,10 +95,11 @@ export async function importAll(json) {
   for (const name of Object.keys(STORES)) {
     const rows = json.data[name]; if (!rows) continue;
     await clear(name);
-    const fixed = name === 'blobs' ? rows.map(r => ({ id: r.id, blob: fromB64(r.data, r.type) })) : rows;
+    const fixed = name === 'blobs' ? rows.map(r => r.url ? { id: r.id, url: r.url } : { id: r.id, url: `data:${r.type};base64,${r.data}` }) : rows;
     await putMany(name, fixed);
   }
 }
+function toDataURL(blob) { return new Promise((ok, bad) => { const f = new FileReader(); f.onload = () => ok(f.result); f.onerror = () => bad(new Error('图片读取失败')); f.readAsDataURL(blob); }); }
 function toB64(blob) { return new Promise(r => { const f = new FileReader(); f.onload = () => r(f.result.split(',')[1]); f.readAsDataURL(blob); }); }
 function fromB64(b64, type) { const bin = atob(b64); const u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return new Blob([u], { type }); }
 

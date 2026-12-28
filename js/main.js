@@ -24,7 +24,7 @@ async function boot() {
   initGlass(document.getElementById('bgc'), document.getElementById('glc'));
   await ensureDefaults();
   setParams(await kvGet('glass', {}));
-  const wp = await kvGet('wallpaper'); if (wp) { const b = await get('blobs', wp); if (b) await setWallpaper(b.blob); }
+  const wp = await kvGet('wallpaper'); if (wp) { const b = await get('blobs', wp); if (b) await setWallpaper(b.url || b.blob); }
   initRouter(document.getElementById('root'), openDrawer);
   buildDock();
   go(START);

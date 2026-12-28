@@ -13,7 +13,7 @@ export function markDirty() { dirty = true; }
 export function supported() { return ok; }
 export async function setWallpaper(blob) {
   if (!blob) { wallImg = null; drawBg(); return; }
-  const im = new Image(); im.src = URL.createObjectURL(blob);
+  const im = new Image(); im.src = typeof blob === 'string' ? blob : URL.createObjectURL(blob);
   await new Promise(ok => { if (im.complete && im.naturalWidth) ok(); im.onload = ok; im.onerror = ok; });
   wallImg = im; drawBg();
 }
