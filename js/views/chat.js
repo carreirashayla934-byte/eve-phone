@@ -242,7 +242,7 @@ export default {
         }
         abort = new AbortController();
         let done = 0; let queue = Promise.resolve();
-        const full = await complete(p, prompt, { signal: abort.signal, onDelta: (txt) => {
+        const full = await complete(p, prompt, { feature: opt.anxious ? '焦虑连发' : (scene === 'offline' ? '线下' : '聊天'), signal: abort.signal, onDelta: (txt) => {
           if (scene === 'offline') return; // offline renders as one block at the end
           const parts = txt.split('\n');
           while (done < parts.length - 1) { const ln = parts[done++].trim(); if (ln) queue = queue.then(() => emitLine(ln)); }

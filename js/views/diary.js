@@ -16,7 +16,7 @@ export default {
         const today = new Date().toDateString();
         const hist = (await messages(charId)).filter(m => m.kind !== 'sys' && new Date(m.at).toDateString() === today).slice(-30).map(m => ({ role: m.role === 'user' ? 'user' : 'assistant', content: m.content }));
         const { messages: prompt } = await build({ scene: 'diary', char: c, history: hist });
-        const txt = (await complete(await profileFor('chat'), prompt, { stream: false })).trim();
+        const txt = (await complete(await profileFor('chat'), prompt, { stream: false, feature: '日记' })).trim();
         const [title, ...rest] = txt.split('\n');
         await put('diary', { id: uid('d_'), charId, at: Date.now(), title: title.replace(/^#+\s*|标题[:：]\s*/g, '').slice(0, 30), body: rest.join('\n').trim() || title });
         await mem.add(charId, 'event', `写了一篇日记「${title.slice(0, 20)}」`);

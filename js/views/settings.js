@@ -2,6 +2,7 @@ import { h, icon, push, pop, toast, field, input, area, toggle, confirmBox, shee
 import { all, get, put, del, uid, kvGet, kvSet, exportAll, importAll, usage, saveBlob, blobUrl } from '../db.js';
 import { listModels, testProfile } from '../api.js';
 import { MARKERS, SCENES, defaultPreset } from '../prompt.js';
+import { ApiPage } from './apiface.js';
 import { DEFAULTS as GLASS_DEF, setParams, params as glassParams, setWallpaper } from '../glass.js';
 
 const card = (...k) => h('section.card.glass', {}, ...k);
@@ -64,7 +65,7 @@ export const ApiEdit = {
       const quick = h('div.tagrow', {}, ...PRESETS.map(([n, u, m]) => h('button.tag', { onclick: () => { f.url.value = u; if (m && !f.model.value) f.model.value = m; if (!f.name.value) f.name.value = n; } }, n)));
       const models = h('div.tagrow', { style: { marginTop: '10px' } });
       const result = h('p.note');
-      const cur = () => ({ ...pf, name: f.name.value.trim() || '未命名', url: f.url.value.trim(), key: f.key.value.trim(), model: f.model.value.trim(), temperature: +f.temp.value || 0.8, stream });
+      const cur = () => ({ ...pf, name: f.name.value.trim() || '未命名', url: f.url.value.trim(), key: f.key.value.trim(), model: f.model.value.trim(), stream });
       box.append(
         card(h('span.fl', {}, '快速填入'), quick, field('名称', f.name), field('接口地址', f.url, '一般以 /v1 结尾；只填到域名也行，会自动补。'), field('密钥 API Key', f.key)),
         card(field('模型', f.model), h('div.btns', { style: { marginTop: '10px' } }, h('button.btn.sm', { onclick: async () => {
@@ -72,13 +73,7 @@ export const ApiEdit = {
           try { const ms = await listModels(cur()); models.replaceChildren(...ms.slice(0, 60).map(m => h('button.tag', { onclick: () => { f.model.value = m; } }, m))); if (!ms.length) models.replaceChildren(h('span.note', {}, '没有返回模型列表，手动填写即可')); }
           catch (e) { models.replaceChildren(h('span.note.err', {}, e.message)); }
         } }, '拉取模型')), models,
-        field('温度', f.temp, '越高越活泼，0.7~1.0 比较像人。'),
         h('div.kv', {}, h('span', {}, '流式输出（边想边回）'), toggle(stream, v => { stream = v; }))),
-        card(h('div.kv', {}, h('span', {}, '连接测试'), h('button.btn.sm', { onclick: async () => {
-          result.className = 'note'; result.textContent = '正在测试…';
-          try { const r = await testProfile(cur()); result.className = 'note ok'; result.textContent = `连接成功 · ${r.ms}ms · 回复：「${r.text.trim().slice(0, 30)}」`; }
-          catch (e) { result.className = 'note err'; result.textContent = '失败：' + e.message; }
-        } }, '测试')), result),
         h('div.btns', {},
           id ? h('button.btn.danger', { onclick: async () => { if (!(await confirmBox('删除这个 API？', '删除', true))) return; await kvSet('apiProfiles', list.filter(x => x.id !== id)); pop(); } }, '删除') : null,
           h('button.btn.dark', { onclick: async () => {
@@ -128,7 +123,7 @@ export const SettingsHome = {
       const num = (k, label, unit) => { const i = h('input.in', { type: 'number', value: ax[k], min: 1, style: { width: '72px', textAlign: 'center', padding: '8px' } }); i.onchange = async () => { ax[k] = Math.max(1, +i.value || 1); await kvSet('anxious', ax); }; return h('div.kv', {}, h('span', {}, label), h('div', { style: { display: 'flex', alignItems: 'center', gap: '6px' } }, i, h('span', {}, unit))); };
       box.replaceChildren(
         h('div.section-t', { style: { marginTop: '4px' } }, 'Connection'),
-        listCard(row('link', 'API 配置', api ? `${api.name} · ${api.model || '未选模型'}` : '未连接', () => push(ApiList))),
+        listCard(row('link', 'API 配置', api ? `${api.name} · ${api.model || '未选模型'}` : '未连接', () => push(ApiPage))),
         h('div.section-t', {}, 'Bilingual'),
         card(h('div.kv', {}, h('span', {}, '双语回复'), toggle(bi.on, async v => { bi.on = v; await kvSet('bilingual', bi); })),
           langSeg),

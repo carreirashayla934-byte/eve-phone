@@ -10,7 +10,7 @@ export async function postMoment(c, text) {
   if (!text) {
     const hist = (await messages(c.id)).filter(m => m.kind !== 'sys').slice(-12).map(m => ({ role: m.role === 'user' ? 'user' : 'assistant', content: m.content }));
     const { messages: prompt } = await build({ scene: 'moments', char: c, history: hist });
-    text = (await complete(await profileFor('chat'), prompt, { stream: false })).split('\n').filter(l => !/^\s*\[[^\]]+\]/.test(l)).join('\n').trim().replace(/^["“]|["”]$/g, '');
+    text = (await complete(await profileFor('chat'), prompt, { stream: false, feature: '动态' })).split('\n').filter(l => !/^\s*\[[^\]]+\]/.test(l)).join('\n').trim().replace(/^["“]|["”]$/g, '');
   }
   const p = { id: uid('p_'), author: c.id, text, at: Date.now(), likes: [], comments: [] };
   await put('moments', p);
@@ -21,7 +21,7 @@ async function commentAs(c, post, mask) {
   const hist = [{ role: 'user', content: `${mask.name || '我'}发了一条动态：「${post.text}」` + (post.comments.length ? '\n已有评论：' + post.comments.map(x => x.text).join(' / ') : '') }];
   const { messages: prompt } = await build({ scene: 'moments', char: c, history: [] });
   prompt.splice(prompt.length - 1, 1, { role: 'system', content: '现在你在看对方的朋友圈，写一句你的评论，口语、简短，只输出评论本身。' }, ...hist);
-  return (await complete(await profileFor('chat'), prompt, { stream: false })).trim();
+  return (await complete(await profileFor('chat'), prompt, { stream: false, feature: '动态' })).trim();
 }
 
 export default {
@@ -74,7 +74,7 @@ export default {
         try {
           const { messages: prompt } = await build({ scene: 'moments', char: c, history: [] });
           prompt.splice(prompt.length - 1, 1, { role: 'system', content: '你在朋友圈的评论区回复对方，口语、简短，只输出回复本身。' }, { role: 'user', content: `动态：「${post.text}」\n评论区：\n` + post.comments.map(x => `${x.by === 'me' ? (mask.name || '我') : byId[x.by]?.name}：${x.text}`).join('\n') });
-          const txt = (await complete(await profileFor('chat'), prompt, { stream: false })).trim();
+          const txt = (await complete(await profileFor('chat'), prompt, { stream: false, feature: '动态' })).trim();
           post.comments.push({ by: c.id, text: txt, at: Date.now() }); await put('moments', post); draw();
         } catch (e) { toast(e.message); }
       } }, '发送')] });
