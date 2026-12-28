@@ -1,5 +1,5 @@
 // cache-first for the app shell so it opens offline; network for API calls
-const V = 'eve-v8';
+const V = 'eve-v9';
 const SHELL = ['./', 'index.html', 'css/app.css', 'css/chat.css', 'js/main.js'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(V).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== V).map(k => caches.delete(k)))).then(() => self.clients.claim())); });
