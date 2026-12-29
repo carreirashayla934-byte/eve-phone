@@ -20,7 +20,7 @@ const TABS = [
 ];
 const START = 2;
 
-const VERSION = 'v46';
+const VERSION = 'v47';
 async function boot() {
   const splash = runSplash();
   const upd = watchUpdates(splash);
@@ -239,19 +239,6 @@ function runSplash() {
     // moons on the axis
     cx.fillStyle = ink(.85); cx.beginPath(); cx.arc(ox, oy - R * 1.5, 5, 0, 7); cx.fill();
     cx.strokeStyle = ink(.5); cx.beginPath(); cx.arc(ox, oy + R * 1.38, 5, 0, 7); cx.stroke();
-    // annotations: leader line + serif CN + small caps EN, fading in one by one
-    LAB.forEach(([cn, en, a], i) => {
-      const al = Math.max(0, Math.min(1, (t - .25 - i * .16) / .6)); if (!al) return;
-      const x1 = ox + Math.cos(a) * R * 1.02, y1 = oy + Math.sin(a) * R * 1.02, x2 = ox + Math.cos(a) * R * 1.14, y2 = oy + Math.sin(a) * R * 1.14, right = Math.cos(a) >= 0;
-      cx.globalAlpha = al; cx.strokeStyle = ink(.35); cx.beginPath(); cx.moveTo(x1, y1); cx.lineTo(x2, y2); cx.lineTo(x2 + (right ? 14 : -14), y2); cx.stroke();
-      cx.fillStyle = ink(.85); cx.beginPath(); cx.arc(x1, y1, 1.6, 0, 7); cx.fill();
-      cx.textAlign = right ? 'left' : 'right'; const tx = x2 + (right ? 18 : -18);
-      cx.font = '500 12px EveSerif, serif'; cx.fillStyle = ink(.82); cx.fillText(cn, tx, y2 + 1);
-      cx.font = '9px York, serif'; cx.fillStyle = ink(.5); cx.fillText(en, tx, y2 + 13); cx.globalAlpha = 1;
-    });
-    // header
-    cx.textAlign = 'center'; cx.font = '9px York, serif'; cx.fillStyle = ink(.6); cx.fillText('M E M O R Y   A T L A S', ox, oy - R * 1.95 - 16);
-    cx.font = '500 11px EveSerif, serif'; cx.fillStyle = ink(.5); cx.fillText('记 忆 星 图', ox, oy - R * 1.95);
     // butterfly: scattered binary dust gathers into wings; wings breathe once whole
     gather += ((ready ? 1 : Math.min(.55, p / 160 + t / 12)) - gather) * .035; const gE = ease(gather), flap = .78 + .22 * Math.cos(t * 2.4) * gE;
     const S = R * .42;
