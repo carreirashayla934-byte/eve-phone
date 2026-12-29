@@ -174,8 +174,8 @@
 /* full-screen chat: dock tucked away, swipe up from the bottom edge to peek it */
 .dock.hid{transform:translate(-50%,140%);opacity:0;pointer-events:none}
 .dock{transition:transform .45s cubic-bezier(.32,.72,0,1),opacity .3s}
-body.chat-full .chat.root-view .composer{position:relative;padding-bottom:calc(var(--safe-b) + 10px);transition:transform .45s cubic-bezier(.32,.72,0,1)}
-body.chat-full.dock-peek .chat.root-view .composer{transform:translateY(-84px)}
+body.chat-full .chat.root-view .composer{position:relative;padding-bottom:calc(var(--safe-b) + 10px);transition:padding-bottom .45s cubic-bezier(.32,.72,0,1)}
+body.chat-full.dock-peek .chat.root-view .composer{padding-bottom:calc(var(--safe-b) + 96px)}
 
 /* star = 聊天设置 */
 .chat .vh .vh-star{position:absolute;right:20px;top:calc(var(--safe-t) + 34px);width:44px;height:44px;background:transparent!important;box-shadow:none!important;filter:drop-shadow(0 0 3px rgba(255,255,255,.45));transition:transform .3s var(--ease)}

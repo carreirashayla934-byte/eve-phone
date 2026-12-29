@@ -31,6 +31,7 @@ export default {
     right.replaceChildren(star);
 
     ta.addEventListener('pointerdown', () => window.eveBeep?.('key'));
+    ta.addEventListener('focus', () => setTimeout(() => scrollEnd(), 320));
     ta.addEventListener('input', () => { ta.style.height = 'auto'; ta.style.height = Math.min(120, ta.scrollHeight) + 'px'; send.disabled = !ta.value.trim(); });
     ta.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && matchMedia('(pointer:fine)').matches) { e.preventDefault(); doSend(); } });
     send.onclick = doSend;
@@ -472,15 +473,19 @@ export const ChatTab = {
     let cleanup = null, alive = true;
     // full-screen chat: dock hides; swipe up from the bottom edge to bring it back
     const dock = document.getElementById('dock'); let hideT = 0, y0 = null;
-    const hide = () => { dock && dock.classList.add('hid'); document.body.classList.remove('dock-peek'); };
-    const peek = () => { if (!dock) return; dock.classList.remove('hid'); document.body.classList.add('dock-peek'); clearTimeout(hideT); hideT = setTimeout(hide, 4000); };
+    // the composer lifts by real layout (not a transform), so messages make room and stay pinned to the bottom
+    const follow = () => { const stick = el.scrollHeight - el.scrollTop - el.clientHeight < 120; if (!stick) return; const t0 = performance.now();
+      const f = () => { el.scrollTop = el.scrollHeight; if (performance.now() - t0 < 560) requestAnimationFrame(f); }; requestAnimationFrame(f); };
+    const hide = () => { if (document.body.classList.contains('dock-peek')) follow(); dock && dock.classList.add('hid'); document.body.classList.remove('dock-peek'); };
+    const peek = () => { if (!dock) return; follow(); dock.classList.remove('hid'); document.body.classList.add('dock-peek'); clearTimeout(hideT); hideT = setTimeout(hide, 4000); };
+    const vv = window.visualViewport; const onVV = () => follow(); vv?.addEventListener('resize', onVV);
     const ts = e => { const t = e.touches[0]; y0 = t.clientY > innerHeight - 70 ? t.clientY : null; };
     const te = e => { if (y0 == null) return; if (y0 - e.changedTouches[0].clientY > 30) peek(); y0 = null; };
     const tap = e => { if (document.body.classList.contains('dock-peek') && !e.target.closest('#dock')) hide(); };
     document.body.classList.add('chat-full'); hide();
     addEventListener('touchstart', ts, { passive: true }); addEventListener('touchend', te, { passive: true }); addEventListener('pointerdown', tap, true);
     const offFull = () => { clearTimeout(hideT); document.body.classList.remove('chat-full', 'dock-peek'); dock && dock.classList.remove('hid');
-      removeEventListener('touchstart', ts); removeEventListener('touchend', te); removeEventListener('pointerdown', tap, true); };
+      removeEventListener('touchstart', ts); removeEventListener('touchend', te); removeEventListener('pointerdown', tap, true); vv?.removeEventListener('resize', onVV); };
     (async () => {
       const { activeChar } = await import('../store.js');
       const c = await activeChar(); if (!alive) return;

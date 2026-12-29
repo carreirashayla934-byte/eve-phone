@@ -203,18 +203,48 @@ export const EntryEdit = {
 };
 
 /* ================= WORLDBOOK ================= */
+// 世界书 · 票根 (after lover's ticket worldbook, in eve glass + mono): a book card with counts, filters, one ticket per entry
 export const WorldbookList = {
   id: 'wb', title: '世界书', sub: 'world info',
   render(el, p, { head, entry }) {
     addBtn(head, () => push(WorldbookEdit, {}));
-    const box = h('div.wrap'); el.append(box);
+    const box = h('div.wrap.wbt'); el.append(box);
+    let filter = 'all'; const open = new Set();
     const draw = async () => {
-      const list = await all('worldbook');
-      box.replaceChildren(list.length ? h('section.group-card.glass', {}, ...list.map(w => h('div.row', { onclick: ev => { if (!ev.target.closest('.tg')) push(WorldbookEdit, { id: w.id }); } },
-        icon(w.constant ? 'spark' : 'book'), h('div.t', {}, h('b', {}, w.title || '未命名'), h('span', {}, w.constant ? '常驻' : '关键词：' + (w.keys || []).join('、'))),
-        toggle(w.on !== false, async v => { w.on = v; await put('worldbook', w); })))) :
-        h('div.empty', {}, h('b', {}, '世界书是空的'), '把世界观、地点、人物关系写成条目。常驻条目每次都会带上；关键词条目只在聊到相关词时才出现。'),
-        h('div.btns', {}, h('button.btn', { onclick: async () => { const j = await pickJson(); const arr = Array.isArray(j) ? j : j?.entries ? Object.values(j.entries) : []; let n = 0; for (const x of arr) { await put('worldbook', { id: uid('w_'), title: x.title || x.comment || x.name || '条目', content: x.content || '', keys: x.keys || x.key || [], constant: !!x.constant, position: x.position === 1 || x.position === 'after' ? 'after' : 'before', on: x.on !== false && !x.disable }); n++; } toast(`导入了 ${n} 条`); draw(); } }, '导入 JSON'), h('button.btn', { onclick: async () => download('worldbook.json', await all('worldbook')) }, '导出')));
+      const list = (await all('worldbook')).sort((a, b) => ((a.position === 'after') - (b.position === 'after')) || (a.createdAt || 0) - (b.createdAt || 0));
+      const nConst = list.filter(w => w.constant).length, nOn = list.filter(w => w.on !== false).length;
+      const stat = (k, v, dark) => h('div.wbt-stat' + (dark ? '.dark' : ''), {}, h('small', {}, k), h('b', {}, v));
+      const book = h('section.wbt-book.glass', {},
+        h('div.wbt-bh', {}, h('div', {}, h('b.wbt-name', {}, 'WORLD BOOK'), h('small', {}, `${new Date().getFullYear()} · EVE LINE`)), h('span.wbt-live', {}, nOn ? 'LIVE' : 'IDLE')),
+        h('div.wbt-stats', {}, stat('ENTRIES', list.length, true), stat('CONSTANT', nConst), stat('KEYWORD', list.length - nConst)),
+        h('div.wbt-io', {},
+          h('button', { onclick: async () => { const j = await pickJson(); const arr = Array.isArray(j) ? j : j?.entries ? Object.values(j.entries) : []; let n = 0; for (const x of arr) { await put('worldbook', { id: uid('w_'), title: x.title || x.comment || x.name || '条目', content: x.content || '', keys: x.keys || x.key || [], constant: !!x.constant, position: x.position === 1 || x.position === 'after' ? 'after' : 'before', on: x.on !== false && !x.disable, createdAt: Date.now() + n }); n++; } toast(`导入了 ${n} 条`); draw(); } }, 'IMPORT'),
+          h('button', { onclick: async () => download('worldbook.json', await all('worldbook')) }, 'EXPORT')));
+      const F = [['all', '全部'], ['const', '常驻'], ['key', '关键词'], ['before', '角色前'], ['after', '角色后']];
+      const filters = h('div.wbt-filters', {}, ...F.map(([k, n]) => h('button' + (filter === k ? '.on' : ''), { onclick: () => { filter = k; draw(); } }, n)));
+      const shown = list.filter(w => filter === 'all' || (filter === 'const' ? w.constant : filter === 'key' ? !w.constant : filter === 'after' ? w.position === 'after' : w.position !== 'after'));
+      const tickets = shown.map((w, i) => {
+        const kws = w.keys || []; const isOpen = open.has(w.id);
+        const t = h('article.wbt-t.glass' + (isOpen ? '.open' : '') + (w.on === false ? '.off' : ''));
+        const fold = () => { open.has(w.id) ? open.delete(w.id) : open.add(w.id); t.classList.toggle('open'); };
+        t.append(
+          h('div.wbt-top', { onclick: fold },
+            h('span.wbt-lamp' + (w.constant ? '.const' : ''), {}, h('i'), w.constant ? '常驻' : '关键词'),
+            h('span.wbt-no', {}, 'NO.' + String(i + 1).padStart(3, '0')),
+            h('span.wbt-meta', {}, h('b', {}, w.position === 'after' ? 'AFTER' : w.position === 'depth' ? 'IN·D' + (w.depth || 2) : 'BEFORE')),
+            h('span.wbt-chev', {}, icon('down', 14))),
+          h('div.wbt-sum', { onclick: fold }, h('b', {}, w.title || '未命名'), h('small', {}, w.constant ? 'ALWAYS' : (kws.length ? kws.length + ' KEYS' : '—'))),
+          h('div.wbt-body', {}, h('div', {},
+            kws.length ? h('div.wbt-kws', {}, ...kws.map(k => h('span', {}, k))) : null,
+            w.content ? h('p.wbt-text', {}, w.content) : null,
+            h('div.wbt-foot', {},
+              h('div.wbt-code', {}, ...Array.from({ length: 18 }, (_, j) => h('i', { style: { width: ((w.id.charCodeAt(j % w.id.length) + j) % 3 + 1) + 'px' } }))),
+              toggle(w.on !== false, async v => { w.on = v; await put('worldbook', w); t.classList.toggle('off', !v); }),
+              h('button.wbt-edit', { 'aria-label': '编辑', onclick: () => push(WorldbookEdit, { id: w.id }) }, icon('edit', 16))))));
+        t.style.setProperty('--i', i);
+        return t;
+      });
+      box.replaceChildren(book, filters, ...(tickets.length ? tickets : [h('div.empty', {}, h('b', {}, list.length ? '这里没有条目' : '世界书是空的'))]));
     };
     entry.reload = draw; draw();
   },
@@ -225,7 +255,7 @@ export const WorldbookEdit = {
   render(el, { id }) {
     const box = h('div.wrap'); el.append(box);
     (async () => {
-      const w = (id && await get('worldbook', id)) || { id: uid('w_'), title: '', content: '', keys: [], constant: false, position: 'before', depth: 2, on: true };
+      const w = (id && await get('worldbook', id)) || { id: uid('w_'), createdAt: Date.now(), title: '', content: '', keys: [], constant: false, position: 'before', depth: 2, on: true };
       const t = input(w.title, '条目名'), c = area(w.content, '内容', 8), k = input((w.keys || []).join('，'), '用逗号分隔，比如 学校，社团');
       const d = input(String(w.depth || 2), '2', 'number');
       let constant = !!w.constant, pos = w.position || 'before';
