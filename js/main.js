@@ -20,7 +20,7 @@ const TABS = [
 ];
 const START = 2;
 
-const VERSION = 'v65';
+const VERSION = 'v66';
 async function boot() {
   const splash = runSplash();
   const upd = watchUpdates(splash);
@@ -198,7 +198,7 @@ function runSplash() {
   // Sweet Nothings — built from the user's own artwork (assets/splash): paper, the silver moon with its planets,
   // a hanging cage that sways, the stave as the loading line; once loaded the dagger crosses the moon and swallows fly in
   const DPR = Math.min(devicePixelRatio, 2);
-  const IMG = {}; for (const k of ['ring', 'crescent', 'dagger', 'stave', 'cage', 'arrow', 'bird0', 'bird1', 'bird2', 'bird3', 'script', 'clock', 'hands', 'bfly-moon', 'bfly-stem', 'sky', 'band']) { const im = new Image(); im.src = `assets/splash/${k}.png`; IMG[k] = im; }
+  const IMG = {}; for (const k of ['ring', 'crescent', 'dagger', 'stave', 'cage', 'arrow', 'bird0', 'bird1', 'bird2', 'bird3', 'script', 'clock', 'hands', 'bfly-stem', 'sky', 'band']) { const im = new Image(); im.src = `assets/splash/${k}.png`; IMG[k] = im; }
   const ok = im => im.complete && im.naturalWidth;
   let readyT = 0;
   const BIRDS = [[247, 17, 99, 213], [61, 33, 78, 53], [10, 134, 98, 180], [208, 241, 73, 57]];
@@ -241,10 +241,8 @@ function runSplash() {
     if (ok(IMG.crescent)) { const k = eo((t - 2.2) / 2.2); if (k > 0) { const ccx = mx + 419 * ms, ccy = my + 424 * ms, sc = (.94 + .06 * k) * (1 + Math.sin(t * .8) * .006);
       cx.save(); cx.translate(ccx, ccy); cx.scale(sc, sc); cx.translate(-ccx, -ccy); put(IMG.crescent, mx, my, mw, k); cx.restore(); } }
     // butterflies: a hanging moon with butterflies top-right, a stem of them under the band; both sway
-    if (ok(IMG['bfly-moon'])) { const k = eo((t - 2.2) / 2), h = H * .2, w = h * IMG['bfly-moon'].naturalWidth / IMG['bfly-moon'].naturalHeight;
-      cx.save(); cx.translate(W * .88, H * .015); cx.rotate(Math.sin(t * .9) * .04); put(IMG['bfly-moon'], -w / 2, (1 - k) * -20, w, .9 * k); cx.restore(); }
-    if (ok(IMG['bfly-stem'])) { const k = eo((t - 5) / 2), h = H * .095, w = h * IMG['bfly-stem'].naturalWidth / IMG['bfly-stem'].naturalHeight;
-      cx.save(); cx.translate(W / 2, H * .985); cx.rotate(Math.sin(t * 1.1) * .06); put(IMG['bfly-stem'], -w / 2, -h, w, .85 * k); cx.restore(); }
+    if (ok(IMG['bfly-stem'])) { const k = eo((t - 2.2) / 2), h = H * .17, w = h * IMG['bfly-stem'].naturalWidth / IMG['bfly-stem'].naturalHeight;
+      cx.save(); cx.translate(W * .88, H * .015); cx.rotate(Math.sin(t * .9) * .04); put(IMG['bfly-stem'], -w / 2, (1 - k) * -20, w, .9 * k); cx.restore(); }
     // the cage hangs from the top-left edge and sways
     if (ok(IMG.cage)) { const cw = W * .2, k = eo((t - 2.6) / 1.6), sw = Math.sin(t * 1.1) * .045 + (k < 1 && k > 0 ? Math.sin((t - 2.6) * 6) * .25 * (1 - k) : 0); cx.save(); cx.translate(W * .14, -cw * .55 + cw * .55 * k); cx.rotate(sw); if (k > 0) put(IMG.cage, -cw / 2, 0, cw, .9 * k); cx.restore(); }
     // under the moon: the old letter strip as a faint backdrop, the clock on the right with its hands turning

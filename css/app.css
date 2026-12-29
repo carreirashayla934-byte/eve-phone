@@ -828,3 +828,5 @@ svg.i.di{stroke-width:1.8}
 .splash{background:#f7f7f5!important}.splash canvas{filter:none!important}
 .splash .sp-c,.splash .sp-line{display:none}
 .splash .sp-bar{color:rgba(0,0,0,.35)!important;bottom:calc(var(--safe-b) + 34px)}
+
+.splash .sp-bar{display:none!important}
