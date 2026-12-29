@@ -20,7 +20,7 @@ const TABS = [
 ];
 const START = 2;
 
-const VERSION = 'v50';
+const VERSION = 'v51';
 async function boot() {
   const splash = runSplash();
   const upd = watchUpdates(splash);
@@ -195,64 +195,106 @@ function runSplash() {
   const label = el.querySelector('.sp-bar span');
   kvGet('splashName', '').then(n => { if (n) el.querySelector('.sp-name').textContent = n; }).catch(() => {});
   requestAnimationFrame(() => el.classList.add('in'));
-  // 记忆星图: paper + grain, a star-chart dial with annotations, and an ink butterfly that gathers from scattered dust as loading rises
+  // Sweet Nothings: night, a silver crescent over a star chart, planets on their orbit,
+  // a stave of notes and stars that fills as loading goes, then a dagger draws the words across the moon and swallows cross
   const DPR = Math.min(devicePixelRatio, 2);
-  const grain = document.createElement('canvas'); grain.width = grain.height = 180;
-  { const g = grain.getContext('2d'), d = g.createImageData(180, 180); for (let i = 0; i < d.data.length; i += 4) { const v = Math.random() * 255; d.data[i] = d.data[i + 1] = d.data[i + 2] = v; d.data[i + 3] = 9; } g.putImageData(d, 0, 0); }
-  let grainPat = null;
-  // ink butterfly: rasterize a butterfly silhouette (Phosphor Icons "butterfly-fill", MIT) and sample it —
-  // edges dense like an engraving, the inside only lightly speckled (same idea as image-sampled particle butterflies)
-  const P = [];
-  { const G = 220, cv2 = document.createElement('canvas'); cv2.width = cv2.height = G; const g = cv2.getContext('2d', { willReadFrequently: true });
-    g.scale(G / 256, G / 256); g.fill(new Path2D('M128,100.17a108.42,108.42,0,0,0-8-12.64V56a8,8,0,0,1,16,0V87.53A108.42,108.42,0,0,0,128,100.17ZM232.7,50.48C229,45.7,221.84,40,209,40c-16.85,0-38.46,11.28-57.81,30.16A140.07,140.07,0,0,0,136,87.53V180a8,8,0,0,1-16,0V87.53a140.07,140.07,0,0,0-15.15-17.37C85.49,51.28,63.88,40,47,40,34.16,40,27,45.7,23.3,50.48c-6.82,8.77-12.18,24.08-.21,71.2,6.05,23.83,19.51,33,30.63,36.42A44,44,0,0,0,128,205.27a44,44,0,0,0,74.28-47.17c11.12-3.4,24.57-12.59,30.63-36.42C239.63,95.24,244.85,66.1,232.7,50.48Z'));
-    const d = g.getImageData(0, 0, G, G).data, A = (x, y) => x < 0 || y < 0 || x >= G || y >= G ? 0 : d[(y * G + x) * 4 + 3];
-    for (let y = 0; y < G; y++) for (let x = 0; x < G; x++) {
-      if (A(x, y) < 128) continue;
-      const edge = A(x - 2, y) < 128 || A(x + 2, y) < 128 || A(x, y - 2) < 128 || A(x, y + 2) < 128;
-      if (Math.random() > (edge ? .55 : .045)) continue;
-      P.push({ x: (x / G - .5) * 3.6 + (Math.random() - .5) * .02, y: (y / G - .5) * 3.6 + .15, sx: Math.random(), sy: Math.random(), d: Math.random(), s: edge ? (Math.random() < .15 ? 1.5 : .9) : .8, bit: Math.random() < .5 });
-    } }
-  const ease = v => v < .5 ? 4 * v * v * v : 1 - Math.pow(-2 * v + 2, 3) / 2;
-  let gather = 0;
+  const grain = document.createElement('canvas'); grain.width = grain.height = 160;
+  { const g = grain.getContext('2d'), d = g.createImageData(160, 160); for (let i = 0; i < d.data.length; i += 4) { const v = Math.random() * 255; d.data[i] = d.data[i + 1] = d.data[i + 2] = v; d.data[i + 3] = 14; } g.putImageData(d, 0, 0); }
+  let grainPat = null, readyT = 0;
+  const SPECK = Array.from({ length: 520 }, () => ({ a: Math.random() * Math.PI * 2, r: Math.random(), s: Math.random() }));
+  const DUST = Array.from({ length: 90 }, () => ({ x: Math.random(), y: Math.random(), s: Math.random(), p: Math.random() * 6 }));
+  const PLAN = [[-2.5, .07], [-2.1, .05], [-1.75, .085], [-1.2, .06], [-.75, .075], [-.35, .05], [.05, .09], [.45, .06], [.85, .075], [1.25, .05], [1.7, .08], [2.15, .06], [2.6, .07]];
+  const clamp = v => Math.max(0, Math.min(1, v)), eo = v => 1 - Math.pow(1 - clamp(v), 3);
+  function swallow(x, y, sc, rot, flap) {
+    cx.save(); cx.translate(x, y); cx.rotate(rot); cx.scale(sc, sc); cx.beginPath();
+    const w = 10 * flap;
+    cx.moveTo(14, 0); cx.quadraticCurveTo(8, -2, 2, -1.5);
+    cx.quadraticCurveTo(-4, -w * 1.6, -14, -w * 2.2); cx.quadraticCurveTo(-6, -w * .6, -3, -1);
+    cx.lineTo(-10, -2); cx.lineTo(-18, -6); cx.lineTo(-11, 0); cx.lineTo(-18, 6); cx.lineTo(-10, 2);
+    cx.lineTo(-3, 1); cx.quadraticCurveTo(-6, w * .5, -12, w * 1.4); cx.quadraticCurveTo(-3, w * .9, 2, 1.5);
+    cx.quadraticCurveTo(8, 2, 14, 0); cx.fill(); cx.restore();
+  }
+  function dagger(x0, y, L, k) {
+    // k: 0..1 how far it has slid in; drawn pointing right
+    const x = x0 - L * (1 - eo(k)) * 1.1; cx.save(); cx.translate(x, y);
+    const silver = cx.createLinearGradient(0, -8, 0, 8); silver.addColorStop(0, '#fdfdfe'); silver.addColorStop(.45, '#b9b9c0'); silver.addColorStop(.55, '#76767e'); silver.addColorStop(1, '#d6d6dc');
+    cx.fillStyle = silver; cx.strokeStyle = 'rgba(255,255,255,.55)'; cx.lineWidth = .6;
+    const g0 = L * .26; // guard position
+    cx.beginPath(); cx.moveTo(g0, -7); cx.quadraticCurveTo(L * .7, -5, L, 0); cx.quadraticCurveTo(L * .7, 5, g0, 7); cx.closePath(); cx.fill();
+    cx.beginPath(); cx.moveTo(g0 + 2, 0); cx.lineTo(L * .97, 0); cx.strokeStyle = 'rgba(255,255,255,.8)'; cx.stroke();
+    cx.fillStyle = silver; cx.beginPath(); cx.ellipse(g0, 0, 4, 20, 0, 0, Math.PI * 2); cx.fill();
+    cx.strokeStyle = 'rgba(230,230,236,.85)'; cx.lineWidth = 1.2;
+    for (const sd of [-1, 1]) { cx.beginPath(); cx.moveTo(g0, sd * 18); cx.bezierCurveTo(g0 - 14, sd * 30, g0 + 16, sd * 40, g0 + 5, sd * 29); cx.stroke(); cx.beginPath(); cx.arc(g0 + 5, sd * 28, 2.8, 0, 7); cx.fillStyle = '#e9e9ee'; cx.fill(); }
+    const gr = cx.createLinearGradient(0, -5, 0, 5); gr.addColorStop(0, '#8a8a92'); gr.addColorStop(.5, '#2a2a2e'); gr.addColorStop(1, '#6c6c74');
+    cx.fillStyle = gr; cx.beginPath(); cx.roundRect ? cx.roundRect(L * .06, -6, g0 - L * .06 - 3, 12, 5) : cx.rect(L * .06, -6, g0 - L * .06 - 3, 12); cx.fill();
+    cx.strokeStyle = 'rgba(220,220,228,.7)'; cx.lineWidth = .8;
+    for (let i = 1; i < 6; i++) { const xx = L * .06 + (g0 - L * .06) * i / 6; cx.beginPath(); cx.moveTo(xx, -6); cx.lineTo(xx - 3, 6); cx.stroke(); }
+    cx.fillStyle = silver; cx.beginPath(); cx.arc(L * .045, 0, 8, 0, 7); cx.fill(); cx.beginPath(); cx.arc(L * .01, 0, 2.6, 0, 7); cx.fill();
+    cx.restore();
+  }
   function draw(now) {
     const W = innerWidth, H = innerHeight;
     if (cv.width !== W * DPR) { cv.width = W * DPR; cv.height = H * DPR; grainPat = null; }
     cx.setTransform(DPR, 0, 0, DPR, 0, 0); cx.clearRect(0, 0, W, H);
-    const t = (now - t0) / 1000, R = Math.min(W * .36, H * .21), ox = W / 2, oy = H * .42;
-    const ink = a => `rgba(20,20,24,${a})`;
-    // axes
-    cx.lineWidth = .6; cx.strokeStyle = ink(.12);
-    cx.beginPath(); cx.moveTo(ox, oy - R * 1.9); cx.lineTo(ox, oy + R * 1.7); cx.moveTo(ox - R * 1.35, oy); cx.lineTo(ox + R * 1.35, oy); cx.stroke();
-    // dial: outer ring, compass ticks, inner dashed orbit, a slow arc
-    cx.strokeStyle = ink(.16); cx.beginPath(); cx.arc(ox, oy, R, 0, Math.PI * 2); cx.stroke();
-    cx.setLineDash([2, 4]); cx.strokeStyle = ink(.14); cx.beginPath(); cx.arc(ox, oy, R * .64, 0, Math.PI * 2); cx.stroke(); cx.setLineDash([]);
-    for (let i = 0; i < 144; i++) {
-      const a = i / 144 * Math.PI * 2 - Math.PI / 2, l = i % 36 === 0 ? 12 : i % 6 === 0 ? 6 : 3, lit = i / 144 <= p / 100;
-      cx.strokeStyle = ink(lit ? .5 : .12); cx.beginPath(); cx.moveTo(ox + Math.cos(a) * R, oy + Math.sin(a) * R); cx.lineTo(ox + Math.cos(a) * (R + l), oy + Math.sin(a) * (R + l)); cx.stroke();
-    }
-    cx.strokeStyle = ink(.32); cx.lineWidth = 1; cx.beginPath(); cx.arc(ox, oy, R * 1.12, -Math.PI / 2 + t * .25, -Math.PI / 2 + t * .25 + .9); cx.stroke(); cx.lineWidth = .6;
-    // compass needle swings toward north and settles as loading completes
-    const na = Math.sin(t * 1.3) * .5 * (1 - p / 100) + Math.PI * 1.5;
-    cx.strokeStyle = ink(.45); cx.beginPath(); cx.moveTo(ox + Math.cos(na) * R * .7, oy + Math.sin(na) * R * .7); cx.lineTo(ox + Math.cos(na) * R * .92, oy + Math.sin(na) * R * .92); cx.stroke();
-    cx.fillStyle = ink(.8); cx.beginPath(); cx.arc(ox + Math.cos(na) * R * .92, oy + Math.sin(na) * R * .92, 2, 0, 7); cx.fill();
-    // moons on the axis
-    cx.fillStyle = ink(.85); cx.beginPath(); cx.arc(ox, oy - R * 1.5, 5, 0, 7); cx.fill();
-    cx.strokeStyle = ink(.5); cx.beginPath(); cx.arc(ox, oy + R * 1.38, 5, 0, 7); cx.stroke();
-    // butterfly: scattered binary dust gathers into wings; wings breathe once whole
-    gather += ((ready ? 1 : Math.min(.55, p / 160 + t / 12)) - gather) * .035; const gE = ease(gather), flap = .78 + .22 * Math.cos(t * 2.4) * gE;
-    const S = R * .4;
-    for (const q of P) {
-      const lag = Math.max(0, Math.min(1, gE * 1.25 - q.d * .25));
-      const tx = ox + q.x * S * flap, ty = oy + q.y * S;
-      const fx = q.sx * W + Math.sin(t * .7 + q.d * 9) * 12, fy = q.sy * H + Math.cos(t * .6 + q.d * 7) * 12;
-      const x = fx + (tx - fx) * lag, y = fy + (ty - fy) * lag;
-      if (lag < .6) { cx.globalAlpha = .08 + .25 * lag; cx.fillStyle = ink(1); cx.font = '6px ui-monospace, monospace'; cx.fillText(q.bit ? '1' : '0', x, y); }
-      else { cx.globalAlpha = .35 + .5 * lag; cx.fillStyle = ink(1); cx.fillRect(x, y, q.s, q.s); }
-    }
+    const t = (now - t0) / 1000; if (ready && !readyT) readyT = t; const rt = readyT ? t - readyT : 0;
+    const ox = W / 2, oy = H * .4, R = Math.min(W * .36, H * .2);
+    // drifting dust
+    for (const d of DUST) { cx.globalAlpha = (.15 + .35 * d.s) * (.6 + .4 * Math.sin(t * 1.3 + d.p)); cx.fillStyle = '#fff'; cx.fillRect(d.x * W, (d.y * H - t * 4 * d.s + H) % H, d.s < .85 ? .8 : 1.6, d.s < .85 ? .8 : 1.6); }
     cx.globalAlpha = 1;
-    // möbius loop under the dial
-    cx.strokeStyle = ink(.4); cx.beginPath(); for (let i = 0; i <= 60; i++) { const a = i / 60 * Math.PI * 2, d = 1 + Math.sin(a) ** 2; const x = ox + 11 * Math.cos(a) / d, y = oy + R * 1.62 + 11 * Math.sin(a) * Math.cos(a) / d; i ? cx.lineTo(x, y) : cx.moveTo(x, y); } cx.stroke();
-    // paper grain
+    // star chart: radial lines and rings draw outward
+    const c1 = eo(t / 1.4);
+    cx.strokeStyle = 'rgba(255,255,255,.12)'; cx.lineWidth = .6;
+    for (let i = 0; i < 16; i++) { const a = i / 16 * Math.PI * 2; cx.beginPath(); cx.moveTo(ox, oy); cx.lineTo(ox + Math.cos(a) * R * 1.55 * c1, oy + Math.sin(a) * R * 1.55 * c1); cx.stroke(); }
+    for (const k of [.35, .62, .9]) { cx.beginPath(); cx.arc(ox, oy, R * k, 0, Math.PI * 2 * c1); cx.stroke(); }
+    cx.setLineDash([1.5, 4]); cx.beginPath(); cx.arc(ox, oy, R * 1.32, 0, Math.PI * 2 * c1); cx.stroke(); cx.setLineDash([]);
+    cx.beginPath(); cx.moveTo(ox, oy - R * 1.9 * c1); cx.lineTo(ox, oy + R * 1.9 * c1); cx.strokeStyle = 'rgba(255,255,255,.18)'; cx.stroke();
+    // crescent: outer disc minus an offset disc, silver with grain specks
+    const m = eo((t - .5) / 1.6);
+    if (m > 0) {
+      cx.save(); cx.globalAlpha = m;
+      cx.beginPath(); cx.arc(ox, oy, R, 0, Math.PI * 2); cx.clip(); cx.beginPath(); cx.rect(ox - R, oy - R, R * 2, R * 2); cx.arc(ox + R * .42, oy - R * .12, R * .9, 0, Math.PI * 2); cx.clip('evenodd');
+      const sg = cx.createLinearGradient(ox - R, oy - R, ox + R * .3, oy + R); sg.addColorStop(0, '#f7f7f9'); sg.addColorStop(.45, '#a9a9b0'); sg.addColorStop(.7, '#e4e4e8'); sg.addColorStop(1, '#6f6f76');
+      cx.fillStyle = sg; cx.fillRect(ox - R, oy - R, R * 2, R * 2);
+      for (const q of SPECK) { const rr = R * (.55 + .45 * Math.sqrt(q.r)); cx.globalAlpha = m * (.25 + .5 * q.s); cx.fillStyle = q.s > .5 ? '#fff' : '#55555c'; cx.fillRect(ox + Math.cos(q.a) * rr, oy + Math.sin(q.a) * rr, q.s > .9 ? 1.6 : .9, q.s > .9 ? 1.6 : .9); }
+      cx.restore();
+      // a soft glow at the rim
+      cx.save(); cx.globalAlpha = .25 * m; cx.shadowColor = '#fff'; cx.shadowBlur = 24; cx.strokeStyle = 'rgba(255,255,255,.35)'; cx.lineWidth = 1;
+      cx.beginPath(); cx.arc(ox, oy, R, Math.PI * .35, Math.PI * 1.75); cx.stroke(); cx.restore();
+    }
+    // planets on their orbit, appearing one by one
+    PLAN.forEach(([a, r], i) => {
+      const k = eo((t - 1.2 - i * .12) / .5); if (!k) return;
+      const aa = a + t * .015, x = ox + Math.cos(aa) * R * 1.32, y = oy + Math.sin(aa) * R * 1.32, rad = R * r * k;
+      const pg = cx.createRadialGradient(x - rad * .35, y - rad * .35, rad * .1, x, y, rad); pg.addColorStop(0, '#ffffff'); pg.addColorStop(.6, '#9d9da4'); pg.addColorStop(1, '#3c3c42');
+      cx.fillStyle = pg; cx.beginPath(); cx.arc(x, y, rad, 0, 7); cx.fill();
+      cx.strokeStyle = 'rgba(255,255,255,.14)'; cx.beginPath(); cx.moveTo(ox + Math.cos(aa) * R * 1.02, oy + Math.sin(aa) * R * 1.02); cx.lineTo(x - Math.cos(aa) * rad, y - Math.sin(aa) * rad); cx.stroke();
+    });
+    // the stave: dotted wave, solid where loading has reached, notes and stars light up as it passes
+    const sy = H * .78, sx0 = W * .1, sx1 = W * .9, wav = x => sy + Math.sin((x - sx0) / (sx1 - sx0) * Math.PI * 2.2 + .6) * 12;
+    cx.fillStyle = 'rgba(255,255,255,.35)'; for (let x = sx0; x <= sx1; x += 5) cx.fillRect(x, wav(x) - 9, 1, 1);
+    const px = sx0 + (sx1 - sx0) * (p / 100);
+    cx.strokeStyle = 'rgba(255,255,255,.85)'; cx.lineWidth = 1; cx.beginPath(); for (let x = sx0; x <= px; x += 2) x === sx0 ? cx.moveTo(x, wav(x)) : cx.lineTo(x, wav(x)); cx.stroke();
+    const GL = [['♪', .12], ['★', .22], ['♫', .34], ['★', .45], ['♭', .55], ['♩', .66], ['★', .76], ['♬', .88]];
+    cx.textAlign = 'center';
+    for (const [g, f] of GL) { const x = sx0 + (sx1 - sx0) * f, on = px >= x; cx.globalAlpha = on ? .95 : .22; cx.fillStyle = '#fff'; cx.font = (g === '★' ? '9px' : '17px') + ' serif'; cx.fillText(g, x, wav(x) - (g === '★' ? 2 : 4) + (on ? 0 : 3)); }
+    cx.globalAlpha = 1;
+    // when everything is loaded: the dagger slides across the moon and writes the words; swallows cross
+    if (readyT) {
+      const k = clamp(rt / 1.3);
+      dagger(W * .06, oy + R * .05, W * .88, k);
+      const wk = eo((rt - .5) / 1.6);
+      if (wk > 0) {
+        cx.save(); cx.beginPath(); cx.rect(0, 0, W * .08 + W * .86 * wk, H); cx.clip();
+        cx.font = `${Math.round(W * .15)}px Italianno, serif`; cx.textAlign = 'center'; cx.fillStyle = '#f4f4f6';
+        cx.shadowColor = 'rgba(0,0,0,.95)'; cx.shadowBlur = 10; cx.lineWidth = 2.2; cx.strokeStyle = 'rgba(20,20,24,.55)'; cx.strokeText('Sweet Nothings', ox, oy + R * .05 + W * .035); cx.fillText('Sweet Nothings', ox, oy + R * .05 + W * .035); cx.restore();
+      }
+      cx.fillStyle = '#f2f2f4';
+      [[0, 1.7], [.35, 1.3], [.7, 1.0]].forEach(([d, sc], i) => {
+        const u = (rt - .8 - d) / 2.6; if (u < 0 || u > 1.2) return;
+        const x = -40 + (W + 80) * u, y = oy - R * (1.25 - i * .35) - Math.sin(u * Math.PI) * 40 + i * 30;
+        swallow(x, y, sc, -.18 + Math.cos(u * 6) * .08, .5 + .5 * Math.abs(Math.sin(t * 9 + i)));
+      });
+    }
     if (!grainPat) grainPat = cx.createPattern(grain, 'repeat');
     cx.fillStyle = grainPat; cx.fillRect(0, 0, W, H);
     const goal = ready ? 100 : target;
