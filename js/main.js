@@ -20,7 +20,7 @@ const TABS = [
 ];
 const START = 2;
 
-const VERSION = 'v54';
+const VERSION = 'v55';
 async function boot() {
   const splash = runSplash();
   const upd = watchUpdates(splash);
@@ -198,7 +198,7 @@ function runSplash() {
   // Sweet Nothings — built from the user's own artwork (assets/splash): paper, the silver moon with its planets,
   // a hanging cage that sways, the stave as the loading line; once loaded the dagger crosses the moon and swallows fly in
   const DPR = Math.min(devicePixelRatio, 2);
-  const IMG = {}; for (const k of ['moon', 'dagger', 'stave', 'cage', 'swallows', 'heart', 'phases', 'sky', 'band']) { const im = new Image(); im.src = `assets/splash/${k}.png`; IMG[k] = im; }
+  const IMG = {}; for (const k of ['moon', 'dagger', 'stave', 'cage', 'swallows', 'heart', 'phases', 'sky', 'band', 'fl0', 'fl1', 'fl2']) { const im = new Image(); im.src = `assets/splash/${k}.png`; IMG[k] = im; }
   const ok = im => im.complete && im.naturalWidth;
   let readyT = 0;
   const clamp = v => Math.max(0, Math.min(1, v)), eo = v => 1 - Math.pow(1 - clamp(v), 3);
@@ -210,6 +210,12 @@ function runSplash() {
     cx.globalCompositeOperation = 'source-over'; cx.fillStyle = '#f7f7f5'; cx.fillRect(0, 0, W, H);
     // every artwork is a transparent cut-out
     const t = (now - t0) / 1000; if (ready && !readyT) readyT = t; const rt = readyT ? t - readyT : 0;
+    // flower garlands in the four corners, under everything: three tones (shadow, mid, light) turning at different phases so they seem to rotate in depth
+    if (ok(IMG.fl2)) { const S = Math.min(W * .4, H * .2), k = eo((t - .1) / 2.2);
+      [[0, H, 0, .78], [0, 0, Math.PI / 2, 1], [W, 0, Math.PI, 1], [W, H, -Math.PI / 2, .78]].forEach(([x, y, r, cs], i) => {
+        [['fl0', 1.1, .3, 0], ['fl1', 1, .45, 1.1], ['fl2', .9, .9, 2.2]].forEach(([n, sc, a, ph]) => {
+          const sw = Math.sin(t * .55 + ph + i * 1.7) * (.05 + ph * .02) + (1 - k) * (1.1 - ph * .2), sz = S * cs * sc * (.6 + .4 * k);
+          cx.save(); cx.translate(x, y); cx.rotate(r + sw); put(IMG[n], -sz * .04, -sz * .96, sz, a * k); cx.restore(); }); }); }
     // the hanging sky across the top, lowered in from above and drifting slowly
     if (ok(IMG.sky)) { const kw = W * 1.15, k = eo((t - .1) / 2); put(IMG.sky, -W * .075 + Math.sin(t * .25) * 6, -kw * .2 * (1 - k) - kw * .05, kw, .6 * k); }
     // moon: opens with a radial wipe, then breathes
@@ -222,13 +228,13 @@ function runSplash() {
     // the cage hangs from the top-left edge and sways
     if (ok(IMG.cage)) { const cw = W * .2, sw = Math.sin(t * 1.1) * .045, k = eo((t - .6) / 1.2); cx.save(); cx.translate(W * .14, -cw * .55 + cw * .55 * k); cx.rotate(sw); put(IMG.cage, -cw / 2, 0, cw, .9 * k); cx.restore(); }
     // stave = loading line: revealed left to right with progress
-    const sw2 = W * .9, sx = W * .05, sy = H * .79;
+    const sw2 = W * .9, sx = W * .05, sy = H * .755;
     if (ok(IMG.stave)) { cx.save(); cx.beginPath(); cx.rect(sx, 0, sw2 * Math.max(.02, p / 100), H); cx.clip(); put(IMG.stave, sx, sy, sw2, .9); cx.restore(); put(IMG.stave, sx, sy, sw2, .12); }
     // moon phases: a column on each side of the heart, revealed from the top down
-    if (ok(IMG.phases)) { const pw = W * .15, ph = pw * IMG.phases.naturalHeight / IMG.phases.naturalWidth, py = H * .735 - ph, k = eo((t - .8) / 2.2);
+    if (ok(IMG.phases)) { const pw = W * .15, ph = pw * IMG.phases.naturalHeight / IMG.phases.naturalWidth, py = H * .705 - ph, k = eo((t - .8) / 2.2);
       for (const px of [W * .1, W * .9 - pw]) { cx.save(); cx.beginPath(); cx.rect(px - 4, py - 4, pw + 8, (ph + 8) * k); cx.clip(); put(IMG.phases, px, py + Math.sin(t * .9 + px) * 2, pw, .9); cx.restore(); } }
     // the black music band runs along the bottom like a reel, fading in from the edges
-    if (ok(IMG.band)) { const bh = Math.min(42, H * .05), bw = bh * IMG.band.naturalWidth / IMG.band.naturalHeight, by = H * .875, off = (t * 22) % bw, k = eo((t - .4) / 1.2);
+    if (ok(IMG.band)) { const bh = Math.min(42, H * .05), bw = bh * IMG.band.naturalWidth / IMG.band.naturalHeight, by = H * .838, off = (t * 22) % bw, k = eo((t - .4) / 1.2);
       cx.save(); cx.beginPath(); cx.rect(0, by - 4, W, bh + 8); cx.clip(); for (let x = -off; x < W; x += bw) put(IMG.band, x, by, bw, .92 * k); cx.restore();
       const fl = cx.createLinearGradient(0, 0, W, 0); fl.addColorStop(0, '#f7f7f5'); fl.addColorStop(.08, 'rgba(247,247,245,0)'); fl.addColorStop(.92, 'rgba(247,247,245,0)'); fl.addColorStop(1, '#f7f7f5'); cx.fillStyle = fl; cx.fillRect(0, by - 4, W, bh + 8); }
     // winged heart rests above the stave
