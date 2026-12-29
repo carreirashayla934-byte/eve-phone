@@ -20,7 +20,7 @@ const TABS = [
 ];
 const START = 2;
 
-const VERSION = 'v44';
+const VERSION = 'v45';
 async function boot() {
   const splash = runSplash();
   const upd = watchUpdates(splash);
@@ -192,23 +192,75 @@ function runSplash() {
   const label = el.querySelector('.sp-bar span');
   kvGet('splashName', '').then(n => { if (n) el.querySelector('.sp-name').textContent = n; }).catch(() => {});
   requestAnimationFrame(() => el.classList.add('in'));
+  // 记忆星图: paper + grain, a star-chart dial with annotations, and an ink butterfly that gathers from scattered dust as loading rises
+  const DPR = Math.min(devicePixelRatio, 2);
+  const grain = document.createElement('canvas'); grain.width = grain.height = 180;
+  { const g = grain.getContext('2d'), d = g.createImageData(180, 180); for (let i = 0; i < d.data.length; i += 4) { const v = Math.random() * 255; d.data[i] = d.data[i + 1] = d.data[i + 2] = v; d.data[i + 3] = 22; } g.putImageData(d, 0, 0); }
+  let grainPat = null;
+  // Temple Fay's butterfly curve, filled by scaling each point toward the body
+  const N = 1100, P = [];
+  for (let i = 0; i < N; i++) {
+    const th = Math.random() * Math.PI * 24, r = Math.exp(Math.sin(th)) - 2 * Math.cos(4 * th) + Math.pow(Math.sin((2 * th - Math.PI) / 24), 5);
+    const k = i % 3 ? 1 : .35 + Math.random() * .65;
+    P.push({ x: Math.sin(th) * r * k, y: -Math.cos(th) * r * k + 1.2, sx: Math.random(), sy: Math.random(), d: Math.random(), s: Math.random() < .12 ? 1.6 : .9, bit: Math.random() < .5 });
+  }
+  const LAB = [['记忆', 'MEMORY', -2.2], ['心声', 'INNER VOICE', -1.85], ['世界', 'WORLD', -.95], ['面具', 'MASK', 1.0], ['日记', 'DIARY', 2.15], ['梦境', 'DREAM', 2.7]];
+  const ease = v => v < .5 ? 4 * v * v * v : 1 - Math.pow(-2 * v + 2, 3) / 2;
+  let gather = 0;
   function draw(now) {
-    const dpr = Math.min(devicePixelRatio, 2), W = innerWidth, H = innerHeight;
-    if (cv.width !== W * dpr) { cv.width = W * dpr; cv.height = H * dpr; }
-    cx.setTransform(dpr, 0, 0, dpr, 0, 0); cx.clearRect(0, 0, W, H);
-    const t = (now - t0) / 1000, R = Math.min(W, H) * .34, ox = W / 2, oy = H / 2 - 8;
-    cx.strokeStyle = 'rgba(0,0,0,.10)'; cx.lineWidth = 1;
-    cx.beginPath(); cx.arc(ox, oy, R, 0, Math.PI * 2); cx.stroke();
-    for (let i = 0; i < 120; i++) {
-      const a = i / 120 * Math.PI * 2 + t * .08; const l = i % 10 === 0 ? 10 : 4;
-      const lit = i / 120 <= p / 100;
-      cx.strokeStyle = lit ? 'rgba(0,0,0,.45)' : 'rgba(0,0,0,.10)';
-      cx.beginPath(); cx.moveTo(ox + Math.cos(a) * R, oy + Math.sin(a) * R); cx.lineTo(ox + Math.cos(a) * (R + l), oy + Math.sin(a) * (R + l)); cx.stroke();
+    const W = innerWidth, H = innerHeight;
+    if (cv.width !== W * DPR) { cv.width = W * DPR; cv.height = H * DPR; grainPat = null; }
+    cx.setTransform(DPR, 0, 0, DPR, 0, 0); cx.clearRect(0, 0, W, H);
+    const t = (now - t0) / 1000, R = Math.min(W * .36, H * .21), ox = W / 2, oy = H * .42;
+    const ink = a => `rgba(20,20,24,${a})`;
+    // axes
+    cx.lineWidth = .6; cx.strokeStyle = ink(.12);
+    cx.beginPath(); cx.moveTo(ox, oy - R * 1.9); cx.lineTo(ox, oy + R * 1.7); cx.moveTo(ox - R * 1.35, oy); cx.lineTo(ox + R * 1.35, oy); cx.stroke();
+    // dial: outer ring, compass ticks, inner dashed orbit, a slow arc
+    cx.strokeStyle = ink(.16); cx.beginPath(); cx.arc(ox, oy, R, 0, Math.PI * 2); cx.stroke();
+    cx.setLineDash([2, 4]); cx.strokeStyle = ink(.14); cx.beginPath(); cx.arc(ox, oy, R * .64, 0, Math.PI * 2); cx.stroke(); cx.setLineDash([]);
+    for (let i = 0; i < 144; i++) {
+      const a = i / 144 * Math.PI * 2 - Math.PI / 2, l = i % 36 === 0 ? 12 : i % 6 === 0 ? 6 : 3, lit = i / 144 <= p / 100;
+      cx.strokeStyle = ink(lit ? .5 : .12); cx.beginPath(); cx.moveTo(ox + Math.cos(a) * R, oy + Math.sin(a) * R); cx.lineTo(ox + Math.cos(a) * (R + l), oy + Math.sin(a) * (R + l)); cx.stroke();
     }
-    cx.beginPath(); cx.arc(ox, oy, R * .62, -Math.PI / 2 + t * .3, -Math.PI / 2 + t * .3 + Math.PI * 1.2); cx.strokeStyle = 'rgba(0,0,0,.06)'; cx.stroke();
-    const sx = ox + Math.cos(t * .6) * R, sy = oy + Math.sin(t * .6) * R;
-    cx.save(); cx.translate(sx, sy); cx.fillStyle = '#1c1c1e'; cx.globalAlpha = .7; cx.beginPath();
-    for (let i = 0; i < 8; i++) { const rr = i % 2 ? 1.4 : 6, an = i * Math.PI / 4; cx.lineTo(Math.cos(an) * rr, Math.sin(an) * rr); } cx.fill(); cx.restore();
+    cx.strokeStyle = ink(.32); cx.lineWidth = 1; cx.beginPath(); cx.arc(ox, oy, R * 1.12, -Math.PI / 2 + t * .25, -Math.PI / 2 + t * .25 + .9); cx.stroke(); cx.lineWidth = .6;
+    // compass needle swings toward north and settles as loading completes
+    const na = Math.sin(t * 1.3) * .5 * (1 - p / 100) + Math.PI * 1.5;
+    cx.strokeStyle = ink(.45); cx.beginPath(); cx.moveTo(ox, oy); cx.lineTo(ox + Math.cos(na) * R * .92, oy + Math.sin(na) * R * .92); cx.stroke();
+    cx.fillStyle = ink(.8); cx.beginPath(); cx.arc(ox + Math.cos(na) * R * .92, oy + Math.sin(na) * R * .92, 2, 0, 7); cx.fill();
+    // moons on the axis
+    cx.fillStyle = ink(.85); cx.beginPath(); cx.arc(ox, oy - R * 1.5, 5, 0, 7); cx.fill();
+    cx.strokeStyle = ink(.5); cx.beginPath(); cx.arc(ox, oy + R * 1.38, 5, 0, 7); cx.stroke();
+    // annotations: leader line + serif CN + small caps EN, fading in one by one
+    LAB.forEach(([cn, en, a], i) => {
+      const al = Math.max(0, Math.min(1, (t - .25 - i * .16) / .6)); if (!al) return;
+      const x1 = ox + Math.cos(a) * R * 1.02, y1 = oy + Math.sin(a) * R * 1.02, x2 = ox + Math.cos(a) * R * 1.14, y2 = oy + Math.sin(a) * R * 1.14, right = Math.cos(a) >= 0;
+      cx.globalAlpha = al; cx.strokeStyle = ink(.35); cx.beginPath(); cx.moveTo(x1, y1); cx.lineTo(x2, y2); cx.lineTo(x2 + (right ? 14 : -14), y2); cx.stroke();
+      cx.fillStyle = ink(.85); cx.beginPath(); cx.arc(x1, y1, 1.6, 0, 7); cx.fill();
+      cx.textAlign = right ? 'left' : 'right'; const tx = x2 + (right ? 18 : -18);
+      cx.font = '500 12px EveSerif, serif'; cx.fillStyle = ink(.82); cx.fillText(cn, tx, y2 + 1);
+      cx.font = '7px York, serif'; cx.fillStyle = ink(.45); cx.fillText(en, tx, y2 + 11); cx.globalAlpha = 1;
+    });
+    // header
+    cx.textAlign = 'center'; cx.font = '9px York, serif'; cx.fillStyle = ink(.6); cx.fillText('M E M O R Y   A T L A S', ox, oy - R * 1.95 - 16);
+    cx.font = '500 11px EveSerif, serif'; cx.fillStyle = ink(.5); cx.fillText('记 忆 星 图', ox, oy - R * 1.95);
+    // butterfly: scattered binary dust gathers into wings; wings breathe once whole
+    gather += (Math.min(1, p / 92) - gather) * .06; const gE = ease(gather), flap = .78 + .22 * Math.cos(t * 2.4) * gE;
+    const S = R * .27;
+    for (const q of P) {
+      const lag = Math.max(0, Math.min(1, gE * 1.25 - q.d * .25));
+      const tx = ox + q.x * S * flap, ty = oy + q.y * S;
+      const fx = q.sx * W + Math.sin(t * .7 + q.d * 9) * 12, fy = q.sy * H + Math.cos(t * .6 + q.d * 7) * 12;
+      const x = fx + (tx - fx) * lag, y = fy + (ty - fy) * lag;
+      if (lag < .6) { cx.globalAlpha = .18 + .2 * lag; cx.fillStyle = ink(1); cx.font = '7px ' + 'ui-monospace, monospace'; cx.fillText(q.bit ? '1' : '0', x, y); }
+      else { cx.globalAlpha = .35 + .5 * lag; cx.fillStyle = ink(1); cx.fillRect(x, y, q.s, q.s); }
+    }
+    cx.globalAlpha = 1;
+    // möbius loop under the dial
+    cx.strokeStyle = ink(.4); cx.beginPath(); for (let i = 0; i <= 60; i++) { const a = i / 60 * Math.PI * 2, d = 1 + Math.sin(a) ** 2; const x = ox + 11 * Math.cos(a) / d, y = oy + R * 1.62 + 11 * Math.sin(a) * Math.cos(a) / d; i ? cx.lineTo(x, y) : cx.moveTo(x, y); } cx.stroke();
+    // paper grain
+    if (!grainPat) grainPat = cx.createPattern(grain, 'repeat');
+    cx.fillStyle = grainPat; cx.fillRect(0, 0, W, H);
     const goal = ready ? 100 : target;
     p += (goal - p) * .14;
     pct.textContent = Math.round(p) + '%'; bar.style.width = p + '%';
