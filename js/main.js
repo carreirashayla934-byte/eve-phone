@@ -20,7 +20,7 @@ const TABS = [
 ];
 const START = 2;
 
-const VERSION = 'v56';
+const VERSION = 'v57';
 async function boot() {
   const splash = runSplash();
   const upd = watchUpdates(splash);
@@ -223,7 +223,7 @@ function runSplash() {
     const mw = Math.min(W * .94, H * .5), mx = W / 2 - mw / 2, my = H * .4 - mw * .467, mk = eo((t - 1.6) / 2.6);
     if (ok(IMG.moon) && mk > 0) {
       cx.save(); cx.beginPath(); cx.moveTo(W / 2, my + mw * .48); cx.arc(W / 2, my + mw * .48, mw, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * mk); cx.closePath(); cx.clip();
-      const f = 1 + Math.sin(t * .8) * .006; cx.translate(W / 2, my + mw * .48); cx.scale(f, f); cx.rotate(t * .004); cx.translate(-W / 2, -(my + mw * .48));
+      const f = 1 + Math.sin(t * .8) * .006; cx.translate(W / 2, my + mw * .48); cx.scale(f, f); cx.translate(-W / 2, -(my + mw * .48));
       put(IMG.moon, mx, my, mw, mk); cx.restore();
     }
     // the cage hangs from the top-left edge and sways
