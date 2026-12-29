@@ -401,32 +401,63 @@ const Chat = {
     }
     const cardText = m => { const [x, y] = (m.content || '').split('|'); const who = m.role === 'user' ? '' : '';
       return m.kind === 'hongbao' ? `[红包 ¥${x}${y ? ' ' + y : ''}${m.opened ? '（已领取）' : '（还没领）'}]`
-        : m.kind === 'kin' ? `[亲属卡 每月¥${x}${y ? ' ' + y : ''}${m.opened ? '（已收下）' : '（还没收下）'}]`
+        : m.kind === 'kin' ? `[亲属卡 每月¥${x}${y ? ' ' + y : ''}${m.returned ? '（被退还了）' : m.opened ? '（已收下）' : '（还没收下）'}]`
         : m.kind === 'loc' ? `[位置 ${x}${y ? '，' + y : ''}]` : `[分享音乐《${x}》${y ? ' - ' + y : ''}]`; };
+    // card markup and look taken from the user's own lover app (chat/cards.js)
+    const LV = {
+      APPLE: '<svg class="cc-apl" viewBox="0 0 24 24" width="1em" height="1em" fill="currentColor" aria-hidden="true"><path d="M16.4 12.7c0-2 1.6-3 1.7-3.1-1-1.4-2.4-1.6-2.9-1.6-1.2-.1-2.4.7-3 .7-.6 0-1.6-.7-2.6-.7-1.3 0-2.6.8-3.3 2-1.4 2.4-.4 6 1 8 .7 1 1.5 2 2.5 2 1 0 1.4-.6 2.6-.6s1.5.6 2.6.6c1.1 0 1.8-1 2.4-2 .8-1.1 1.1-2.2 1.1-2.3 0 0-2.1-.8-2.1-3zM14.5 6.5c.5-.7.9-1.6.8-2.5-.8 0-1.8.5-2.4 1.2-.5.6-1 1.5-.8 2.4.9.1 1.8-.4 2.4-1.1z"/></svg>',
+      NOTE: '<svg viewBox="0 0 24 24" width="12" height="12" fill="currentColor"><path d="M9 17.5a2.5 2.5 0 1 1-2.5-2.5c.4 0 .7.1 1 .2V5.5l11-2v11.5a2.5 2.5 0 1 1-2.5-2.5c.4 0 .7.1 1 .2V7.3l-8 1.4z"/></svg>',
+      PIN: '<svg viewBox="0 0 24 24" width="12" height="12" fill="currentColor"><path d="M12 2.5a6.5 6.5 0 0 1 6.5 6.5c0 4.6-6.5 12.5-6.5 12.5S5.5 13.6 5.5 9A6.5 6.5 0 0 1 12 2.5zm0 4a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5z"/></svg>',
+      PLAY: '<svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor"><path d="M8 5.5v13l11-6.5z"/></svg>',
+      MAP: '<svg class="cc-map__svg" viewBox="0 0 240 110" preserveAspectRatio="xMidYMid slice"><rect width="240" height="110" fill="#eef0ea"/><path d="M120 0c-10 30 30 40 20 70s-40 25-30 40h40c-6-18 30-20 26-48S150 22 160 0z" fill="#cde8c8"/><path d="M0 78c40-10 70 8 110-6s70-30 130-14v14c-55-14-80 6-126 18S36 82 0 92z" fill="#a9d4f0"/><g stroke="#fff" stroke-width="5" fill="none"><path d="M0 36h240M60 0v110M190 0v110M0 64 240 40"/></g><g stroke="#f6d58e" stroke-width="3" fill="none"><path d="M30 0 90 110M150 0l40 110"/></g><g transform="translate(120 34)"><path d="M0-16a9 9 0 0 1 9 9c0 7-9 17-9 17S-9 0-9-7a9 9 0 0 1 9-9z" fill="#ef5a4c" stroke="#fff" stroke-width="1.5"/><circle cy="-7" r="3" fill="#fff"/></g></svg>',
+      ENV: '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="3" width="14" height="18" rx="2.6"/><path d="M5 8.2c2.2 1.9 4.5 2.8 7 2.8s4.8-.9 7-2.8"/><circle cx="12" cy="11.2" r="1.9"/></svg>',
+    };
+    const esc = t => String(t ?? '').replace(/[&<>"]/g, x => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[x]));
+    const fmtY = n => '¥' + (Number(n) || 0).toFixed(2);
     function cardEl(m) {
-      const isMe = m.role === 'user'; const [x, y] = (m.content || '').split('|');
-      const who = isMe ? (c.remark || c.name) : '你';
-      if (m.kind === 'hongbao') {
-        const el = h('div.cardx.hb' + (m.opened ? '.done' : ''), {}, h('div.hb-seal', {}, '✦'), h('b', {}, y || '一点心意'), h('small', {}, m.opened ? (isMe ? '对方已领取' : '已领取 ¥' + x) : '红包'));
-        if (!isMe && !m.opened) el.onclick = async () => { await openCard(m, `你领取了${c.remark || c.name}的红包`); revealAmt(x, y); };
-        return el;
-      }
-      if (m.kind === 'kin') {
-        const el = h('div.cardx.kin' + (m.opened ? '.done' : ''), {}, h('div.kin-t', {}, h('span', {}, '亲属卡'), h('i', {}, 'FAMILY')), h('div.kin-a', {}, h('small', {}, '每月 ¥'), x), h('div.kin-n', {}, y || (isMe ? '给' + who + '的' : '给你的')), h('small.kin-s', {}, m.opened ? '已收下' : (isMe ? '等对方收下' : '收下')));
-        if (!isMe && !m.opened) el.onclick = () => openCard(m, `你收下了${c.remark || c.name}的亲属卡`);
-        return el;
-      }
-      if (m.kind === 'loc') return h('a.cardx.loc', { href: 'https://maps.apple.com/search?query=' + encodeURIComponent((y ? y + ' ' : '') + x), target: '_blank', rel: 'noopener' }, h('div.loc-map', {}, h('i')), h('b', {}, x), y ? h('small', {}, y) : null);
-      return h('a.cardx.mu', { href: 'https://music.163.com/#/search/m/?s=' + encodeURIComponent(x + (y ? ' ' + y : '')) + '&type=1', target: '_blank', rel: 'noopener' }, h('div.mu-disc', {}, h('i')), h('div.mu-t', {}, h('b', {}, x), h('small', {}, y || '分享音乐')));
+      const mine = m.role === 'user'; const [x, y] = (m.content || '').split('|');
+      const wrap = h('div.cardx'); const set = html => { wrap.innerHTML = html; return wrap; };
+      if (m.kind === 'music') { set(`<div class="cc-music"><div class="cc-music__art">${LV.NOTE}</div><div class="cc-music__txt"><b>${esc(x)}</b>${y ? `<span>${esc(y)}</span>` : ''}<small>${LV.APPLE}Music</small></div><button class="cc-music__play" aria-label="播放">${LV.PLAY}</button></div>`);
+        wrap.onclick = () => window.open('https://music.163.com/#/search/m/?s=' + encodeURIComponent(x + (y ? ' ' + y : '')) + '&type=1', '_blank'); return wrap; }
+      if (m.kind === 'loc') { set(`<div class="cc-map${mine ? ' is-mine' : ''}"><div class="cc-map__img">${LV.MAP}</div><div class="cc-map__foot"><b>${esc(x || '位置')}</b>${y ? `<span>${esc(y)}</span>` : ''}<small>${LV.PIN}Maps</small></div></div>`);
+        wrap.onclick = () => window.open('https://maps.apple.com/?q=' + encodeURIComponent(x || ''), '_blank'); return wrap; }
+      if (m.kind === 'hongbao') { const st = m.opened ? (mine ? '已被领取' : '已领取') : (mine ? '等待对方领取' : '领取红包');
+        set(`<div class="cc-rp${m.opened ? ' is-done' : ''}"><span class="cc-rp__ic">${LV.ENV}</span><div class="cc-rp__txt"><b>${esc(y || '恭喜发财，大吉大利')}</b><span>${st}</span></div><small>红包</small></div>`);
+        wrap.onclick = () => rpPop(m); return wrap; }
+      const st = m.returned ? '已退还' : m.opened ? '已加入家庭' : (mine ? '等待对方接收' : '送你一张亲属卡');
+      const av1 = mine ? [avatarU, mask.name] : [avatarC, c.name], av2 = mine ? [avatarC, c.name] : [avatarU, mask.name];
+      const avh = ([u, n]) => u ? `<img src="${esc(u)}" alt="">` : `<span>${esc(String(n || '?').slice(0, 1))}</span>`;
+      set(`<div class="cc-fam"><div class="cc-fam__avs"><i>${avh(av1)}</i><i>${avh(av2)}</i></div><b>${st}</b><button class="cc-fam__btn">查看详情</button></div>`);
+      wrap.querySelector('.cc-fam__btn').onclick = e => { e.stopPropagation(); famPop(m); }; return wrap;
+    }
+    function ccPop(html) {
+      const mk = h('div.cc-pop-mask'); const box = h('div.cc-pop'); box.innerHTML = `<button class="cc-pop__x" data-a="x" aria-label="关闭"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button>${html}`;
+      mk.append(box); document.body.append(mk); requestAnimationFrame(() => mk.classList.add('on'));
+      const close = () => { mk.classList.remove('on'); setTimeout(() => mk.remove(), 220); };
+      mk.addEventListener('click', e => { if (e.target === mk || e.target.closest('[data-a="x"]')) close(); });
+      return { box, close };
+    }
+    function rpPop(m) {
+      const mine = m.role === 'user'; const [x, y] = (m.content || '').split('|'); const from = mine ? '我' : (c.remark || c.name);
+      const body = opened => `<div class="cc-rpo"><span class="cc-rpo__ic">${LV.ENV}</span><div class="cc-rpo__from">${esc(from)}的红包</div><div class="cc-rpo__g">${esc(y || '恭喜发财，大吉大利')}</div>
+        ${opened || mine ? `<div class="cc-rpo__amt">${fmtY(x)}</div><div class="cc-rpo__st">${mine ? (m.opened ? (c.remark || c.name) + ' 已领取' : '等待对方领取') : '已领取'}</div>` : '<button class="cc-rpo__open" data-a="open">拆</button>'}</div>`;
+      const p = ccPop(body(mine || m.opened));
+      p.box.addEventListener('click', async e => { if (!e.target.closest('[data-a="open"]')) return;
+        p.box.innerHTML = p.box.querySelector('.cc-pop__x').outerHTML + body(true); await openCard(m, `你领取了${c.remark || c.name}的红包`); });
+    }
+    function famPop(m) {
+      const mine = m.role === 'user'; const [x, y] = (m.content || '').split('|'); const canAct = !mine && !m.opened && !m.returned;
+      const p = ccPop(`<h3 class="cc-fam-h">亲属卡</h3><div class="cc-fam-detail"><div><span>每月额度</span><b>${fmtY(x)}</b></div>${y ? `<div><span>备注</span><b>${esc(y)}</b></div>` : ''}
+        <div><span>状态</span><b>${m.returned ? '已退还' : m.opened ? '已加入家庭' : '待接收'}</b></div><div><span>${mine ? '送给' : '来自'}</span><b>${esc(c.remark || c.name)}</b></div></div>
+        ${canAct ? '<div class="cc-tro__row"><button class="cc-pill" data-a="ret">退还</button><button class="cc-pill is-on" data-a="ok">收下</button></div>' : ''}`);
+      p.box.addEventListener('click', async e => { const a = e.target.closest('[data-a]')?.dataset.a; if (a !== 'ok' && a !== 'ret') return; p.close();
+        if (a === 'ret') { m.returned = true; await updateMessage(m); const n = await addMessage({ charId: c.id, role: 'system', kind: 'sys', system: true, content: `你退还了${c.remark || c.name}的亲属卡` }); list.push(n); await renderAll(); scrollEnd(); }
+        else openCard(m, `你收下了${c.remark || c.name}的亲属卡`); });
     }
     async function openCard(m, note) {
       m.opened = true; await updateMessage(m); window.eveBeep?.('receive');
       const n = await addMessage({ charId: c.id, role: 'system', kind: 'sys', system: true, content: note }); list.push(n);
       await renderAll(); scrollEnd();
-    }
-    function revealAmt(x, y) {
-      const ov = h('div.hb-open', { onclick: () => { ov.classList.remove('on'); setTimeout(() => ov.remove(), 300); } }, h('div.hb-card', {}, h('small', {}, c.remark || c.name), h('p', {}, y || '一点心意'), h('b', {}, h('small', {}, '¥'), x)));
-      document.body.append(ov); requestAnimationFrame(() => ov.classList.add('on'));
     }
     async function transfer() {
       const a = input('', '金额', 'number'), n = input('', '备注（可不填）');
