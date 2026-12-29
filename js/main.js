@@ -20,7 +20,7 @@ const TABS = [
 ];
 const START = 2;
 
-const VERSION = 'v69';
+const VERSION = 'v70';
 async function boot() {
   const splash = runSplash();
   const upd = watchUpdates(splash);
@@ -202,7 +202,14 @@ function runSplash() {
   const ok = im => im.complete && im.naturalWidth;
   let readyT = 0;
   // particles: the crescent gathers out of silver dust; the dagger leaves a trail of sparks
-  let DUSTP = null; const SPARKS = [];
+  let DUSTP = null; const SPARKS = []; let BURST = null, burstT = 0;
+  // on entering, the whole picture breaks into dust and blows apart
+  function burst() {
+    const W = innerWidth, H = innerHeight, img = cx.getImageData(0, 0, cv.width, cv.height).data, pts = [], st = 3;
+    for (let y = 0; y < H; y += st) for (let x = 0; x < W; x += st) { const i = ((y * DPR | 0) * cv.width + (x * DPR | 0)) * 4, l = (img[i] + img[i + 1] + img[i + 2]) / 3;
+      if (l < 228) pts.push({ x, y, c: l | 0, vx: (x - W / 2) / W * (2 + Math.random() * 5) + (Math.random() - .5) * 2, vy: (y - H * .45) / H * (2 + Math.random() * 5) - Math.random() * 2.5, d: Math.random() * .35 }); }
+    BURST = pts; burstT = performance.now();
+  }
   function sampleCrescent() {
     const im = IMG.crescent, c = document.createElement('canvas'); c.width = 225; c.height = 210; const g = c.getContext('2d'); g.drawImage(im, 0, 0, 225, 210);
     const d = g.getImageData(0, 0, 225, 210).data, pts = [];
@@ -233,6 +240,10 @@ function runSplash() {
     if (cv.width !== W * DPR) { cv.width = W * DPR; cv.height = H * DPR; }
     cx.setTransform(DPR, 0, 0, DPR, 0, 0);
     cx.globalCompositeOperation = 'source-over'; cx.fillStyle = '#f7f7f5'; cx.fillRect(0, 0, W, H);
+    if (BURST) { const bt = (now - burstT) / 1000;
+      for (const q of BURST) { const u = Math.max(0, bt - q.d), e = u * u * 60 + u * 40; const a = 1 - clamp(u / .9); if (a <= 0) continue;
+        cx.globalAlpha = a; cx.fillStyle = `rgb(${q.c},${q.c},${q.c + 4})`; cx.fillRect(q.x + q.vx * e, q.y + q.vy * e, 2, 2); }
+      cx.globalAlpha = 1; raf = requestAnimationFrame(draw); return; }
     // every artwork is a transparent cut-out
     const t = (now - t0) / 1000; if (ready && !readyT) readyT = Math.max(t, 5.2); const rt = readyT ? t - readyT : 0;
     // the whole composition sits a little lower on the page
@@ -315,7 +326,7 @@ function runSplash() {
     const wait = Math.max(0, 900 - (performance.now() - t0)); if (!upd) label.textContent = '// ready · ' + VERSION;
     // stays after loading; any tap enters (no prompt shown)
     setTimeout(() => { ready = true; setTimeout(() => { pct.textContent = '100%'; bar.style.width = '100%'; el.classList.add('done');
-      const enter = () => { el.removeEventListener('pointerdown', enter); el.classList.add('out'); setTimeout(() => { alive = false; cancelAnimationFrame(raf); el.remove(); }, 800); };
+      const enter = () => { el.removeEventListener('pointerdown', enter); try { burst(); } catch {} setTimeout(() => el.classList.add('out'), 650); setTimeout(() => { alive = false; cancelAnimationFrame(raf); el.remove(); }, 1450); };
       el.addEventListener('pointerdown', enter); }, 450); }, wait);
   } };
 }
