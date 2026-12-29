@@ -431,8 +431,12 @@ export function download(name, obj) {
 }
 // 世界书导入：json（ST/数组）、txt、md、docx 以外的纯文本；文本按「## 标题」「【标题】」或空行分段
 async function wbImport() {
-  const f = await pickFile('.json,.txt,.md,text/plain,application/json'); if (!f) return 0;
-  const raw = await f.text(); let arr = [];
+  const raw0 = await new Promise(res => { const ta = area('', '把设定、条目或 JSON 粘贴到这里', 10); let done = false; const fin = v => { if (done) return; done = true; s.close(); res(v); };
+    const s = sheet('导入世界书', h('div', {}, ta), { actions: [
+      h('button.btn.ghost', { onclick: async () => { const f = await pickFile('.json,.txt,.md,text/plain,application/json'); if (f) fin({ raw: await f.text(), name: f.name }); } }, '选文件'),
+      h('button.btn.dark', { onclick: () => { if (ta.value.trim()) fin({ raw: ta.value, name: '粘贴' }); else toast('还没粘贴内容'); } }, '导入')] }); });
+  if (!raw0) return 0; const f = { name: raw0.name };
+  const raw = raw0.raw; let arr = [];
   try { const j = JSON.parse(raw); arr = (Array.isArray(j) ? j : j?.entries ? Object.values(j.entries) : j?.data?.entries || []).map(x => ({ title: x.title || x.comment || x.name || '条目', content: x.content || '', keys: x.keys || x.key || [], constant: !!x.constant, position: x.position === 1 || x.position === 'after' ? 'after' : 'before', on: x.on !== false && !x.disable })); }
   catch {
     const txt = raw.replace(/\r/g, '');
