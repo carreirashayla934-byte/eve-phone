@@ -71,6 +71,7 @@ export default {
         t('refresh', '重回', regenAsk),
         t('phone', '语音通话', () => toast('语音通话还没接上，需要先在设置里配置语音 API'), true),
         t('tool', '工具箱', () => toast('工具箱待接：之后可接天气、搜索、MCP'), true),
+        t('search', '查找', findSheet),
         t('trash', '清空', clearAll),
       );
     }
@@ -91,6 +92,31 @@ export default {
       if (changed) { await saveChar(c); msgs.querySelectorAll('.m').forEach(r => { const me = r.classList.contains('me'); const k = r.querySelector('.cap2'); if (k) k.textContent = capKo(me); }); }
     }
 
+    // ---------- 心声: tap his avatar ----------
+    async function innerCard() {
+      const arr = ((await kvGet('thoughts:' + c.id)) || []).slice(-6).reverse();
+      const s = sheet(null, h('div.inner', {},
+        h('div.inner-h', {}, h('small', {}, 'INNER VOICE'), h('b', {}, c.thought || '……'), h('span', {}, [c.mood, c.doing, c.thoughtAt ? fmtTime(c.thoughtAt) : ''].filter(Boolean).join(' · '))),
+        arr.length > 1 ? h('div.inner-l', {}, ...arr.slice(1).map(x => h('div', {}, h('time', {}, fmtTime(x.at)), h('p', {}, x.text)))) : null));
+    }
+
+    // ---------- 引用 + 查找 ----------
+    let quoting = null; const qchip = h('div.qchip');
+    function setQuote(m) {
+      quoting = m ? { id: m.id, text: String(m.content).split('|')[0].slice(0, 60), who: m.role === 'user' ? (mask.name || '我') : (c.remark || c.name) } : null;
+      qchip.replaceChildren(...(quoting ? [h('span', {}, quoting.who + '：' + quoting.text), h('button', { onclick: () => setQuote(null) }, icon('close', 14))] : []));
+      qchip.classList.toggle('show', !!quoting); if (quoting) ta.focus();
+    }
+    composer.prepend(qchip);
+    function findSheet() {
+      const q = input('', '搜索聊天记录', 'search'); const out = h('div.find-l');
+      const run = () => { const k = q.value.trim(); out.replaceChildren(...(k ? list.filter(m => m.kind !== 'sys' && String(m.content).includes(k)).slice(-40).reverse().map(m =>
+        h('button.find-r', { onclick: () => { s.close(); const n = msgs.querySelector(`[data-id="${m.id}"]`); if (n) { n.scrollIntoView({ block: 'center', behavior: 'smooth' }); n.classList.add('flash'); setTimeout(() => n.classList.remove('flash'), 1600); } } },
+          h('time', {}, (m.role === 'user' ? (mask.name || '我') : (c.remark || c.name)) + ' · ' + fmtTime(m.at)), h('p', {}, String(m.content).split('|')[0]))) : [])); };
+      q.addEventListener('input', run);
+      const s = sheet('查找聊天记录', h('div', {}, q, out)); setTimeout(() => q.focus(), 300);
+    }
+
     // ---------- 聊天设置 (star, top-right) ----------
     function openSettings() {
       const row = (label, ctrl) => h('div.cs-row', {}, h('span', {}, label), ctrl);
@@ -101,17 +127,21 @@ export default {
         maxLines: num(c.maxLines || 5, 1, 10), delay: num(c.delaySec ?? 1.4, 0, 30, .5),
         font: num(c.fontSize || 14, 12, 20), ctx: num(c.ctxN || 24, 6, 80, 2),
       };
-      let showTime = c.showTime !== false, timeSense = c.timeSense !== false;
+      let showTime = c.showTime !== false, timeSense = c.timeSense !== false, innerVoice = c.innerVoice !== false;
+      f.city = input(c.city || '', '和你同一座城市');
+      const TZ = [['', '和我一样'], ['Asia/Shanghai', '北京'], ['Asia/Tokyo', '东京'], ['Asia/Seoul', '首尔'], ['Europe/London', '伦敦'], ['Europe/Paris', '巴黎'], ['America/New_York', '纽约'], ['America/Los_Angeles', '洛杉矶'], ['Australia/Sydney', '悉尼']];
+      f.tz = h('select.in.cs-sel', {}, ...TZ.map(([v, n]) => h('option', { value: v, selected: (c.tz || '') === v }, n)));
       const sec = (t, ...kids) => h('div.cs-sec', {}, h('div.cs-t', {}, t), h('div.cs-card', {}, ...kids));
       const s = sheet('聊天设置', h('div.cs', {},
         sec('Display', field('备注名', f.remark), field('标题小字', f.subtitle), field('他头像旁', f.cap1), field('你头像旁', f.capMe)),
         sec('Reply', row('一次最多回几条', f.maxLines), row('等几秒再回', f.delay), row('上下文条数', f.ctx)),
-        sec('Time', row('时间感知', toggle(timeSense, v => timeSense = v)), row('显示消息时间', toggle(showTime, v => showTime = v))),
+        sec('Time', row('时间感知', toggle(timeSense, v => timeSense = v)), row('显示消息时间', toggle(showTime, v => showTime = v)), field('他在哪座城市', f.city), row('他的时区', f.tz)),
+        sec('Inner', row('心声', toggle(innerVoice, v => innerVoice = v))),
         sec('Look', row('聊天字号', f.font))),
         { actions: [h('button.btn.ghost', { onclick: () => s.close() }, '取消'), h('button.btn.dark', { onclick: async () => {
           Object.assign(c, { remark: f.remark.value.trim(), subtitle: f.subtitle.value.trim(), cap1: f.cap1.value.trim(), capMe: f.capMe.value.trim(),
             maxLines: Math.max(1, Math.min(10, +f.maxLines.value || 5)), delaySec: Math.max(0, Math.min(30, +f.delay.value)), ctxN: Math.max(6, Math.min(80, +f.ctx.value || 24)),
-            fontSize: Math.max(12, Math.min(20, +f.font.value || 14)), showTime, timeSense });
+            fontSize: Math.max(12, Math.min(20, +f.font.value || 14)), showTime, timeSense, innerVoice, city: f.city.value.trim(), tz: f.tz.value });
           await saveChar(c); s.close(); await load(); ensureKo();
         } }, '保存')] });
     }
@@ -150,7 +180,7 @@ export default {
       }
       const run = prev && prev.role === m.role && prev.kind !== 'sys' && prev.mode !== 'offline' && m.at - prev.at < GAP_RUN;
       const row = h('div.m' + (isMe ? '.me' : ''), { 'data-id': m.id, 'data-role': m.role });
-      if (!run) row.append(h('div.who', {}, av(isMe), h('div.caps', {},
+      if (!run) row.append(h('div.who', {}, isMe ? av(true) : h('button.who-av', { onclick: e => { e.stopPropagation(); innerCard(); } }, av(false)), h('div.caps', {},
         h('div.cap1', {}, capLine(isMe)),
         h('div.cap2', {}, capKo(isMe)))));
       row.append(h('div.rail', {}, h('i')));
@@ -164,6 +194,7 @@ export default {
         if (/<[a-z][\s\S]*>/i.test(shown)) b.innerHTML = shown; else b.textContent = shown;
         if (tr != null && !isMe) b.append(h('span.tr', {}, tr));
         if (m.failed) b.classList.add('fail');
+        if (m.quote) row.append(h('div.qref', {}, m.quote.who + '：' + m.quote.text));
         row.append(b);
       }
       bindPress(row, m);
@@ -197,6 +228,7 @@ export default {
     }
     function menu(m) {
       const s = sheet(null, h('div.group-card', { style: { marginTop: 0 } },
+        h('button.row', { onclick: () => { s.close(); setQuote(m); } }, icon('reply', 20), h('div.t', {}, h('b', {}, '引用'))),
         h('button.row', { onclick: () => { navigator.clipboard?.writeText(m.content); toast('已复制'); s.close(); } }, icon('doc'), h('div.t', {}, h('b', {}, '复制'))),
         h('button.row', { onclick: () => { s.close(); edit(m); } }, icon('edit'), h('div.t', {}, h('b', {}, '编辑'))),
         m.role === 'assistant' ? h('button.row', { onclick: async () => { s.close(); await mem.add(c.id, 'long', m.content, { from: '手动' }); toast('已存进长期记忆'); } }, icon('spark'), h('div.t', {}, h('b', {}, '记住这句'))) : null,
@@ -215,7 +247,8 @@ export default {
       clearTimeout(anxTimer); anxRound = 0;
       const lines = c.mode === 'offline' ? [v] : v.split('\n').filter(Boolean);
       for (const line of lines) {
-        const m = await addMessage({ charId: c.id, role: 'user', content: line, mode: c.mode || 'online' });
+        const m = await addMessage({ charId: c.id, role: 'user', content: line, mode: c.mode || 'online', ...(quoting ? { quote: quoting } : {}) });
+        quoting && setQuote(null);
         const prev = list[list.length - 1]; list.push(m); msgs.append(await node(m, prev));
       }
       linkRails(); scrollEnd();
@@ -259,6 +292,7 @@ export default {
         prevAt = m.at;
         let content = m.kind === 'ticket' ? `[转账 ¥${m.content.split('|')[0]} ${m.content.split('|')[1] || ''}]` : m.content;
         if (m.mode === 'offline' && c.mode !== 'offline') content = '[当时在线下见面] ' + content;
+        if (m.quote) content = `「引用 ${m.quote.who}：${m.quote.text}」\n` + content;
         out.push({ role: m.role === 'user' ? 'user' : 'assistant', content });
       }
       return out;
@@ -272,6 +306,7 @@ export default {
       let t = `【现在的时间】${d.getFullYear()}年${d.getMonth() + 1}月${d.getDate()}日 星期${wk} ${d.toTimeString().slice(0, 5)}${partOfDay(now)}。`;
       if (lastA) t += `你上一次回消息是${gapText(now - lastA.at)}前。`;
       if (lastU && now - lastU.at > 30 * 60000) t += `${mask.name || '对方'}上一条消息之前隔了${gapText(now - lastU.at)}。`;
+      if (c.tz) { try { const their = new Date().toLocaleString('zh-CN', { timeZone: c.tz, hour12: false, month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', weekday: 'short' }); t += `你在${c.city || c.tz}，你那边现在是${their}，按你那边的时间生活和作息。`; } catch {} } else if (c.city) t += `你在${c.city}。`;
       return t + '你清楚现在几点、过了多久，作息、问候和情绪都要符合这个时间，不要说和时间矛盾的话。';
     }
 
@@ -294,8 +329,8 @@ export default {
       msgs.append(scene === 'offline' ? typingScene : typing); scrollEnd();
       const shown = []; let lastPrev = list[list.length - 1];
       const emitLine = async (line) => {
-        if (scene === 'chat' && !/^\[(心情|状态|记住|动态|转账)\]/.test(line)) { line = line.replace(/（[^）]*）|\([^)]*\)|\*[^*]+\*|＊[^＊]+＊/g, '').trim(); if (!line) return; }
-        if (scene === 'chat' && shown.length >= (c.maxLines || 5)) return;
+        if (scene === 'chat' && !/^\[(心情|状态|记住|动态|转账|心声)\]/.test(line)) { line = line.replace(/（[^）]*）|\([^)]*\)|\*[^*]+\*|＊[^＊]+＊/g, '').trim(); if (!line) return; }
+        if (scene === 'chat' && shown.length >= (c.maxLines || 5) && !/^\[/.test(line)) return;
         const r = await handleSpecial(line); if (r === null) return;
         const m = await addMessage({ charId: c.id, role: 'assistant', content: r.content, kind: r.kind, mode: c.mode || 'online' });
         list.push(m); shown.push(m);
@@ -307,6 +342,7 @@ export default {
         const p = await profileFor('chat');
         const { messages: prompt } = await build({ scene, char: c, history: hist, input });
         if (c.timeSense !== false) prompt.splice(Math.max(0, prompt.length - 1), 0, { role: 'system', content: timeNote() });
+        if (c.innerVoice !== false) prompt.push({ role: 'system', content: '（每次回复的最后，单独加一行「[心声] 你此刻心里真正在想、但没说出口的一句话」，二十字以内，用第一人称。）' });
         if (scene === 'chat') prompt.push({ role: 'system', content: '（现在是线上：你们隔着手机在发消息，你看不到对方，对方也看不到你。只输出要发出去的文字消息本身。严禁出现任何括号里的动作、神态、旁白或场景描写，不要写（）、()、【】或*…*，哪怕之前见面时这样写过。）' });
         const bi = await kvGet('bilingual', { on: false, lang: '英语' });
         if (bi.on && scene === 'chat') prompt.push({ role: 'system', content: `（双语模式：每条消息都写成「${bi.lang}原文 // 中文翻译」，特殊行除外。）` });
@@ -327,9 +363,9 @@ export default {
         await queue;
         if (scene === 'offline') {
           const body = full.split('\n').map(s => s.trim()).filter(Boolean);
-          const specials = body.filter(l => /^\[(心情|状态|记住|动态)\]/.test(l));
+          const specials = body.filter(l => /^\[(心情|状态|记住|动态|心声)\]/.test(l));
           for (const s of specials) await handleSpecial(s);
-          const text = body.filter(l => !/^\[(心情|状态|记住|动态)\]/.test(l)).join('\n');
+          const text = body.filter(l => !/^\[(心情|状态|记住|动态|心声)\]/.test(l)).join('\n');
           if (text) await emitLine(text);
         } else {
           const rest = full.split('\n').slice(done).map(s => s.trim()).filter(Boolean);
@@ -349,10 +385,11 @@ export default {
     }
     // special lines: [心情] [记住] [动态] [转账]
     async function handleSpecial(line) {
-      const mm = line.match(/^\[(心情|状态|记住|动态|转账)\]\s*(.*)$/);
+      const mm = line.match(/^\[(心情|状态|记住|动态|转账|心声)\]\s*(.*)$/);
       if (!mm) return { content: line };
       const [, k, v] = mm;
       if (k === '心情') { c.mood = v.slice(0, 8); await saveChar(c); title.querySelector('.modechip')?.remove(); title.append(h('span.modechip', {}, c.mood)); await mem.add(c.id, 'event', `心情变成了「${c.mood}」`); return null; }
+      if (k === '心声') { c.thought = v.slice(0, 40); c.thoughtAt = Date.now(); await saveChar(c); const arr = (await kvGet('thoughts:' + c.id)) || []; arr.push({ at: Date.now(), text: c.thought, mood: c.mood || '' }); await kvSet('thoughts:' + c.id, arr.slice(-60)); return null; }
       if (k === '状态') { c.doing = v.slice(0, 12); await saveChar(c); return null; }
       if (k === '记住') {
         const conflict = await mem.conflictOf(c.id, v);

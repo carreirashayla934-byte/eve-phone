@@ -59,14 +59,14 @@ export default {
       if (t === 'online') return h('div.ph-w.ph-sq.ph-on.glass', {}, h('div.ph-onav', {}, av(), h('i.ph-dot')), h('b', {}, c.mood || '——'),
         h('div.ph-pills', {}, h('span.ph-pill', {}, c.doing || '在等你'), data.last ? h('span.ph-pill.dk', {}, fmtTime(data.last.at)) : null));
       if (t === 'today') return h('div.ph-w.ph-sq.ph-today.glass', {}, h('div.ph-d', {}, h('b', {}, String(now.getDate())), h('span', {}, WK[now.getDay()])),
-        h('p', {}, `记忆 ${data.mc.total} 条` + (data.mc.candidate ? ` · 待确认 ${data.mc.candidate}` : '')));
+        h('p', {}, c.thought || `记忆 ${data.mc?.total || 0} 条`), c.thought ? h('small', {}, (c.remark || c.name) + ' 的心声') : null);
       if (t === 'message') return h('div.ph-w.ph-wide.ph-msg.glass', {}, h('div.ph-top', {}, av(), h('div.ph-id', {}, h('b', {}, c.remark || c.name)), h('small', {}, data.last ? fmtTime(data.last.at) : 'MESSAGE')),
         h('p', {}, data.lastTxt));
       if (t === 'bubble') return h('div.ph-w.ph-sq.ph-bub.glass', {}, h('small', {}, 'NOTE'), h('p', {}, it.text || '写一句话'));
       if (t === 'hero') { const hr = now.getHours(); const greet = hr < 6 ? '夜深了' : hr < 11 ? '早上好' : hr < 14 ? '中午好' : hr < 18 ? '下午好' : '晚上好';
         return h('div.ph-w.ph-wide.ph-hero.glass', {}, h('div', {}, h('small', {}, `${now.getMonth() + 1}月${now.getDate()}日 · 周${'日一二三四五六'[now.getDay()]}`), h('b', {}, now.toTimeString().slice(0, 5)), h('span', {}, greet)), h('em', {}, c.mode === 'offline' ? '在你身边' : '在线')); }
       if (t === 'nowis') return h('div.ph-w.ph-wide.ph-now.glass', {}, av('.xl'), h('div.ph-now-m', {}, h('em', {}, c.remark || c.name), h('b', {}, 'NOW IS：'),
-        h('span', {}, `周${'日一二三四五六'[now.getDay()]} ${now.toTimeString().slice(0, 5)}`), h('small', {}, (c.city || '和你同一个时间') + (c.mood ? ' · ' + c.mood : ''))));
+        h('span', {}, (() => { try { return c.tz ? new Date().toLocaleString('zh-CN', { timeZone: c.tz, weekday: 'short', hour: '2-digit', minute: '2-digit', hour12: false }) : `周${'日一二三四五六'[now.getDay()]} ${now.toTimeString().slice(0, 5)}`; } catch { return now.toTimeString().slice(0, 5); } })()), h('small', {}, (c.city || '和你同一个时间') + (c.mood ? ' · ' + c.mood : ''))));
       if (t === 'date') return h('div.ph-w.ph-sq.ph-cal.glass', {}, h('span.ph-rings', {}, h('i'), h('i')), h('b.ph-cal-t', {}, 'today'), h('b.ph-cal-d', {}, `${now.getMonth() + 1}.${now.getDate()}`));
       if (t === 'countdown') { const day = 864e5, mid = x => { const d = new Date(x); d.setHours(0, 0, 0, 0); return d.getTime(); };
         const left = it.date ? Math.round((mid(it.date) - mid(Date.now())) / day) : null;
