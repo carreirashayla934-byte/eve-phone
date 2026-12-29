@@ -30,6 +30,7 @@ const CATALOG = {
   rain: { size: 'big', name: '雨夜简讯', sub: '点开两条简讯' },
   listen: { size: 'wide', name: '一起听', sub: '双人听歌' },
   code: { size: 'big', name: '代码组件', sub: '粘贴一段 HTML' },
+  fate: { size: 'big', name: '命运', sub: '红线' },
 };
 export const APPS = {
   card: { name: '人设卡', icon: 'edit' }, memory: { name: '记忆', icon: 'spark' },
@@ -79,6 +80,11 @@ export default {
       if (t === 'nowis') return h('div.ph-w.ph-wide.ph-now.glass', {}, av('.xl'), h('div.ph-now-m', {}, h('em', {}, c.remark || c.name), h('b', {}, 'NOW IS：'),
         h('span', {}, (() => { try { return c.tz ? new Date().toLocaleString('zh-CN', { timeZone: c.tz, weekday: 'short', hour: '2-digit', minute: '2-digit', hour12: false }) : `周${'日一二三四五六'[now.getDay()]} ${now.toTimeString().slice(0, 5)}`; } catch { return now.toTimeString().slice(0, 5); } })()), h('small', {}, (c.city || '和你同一个时间') + (c.mood ? ' · ' + c.mood : ''))));
       if (t === 'date') return h('div.ph-w.ph-sq.ph-cal.glass', {}, h('span.ph-rings', {}, h('i'), h('i')), h('b.ph-cal-t', {}, 'today'), h('b.ph-cal-d', {}, `${now.getMonth() + 1}.${now.getDate()}`));
+      if (t === 'fate') {
+        const fr = h('iframe.ph-frame', { sandbox: 'allow-scripts allow-same-origin', loading: 'lazy', scrolling: 'no' });
+        const play = async () => { fr.srcdoc = await (await fetch('assets/wg/fate.html')).text(); }; play();
+        return h('div.ph-w.ph-code.dark', { onclick: e => { if (!e.currentTarget.closest('.editing')) play(); } }, fr, h('div.ph-code-shield'));
+      }
       if (t === 'listen' || t === 'code') {
         const fr = h('iframe.ph-frame', { sandbox: 'allow-scripts allow-same-origin', allow: 'autoplay', loading: 'lazy', scrolling: 'no' });
         (async () => { let src = t === 'code' ? (it.html || '') : await (await fetch('assets/wg/listen.html')).text();

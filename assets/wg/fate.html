@@ -1,0 +1,149 @@
+<!-- 小组件：命运红线（用户提供） -->
+
+<style>
+@font-face{font-family:EveSerif;src:url(fonts/serif-cn.woff2) format('woff2');font-weight:500}
+
+
+
+*{box-sizing:border-box}
+
+html,body{margin:0;padding:0;background:transparent!important;overflow-x:hidden}
+
+.fate-banner{position:relative;width:100%;max-width:none;height:100vh;margin:0 auto;overflow:hidden;background:transparent;color:#fff;font-family:EveSerif,'Noto Serif SC',"Songti SC","Noto Serif CJK SC","SimSun",serif}
+
+.fate-banner *{box-sizing:border-box}
+
+.fate-square{position:absolute;width:125px;height:90px;border:1.5px solid rgba(220,220,220,.6);transform:rotate(-31deg);left:5%;top:20%;z-index:1}
+
+.fate-square:before{content:"☆";position:absolute;left:18px;bottom:0;font-family:serif;font-size:30px;color:#bbb;transform:rotate(31deg)}
+
+.fate-square:after{content:"";position:absolute;width:90px;height:90px;border:1px solid rgba(220,220,220,.22);left:85px;top:42px}
+
+.fate-star{position:absolute;color:#bbb;font-family:serif;font-size:32px;line-height:1}
+
+.fate-star.s1{left:5%;top:39%;font-size:23px;color:rgba(255,255,255,.65)}
+
+.fate-star.s2{left:59%;top:39%;font-size:30px;color:#aaa}
+
+.fate-star.s3{left:31%;top:73%;font-size:42px;color:rgba(255,255,255,.28)}
+
+.fate-circle{position:absolute;width:94px;height:94px;border:1px solid rgba(230,230,230,.42);border-radius:50%;right:7%;top:33%;display:flex;align-items:center;justify-content:center;font-size:25px;letter-spacing:3px;color:#ddd;font-weight:300;white-space:nowrap;z-index:4;font-family:EveSerif,'Noto Serif SC',"Songti SC","Noto Serif CJK SC","SimSun",serif}
+
+.fate-circle span{display:inline-block;opacity:0;animation:fate-rise .8s cubic-bezier(.2,.7,.25,1) forwards}
+
+.fate-circle span:nth-child(1){animation-delay:2.5s}
+
+.fate-circle span:nth-child(2){animation-delay:2.7s}
+
+.fate-redline{position:absolute;inset:0;width:100%;height:100%;z-index:2;pointer-events:none;overflow:visible}
+
+.fate-redline path{fill:none;stroke:#c51f35;stroke-width:1.2;stroke-linecap:round;stroke-linejoin:round;stroke-miterlimit:10;vector-effect:non-scaling-stroke;stroke-dasharray:1200;stroke-dashoffset:1200;animation:fate-draw 4s linear .3s forwards}
+
+@keyframes fate-draw{to{stroke-dashoffset:0}}
+
+@keyframes fate-rise{0%{opacity:0;transform:translateY(16px)}100%{opacity:1;transform:translateY(0)}}
+
+.fate-english{position:absolute;z-index:4;font-family:Georgia,"Times New Roman",serif;font-weight:400;color:rgba(255,255,255,.68);white-space:nowrap;opacity:0;animation:fate-english-in 1.1s ease forwards}
+
+@keyframes fate-english-in{0%{opacity:0}100%{opacity:1}}
+
+.fate-english.top{left:27%;top:27%;font-size:10px;letter-spacing:2.5px;animation-delay:1.15s}
+
+.fate-english.bottom{left:43%;top:72%;font-size:9px;letter-spacing:1.8px;color:rgba(255,255,255,.62);animation-delay:2.4s}
+
+.fate-title{position:absolute;z-index:3;left:2%;right:2%;top:34%;height:112px;display:flex;align-items:center;justify-content:center;white-space:nowrap;font-family:EveSerif,'Noto Serif SC',"Songti SC","Noto Serif CJK SC","SimSun",serif}
+
+.fate-title span{position:relative;display:inline-block;font-size:clamp(25px,6.8vw,38px);font-weight:600;line-height:1;color:#fff;letter-spacing:-2px;text-shadow:0 0 1px rgba(255,255,255,.3);opacity:0;animation:fate-rise .75s cubic-bezier(.2,.7,.25,1) forwards}
+
+.fate-title .light{color:#aaa;font-weight:400;text-shadow:none}
+
+.fate-title .red{color:#c51f35;font-weight:700;font-size:clamp(49px,12.5vw,70px);letter-spacing:-5px;line-height:1;text-shadow:0 0 8px rgba(197,31,53,.2)}
+
+.fate-title .offset{transform:translateY(13px);animation-name:fate-rise-offset}
+
+.fate-title .high{transform:translateY(-8px);animation-name:fate-rise-high}
+
+.fate-title .normal-big{font-size:1.08em}
+
+@keyframes fate-rise-offset{0%{opacity:0;translate:0 16px}100%{opacity:1;translate:0 0}}
+
+@keyframes fate-rise-high{0%{opacity:0;translate:0 16px}100%{opacity:1;translate:0 0}}
+
+.fate-title span:nth-child(1){animation-delay:.25s}
+
+.fate-title span:nth-child(2){animation-delay:.42s}
+
+.fate-title span:nth-child(3){animation-delay:.59s}
+
+.fate-title span:nth-child(4){animation-delay:.76s}
+
+.fate-title span:nth-child(5){animation-delay:.93s}
+
+.fate-title span:nth-child(6){animation-delay:1.1s}
+
+.fate-title span:nth-child(7){animation-delay:1.27s}
+
+.fate-title span:nth-child(8){animation-delay:1.44s}
+
+.fate-title span:nth-child(9){animation-delay:1.61s}
+
+.fate-title span:nth-child(10){animation-delay:1.78s}
+
+.fate-heart{position:absolute;left:72%;top:69%;font-size:13px;line-height:1;color:rgba(255,255,255,.58);font-family:serif;z-index:4;opacity:0;animation:fate-heart-in .9s ease 2.8s forwards;pointer-events:none;text-shadow:0 0 6px rgba(197,31,53,.18)}
+
+@keyframes fate-heart-in{0%{opacity:0}100%{opacity:1}}
+
+@media(max-width:380px){
+
+.fate-banner{height:250px}
+
+.fate-title{left:1%;right:1%;top:35%}
+
+.fate-title span{font-size:6.3vw;letter-spacing:-2px}
+
+.fate-title .red{font-size:11vw;letter-spacing:-3px}
+
+.fate-circle{width:76px;height:76px;font-size:21px;letter-spacing:2px}
+
+.fate-english.top{font-size:8px;letter-spacing:1.8px}
+
+.fate-english.bottom{font-size:8px;letter-spacing:1.2px}
+
+.fate-heart{left:72%;top:70%;font-size:12px}
+
+}
+
+@media(prefers-reduced-motion:reduce){
+
+.fate-redline path,.fate-title span,.fate-circle span,.fate-heart,.fate-english{animation:none!important;opacity:1!important;stroke-dashoffset:0!important;translate:0 0!important}
+
+}
+
+</style>
+
+<div class="fate-banner">
+
+<div class="fate-square"></div>
+
+<div class="fate-star s1">✦</div>
+
+<div class="fate-star s2">★</div>
+
+<div class="fate-star s3">☆</div>
+
+<div class="fate-circle"><span>一</span><span>起</span></div>
+
+<svg class="fate-redline" viewBox="0 0 540 280" preserveAspectRatio="none"><path d="M28 125 C39 141 48 155 60 162 C80 173 104 154 125 140 C137 132 148 115 148 120 C148 125 140 133 143 145 C146 162 154 180 171 187 C193 197 220 193 238 162 C252 139 263 119 278 132 C291 143 300 164 318 176 C335 187 352 178 365 169 C386 155 404 130 414 143 C423 154 414 171 431 183 C446 193 465 180 479 163 C497 142 511 130 524 126"/></svg>
+
+<div class="fate-english top">I prayed that fate</div>
+
+<div class="fate-title"><span>我</span><span class="light offset">祈</span><span>求</span><span class="red">命</span><span class="red offset">運</span><span class="light high">把</span><span class="offset">我</span><span class="light">們</span><span class="normal-big">纏</span><span class="offset">在</span></div>
+
+<div class="fate-english bottom">would bind us together</div>
+
+<div class="fate-heart">♡</div>
+
+</div>
+
+
+<style>html,body{height:100%;overflow:hidden}</style>

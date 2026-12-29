@@ -20,7 +20,7 @@ const TABS = [
 ];
 const START = 2;
 
-const VERSION = 'v48';
+const VERSION = 'v49';
 async function boot() {
   const splash = runSplash();
   const upd = watchUpdates(splash);
@@ -200,19 +200,18 @@ function runSplash() {
   const grain = document.createElement('canvas'); grain.width = grain.height = 180;
   { const g = grain.getContext('2d'), d = g.createImageData(180, 180); for (let i = 0; i < d.data.length; i += 4) { const v = Math.random() * 255; d.data[i] = d.data[i + 1] = d.data[i + 2] = v; d.data[i + 3] = 9; } g.putImageData(d, 0, 0); }
   let grainPat = null;
-  // ink butterfly: two wing ellipses per side (outline dense, interior sparse), a body line and antennae
-  const N = 1100, P = [];
-  const WING = [[.95, -.6, 1.05, .72, -.55], [.62, .5, .62, .48, .55]];
-  const dot = (x, y) => P.push({ x, y, sx: Math.random(), sy: Math.random(), d: Math.random(), s: Math.random() < .12 ? 1.6 : .9, bit: Math.random() < .5 });
-  for (let i = 0; i < N - 90; i++) {
-    const [cx0, cy0, rx, ry, rot] = WING[Math.random() < .6 ? 0 : 1], side = i % 2 ? 1 : -1, a = Math.random() * Math.PI * 2;
-    const k = Math.random() < .55 ? .96 + Math.random() * .06 : Math.sqrt(Math.random()) * .92;
-    const ex = Math.cos(a) * rx * k, ey = Math.sin(a) * ry * k;
-    dot(side * (cx0 + ex * Math.cos(rot) - ey * Math.sin(rot)), cy0 + ex * Math.sin(rot) + ey * Math.cos(rot));
-  }
-  for (let i = 0; i < 50; i++) dot((Math.random() - .5) * .06, -.75 + i / 50 * 1.6);
-  for (let i = 0; i < 40; i++) { const u = (i % 20) / 20, sd = i < 20 ? 1 : -1; dot(sd * (.05 + u * .45), -.8 - u * .7 + u * u * .25); }
-  const LAB = [['记忆', 'MEMORY', -2.2], ['心声', 'INNER VOICE', -1.85], ['世界', 'WORLD', -.95], ['面具', 'MASK', 1.0], ['日记', 'DIARY', 2.15], ['梦境', 'DREAM', 2.5]];
+  // ink butterfly: rasterize a butterfly silhouette (Phosphor Icons "butterfly-fill", MIT) and sample it —
+  // edges dense like an engraving, the inside only lightly speckled (same idea as image-sampled particle butterflies)
+  const P = [];
+  { const G = 220, cv2 = document.createElement('canvas'); cv2.width = cv2.height = G; const g = cv2.getContext('2d', { willReadFrequently: true });
+    g.scale(G / 256, G / 256); g.fill(new Path2D('M128,100.17a108.42,108.42,0,0,0-8-12.64V56a8,8,0,0,1,16,0V87.53A108.42,108.42,0,0,0,128,100.17ZM232.7,50.48C229,45.7,221.84,40,209,40c-16.85,0-38.46,11.28-57.81,30.16A140.07,140.07,0,0,0,136,87.53V180a8,8,0,0,1-16,0V87.53a140.07,140.07,0,0,0-15.15-17.37C85.49,51.28,63.88,40,47,40,34.16,40,27,45.7,23.3,50.48c-6.82,8.77-12.18,24.08-.21,71.2,6.05,23.83,19.51,33,30.63,36.42A44,44,0,0,0,128,205.27a44,44,0,0,0,74.28-47.17c11.12-3.4,24.57-12.59,30.63-36.42C239.63,95.24,244.85,66.1,232.7,50.48Z'));
+    const d = g.getImageData(0, 0, G, G).data, A = (x, y) => x < 0 || y < 0 || x >= G || y >= G ? 0 : d[(y * G + x) * 4 + 3];
+    for (let y = 0; y < G; y++) for (let x = 0; x < G; x++) {
+      if (A(x, y) < 128) continue;
+      const edge = A(x - 2, y) < 128 || A(x + 2, y) < 128 || A(x, y - 2) < 128 || A(x, y + 2) < 128;
+      if (Math.random() > (edge ? .55 : .045)) continue;
+      P.push({ x: (x / G - .5) * 3.6 + (Math.random() - .5) * .02, y: (y / G - .5) * 3.6 + .15, sx: Math.random(), sy: Math.random(), d: Math.random(), s: edge ? (Math.random() < .15 ? 1.5 : .9) : .8, bit: Math.random() < .5 });
+    } }
   const ease = v => v < .5 ? 4 * v * v * v : 1 - Math.pow(-2 * v + 2, 3) / 2;
   let gather = 0;
   function draw(now) {
@@ -234,14 +233,14 @@ function runSplash() {
     cx.strokeStyle = ink(.32); cx.lineWidth = 1; cx.beginPath(); cx.arc(ox, oy, R * 1.12, -Math.PI / 2 + t * .25, -Math.PI / 2 + t * .25 + .9); cx.stroke(); cx.lineWidth = .6;
     // compass needle swings toward north and settles as loading completes
     const na = Math.sin(t * 1.3) * .5 * (1 - p / 100) + Math.PI * 1.5;
-    cx.strokeStyle = ink(.45); cx.beginPath(); cx.moveTo(ox, oy); cx.lineTo(ox + Math.cos(na) * R * .92, oy + Math.sin(na) * R * .92); cx.stroke();
+    cx.strokeStyle = ink(.45); cx.beginPath(); cx.moveTo(ox + Math.cos(na) * R * .7, oy + Math.sin(na) * R * .7); cx.lineTo(ox + Math.cos(na) * R * .92, oy + Math.sin(na) * R * .92); cx.stroke();
     cx.fillStyle = ink(.8); cx.beginPath(); cx.arc(ox + Math.cos(na) * R * .92, oy + Math.sin(na) * R * .92, 2, 0, 7); cx.fill();
     // moons on the axis
     cx.fillStyle = ink(.85); cx.beginPath(); cx.arc(ox, oy - R * 1.5, 5, 0, 7); cx.fill();
     cx.strokeStyle = ink(.5); cx.beginPath(); cx.arc(ox, oy + R * 1.38, 5, 0, 7); cx.stroke();
     // butterfly: scattered binary dust gathers into wings; wings breathe once whole
     gather += ((ready ? 1 : Math.min(.55, p / 160 + t / 12)) - gather) * .035; const gE = ease(gather), flap = .78 + .22 * Math.cos(t * 2.4) * gE;
-    const S = R * .42;
+    const S = R * .4;
     for (const q of P) {
       const lag = Math.max(0, Math.min(1, gE * 1.25 - q.d * .25));
       const tx = ox + q.x * S * flap, ty = oy + q.y * S;
