@@ -310,10 +310,23 @@ const Chat = {
     function scrollEnd(smooth = true) { requestAnimationFrame(() => el.scrollTo({ top: el.scrollHeight, behavior: smooth ? 'smooth' : 'auto' })); }
     function bindPress(node, m) {
       let t = null;
-      const start = () => { t = setTimeout(() => menu(m), 480); };
+      let lp = 0; const start = () => { t = setTimeout(() => { lp = Date.now(); menu(m); }, 480); };
       const end = () => clearTimeout(t);
       node.addEventListener('touchstart', start, { passive: true }); node.addEventListener('touchend', end); node.addEventListener('touchmove', end, { passive: true });
       node.addEventListener('contextmenu', e => { e.preventDefault(); menu(m); });
+      if (m.role !== 'user') node.addEventListener('click', e => { const b = e.target.closest('.b'); if (b && !b.classList.contains('typing') && Date.now() - lp > 700) quickTools(b, m); });
+    }
+    // tap his bubble: a small row under it — 重回 (latest reply only), 朗读, 复制, 更多; tap again to hide
+    function quickTools(b, m) {
+      const row = b.closest('.m'); const open = row.querySelector('.qt');
+      msgs.querySelectorAll('.qt').forEach(x => x.remove()); if (open) return;
+      const lastAI = [...list].reverse().find(x => x.role === 'assistant' && x.kind !== 'sys');
+      const isLatest = lastAI && list.indexOf(m) >= list.findLastIndex(x => x.role === 'user');
+      const btn = (ic, fn) => h('button', { onclick: e => { e.stopPropagation(); fn(); } }, icon(ic, 15));
+      const speak = () => { const u = new SpeechSynthesisUtterance(String(m.content || '')); u.lang = 'zh-CN'; speechSynthesis.cancel(); speechSynthesis.speak(u); };
+      const qt = h('div.qt', {}, isLatest && !busy ? btn('refresh', () => { qt.remove(); regenAsk(); }) : null, btn('wave', speak),
+        btn('doc', () => { navigator.clipboard?.writeText(m.content); toast('已复制'); qt.remove(); }), btn('more', () => { qt.remove(); menu(m); }));
+      row.append(qt);
     }
     function menu(m) {
       const s = sheet(null, h('div.group-card', { style: { marginTop: 0 } },
