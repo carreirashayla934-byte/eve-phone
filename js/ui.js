@@ -123,6 +123,23 @@ export function toast(msg, ms = 2200) {
 }
 
 // bottom sheet; content: Node; returns {close}
+// in-app banner: a glass card drops from the top; tap opens the chat, swipe up or wait to dismiss
+let bannerEl = null;
+export function banner({ avatar = '', name = '', text = '', onTap } = {}) {
+  bannerEl && bannerEl.kill();
+  const t = h('p', {}, text);
+  const el = h('div.banner.glass', {}, avatar ? h('span.bn-av', { style: { backgroundImage: `url(${avatar})` } }) : h('span.bn-av'), h('div.bn-x', {}, h('b', {}, name), t));
+  let dead = false, tm = 0, y0 = null;
+  const kill = () => { if (dead) return; dead = true; clearTimeout(tm); el.classList.remove('show'); setTimeout(() => el.remove(), 380); if (bannerEl === api) bannerEl = null; };
+  const arm = () => { clearTimeout(tm); tm = setTimeout(kill, 5000); };
+  el.addEventListener('touchstart', e => { y0 = e.touches[0].clientY; }, { passive: true });
+  el.addEventListener('touchend', e => { if (y0 != null && y0 - e.changedTouches[0].clientY > 20) kill(); y0 = null; });
+  el.onclick = () => { kill(); onTap && onTap(); };
+  document.body.append(el); requestAnimationFrame(() => requestAnimationFrame(() => el.classList.add('show'))); arm();
+  window.eveBeep?.('receive');
+  const api = { kill, alive: () => !dead, set: v => { t.textContent = v; arm(); } };
+  bannerEl = api; return api;
+}
 export function sheet(title, content, { actions } = {}) {
   const mask = h('div.mask');
   const box = h('div.sheet.glass', {}, h('div.grab'), title ? h('div.sheet-h', {}, h('b', {}, title)) : null, h('div.sheet-b', {}, content), actions ? h('div.sheet-a', {}, actions) : null);

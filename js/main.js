@@ -20,13 +20,13 @@ const TABS = [
 ];
 const START = 2;
 
-const VERSION = 'v43';
+const VERSION = 'v44';
 async function boot() {
   const splash = runSplash();
   const upd = watchUpdates(splash);
   splash.set(8, '点亮玻璃');
   initGlass(document.getElementById('bgc'), document.getElementById('glc'));
-  splash.set(18, '打开本机数据'); await ensureDefaults(); startLetters();
+  splash.set(18, '打开本机数据'); await ensureDefaults(); startLetters(); import('./auto.js').then(m => m.startAuto()).catch(() => {});
   splash.set(30, '读取设置'); setParams(await kvGet('glass', {}));
   splash.set(42, '铺壁纸'); const wp = await kvGet('wallpaper'); if (wp) { const b = await get('blobs', wp); if (b) await setWallpaper(b.url || b.blob); }
   splash.set(55, '加载字体'); try { await Promise.race([document.fonts.ready, new Promise(r => setTimeout(r, 2500))]); } catch {}

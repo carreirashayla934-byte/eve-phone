@@ -1,4 +1,4 @@
-import { h, icon, push, toast, sheet, confirmBox, field, input, toggle } from '../ui.js';
+import { h, icon, push, toast, sheet, confirmBox, field, input, toggle, banner } from '../ui.js';
 import { char, saveChar, messages, addMessage, updateMessage, removeMessage, avatarUrl, applyRegex, kvGet, kvSet } from '../store.js';
 import { build, fmtTime } from '../prompt.js';
 import { complete, profileFor } from '../api.js';
@@ -7,13 +7,26 @@ import { CharEdit } from './character.js';
 import MemoryView from './memory.js';
 import { postMoment } from './moments.js';
 
+// replies keep generating after you leave the chat; one generation per character at a time
+const inflight = new Map(); // charId -> Promise
+const openReply = new Map(); // charId -> reply fn of the visible chat
+export const isBusy = id => inflight.has(id);
+// run a reply with no visible chat (autonomous messages, or a reply you walked away from)
+export async function replyHeadless(charId, opt = {}) {
+  if (inflight.has(charId)) return;
+  if (openReply.has(charId)) return openReply.get(charId)(opt);
+  const head = h('header', {}, h('div.vh-t'), h('div.vh-r')), page = h('section'), body = h('div'); page.append(body);
+  const entry = {}; const stop = Chat.render(body, { charId, headless: true }, { head, page, entry });
+  try { await entry.ready(); await entry.reply(opt); } finally { stop && stop(); }
+}
 const GAP_SEP = 10 * 60 * 1000, GAP_RUN = 3 * 60 * 1000;
 
-export default {
+const Chat = {
   id: 'chat', cls: 'chat',
   title: '', 
-  render(el, { charId }, { head, page, entry }) {
-    let c, mask, list = [], busy = false, timer = null, abort = null;
+  render(el, { charId, headless = false }, { head, page, entry }) {
+    let c, mask, list = [], busy = false, timer = null, abort = null, gone = headless, note = null;
+    const shown_ = () => !gone && page.isConnected && !page.classList.contains('hidden') && document.visibilityState === 'visible';
     const msgs = h('div.msgs');
     el.append(msgs);
     const ta = h('textarea', { rows: 1, placeholder: '说点什么…', enterkeyhint: 'send' });
@@ -58,7 +71,9 @@ export default {
       }
       await renderAll();
       scrollEnd(false);
-      ensureKo();
+      if (!headless) ensureKo();
+      if (!headless && inflight.has(c.id)) { const t = h('div.m', { 'data-role': 'assistant' }, h('div.rail', {}, h('i')), h('div.b.typing', {}, h('span'), h('span'), h('span'))); msgs.append(t); scrollEnd(); inflight.get(c.id).finally(() => { if (!gone) load(); }); return; }
+      if (headless) return;
       const lastReal = list.filter(m => m.kind !== 'sys').slice(-1)[0];
       if (lastReal && lastReal.role === 'assistant') {
         const ax = await kvGet('anxious', { on: false, wait: 5 });
@@ -171,6 +186,7 @@ export default {
         maxLines: num(c.maxLines || 5, 1, 10), delay: num(c.delaySec ?? 1.4, 0, 30, .5),
         font: num(c.fontSize || 14, 12, 20), ctx: num(c.ctxN || 24, 6, 80, 2),
       };
+      let autoOn = !!c.autoOn; f.autoMin = num(c.autoMin || 60, 5, 1440, 5);
       let showTime = c.showTime !== false, timeSense = c.timeSense !== false, innerVoice = c.innerVoice !== false, showNums = c.showNums !== false;
       f.city = input(c.city || '', '和你同一座城市');
       const TZ = [['', '和我一样'], ['Asia/Shanghai', '北京'], ['Asia/Tokyo', '东京'], ['Asia/Seoul', '首尔'], ['Europe/London', '伦敦'], ['Europe/Paris', '巴黎'], ['America/New_York', '纽约'], ['America/Los_Angeles', '洛杉矶'], ['Australia/Sydney', '悉尼']];
@@ -181,11 +197,12 @@ export default {
         sec('Reply', row('一次最多回几条', f.maxLines), row('等几秒再回', f.delay), row('上下文条数', f.ctx)),
         sec('Time', row('时间感知', toggle(timeSense, v => timeSense = v)), row('显示消息时间', toggle(showTime, v => showTime = v)), field('他在哪座城市', f.city), row('他的时区', f.tz)),
         sec('Inner', row('心声与状态', toggle(innerVoice, v => innerVoice = v)), row('显示具体数值', toggle(showNums, v => showNums = v))),
+        sec('Auto', row('自主生成', toggle(autoOn, v => autoOn = v)), row('多久没聊就主动发 · 分钟', f.autoMin)),
         sec('Look', row('聊天字号', f.font))),
         { actions: [h('button.btn.ghost', { onclick: () => s.close() }, '取消'), h('button.btn.dark', { onclick: async () => {
           Object.assign(c, { remark: f.remark.value.trim(), subtitle: f.subtitle.value.trim(), cap1: f.cap1.value.trim(), capMe: f.capMe.value.trim(),
             maxLines: Math.max(1, Math.min(10, +f.maxLines.value || 5)), delaySec: Math.max(0, Math.min(30, +f.delay.value)), ctxN: Math.max(6, Math.min(80, +f.ctx.value || 24)),
-            fontSize: Math.max(12, Math.min(20, +f.font.value || 14)), showTime, timeSense, innerVoice, showNums, city: f.city.value.trim(), tz: f.tz.value });
+            fontSize: Math.max(12, Math.min(20, +f.font.value || 14)), showTime, timeSense, innerVoice, showNums, autoOn, autoMin: Math.max(5, Math.min(1440, +f.autoMin.value || 60)), city: f.city.value.trim(), tz: f.tz.value });
           await saveChar(c); s.close(); await load(); ensureKo();
         } }, '保存')] });
     }
@@ -362,8 +379,12 @@ export default {
       if (!ax.on || anxRound >= ax.count || c.mode === 'offline') return;
       anxTimer = setTimeout(() => reply({ anxious: true }), ax.wait * 60000);
     }
-    async function reply(opt = {}) {
-      if (busy) return; busy = true;
+    function reply(opt = {}) {
+      if (busy || inflight.has(c?.id)) return Promise.resolve();
+      const run = replyRun(opt); inflight.set(c.id, run); run.finally(() => inflight.delete(c.id)); return run;
+    }
+    async function replyRun(opt = {}) {
+      busy = true;
       const scene = c.mode === 'offline' ? 'offline' : 'chat';
       const hist = historyFor();
       // the newest user turns become `input`, the rest stays as history
@@ -386,10 +407,11 @@ export default {
         if (scene === 'chat' && !/^\[(心情|状态|记住|动态|转账|心声)\]/.test(line)) { line = line.replace(/（[^）]*）|\([^)]*\)|\*[^*]+\*|＊[^＊]+＊/g, '').trim(); if (!line) return; }
         if (scene === 'chat' && shown.length >= (c.maxLines || 5) && !/^\[/.test(line)) return;
         const r = await handleSpecial(line); if (r === null) return;
-        const m = await addMessage({ charId: c.id, role: 'assistant', content: r.content, kind: r.kind, mode: c.mode || 'online' });
+        const m = await addMessage({ charId: c.id, role: 'assistant', content: r.content, kind: r.kind, mode: c.mode || 'online', ...(opt.auto ? { auto: true } : {}) });
         list.push(m); shown.push(m);
         const n = await node(m, lastPrev); lastPrev = m;
         (scene === 'offline' ? typingScene : typing).before(live(n)); linkRails(); scrollEnd(); window.eveBeep?.('receive');
+        if (!shown_()) { const txt = m.kind === 'ticket' ? '[转账]' : m.content; if (note && note.alive()) note.set(txt); else note = banner({ avatar: await avatarUrl(c), name: c.remark || c.name, text: txt, onTap: async () => { const { setActive } = await import('../store.js'); await setActive(c.id); window.__eveGo && window.__eveGo('chat'); } }); }
         await new Promise(r => setTimeout(r, scene === 'offline' ? 60 : Math.min(900, 280 + line.length * 28)));
       };
       try {
@@ -407,6 +429,10 @@ export default {
           const mins = Math.max(1, Math.round((Date.now() - lastAt) / 60000));
           anxRound++;
           prompt.push({ role: 'system', content: `（${mask.name || '对方'}已经${mins}分钟没回你了，这是你第${anxRound}次忍不住发消息。按你的性格再发 1~3 条：可以追问、撒娇、生闷气、担心，或者假装不在意。不要重复之前说过的话。）` });
+        }
+        if (opt.auto) {
+          const lastAt = list.filter(m => m.kind !== 'sys').slice(-1)[0]?.at || Date.now();
+          prompt.push({ role: 'system', content: `（你们已经${gapText(Math.max(60000, Date.now() - lastAt))}没说话了。现在你想到对方，主动给${mask.name || '对方'}发消息：分享你此刻在做的事、看到的东西、想对方、找个话题或者问候，按你的性格和现在的时间来，1~3条。不要重复之前说过的话，不要提这是你主动发的。）` });
         }
         abort = new AbortController();
         let done = 0; let queue = Promise.resolve();
@@ -459,9 +485,14 @@ export default {
       return { content: line };
     }
 
-    entry.reload = load;
+    entry.reload = load; entry.ready = () => ready; entry.reply = reply;
     load();
-    return () => { abort && abort.abort(); clearTimeout(timer); clearTimeout(anxTimer); composer.remove(); };
+    if (!headless) openReply.set(charId, o => reply(o));
+    return () => {
+      // leaving the chat does not stop him: a pending or running reply finishes in the background
+      if (!headless) { gone = true; if (openReply.get(charId)) openReply.delete(charId); if (timer) { clearTimeout(timer); timer = null; reply(); } }
+      clearTimeout(anxTimer); composer.remove(); tools.remove();
+    };
   },
   onResume(body, params, entry) { entry.reload && entry.reload(); },
 };
@@ -502,3 +533,5 @@ export const ChatTab = {
   },
   onResume(b, p, e) { e.reload && e.reload(); },
 };
+
+export default Chat;
