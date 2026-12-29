@@ -333,6 +333,7 @@ const Chat = {
     // ---------- sending ----------
     async function doSend() {
       const v = ta.value.trim(); if (!v) return;
+      msgs.querySelectorAll('.vsw').forEach(x => x.remove());
       await ready;
       ta.value = ''; ta.style.height = 'auto'; send.disabled = true;
       clearTimeout(anxTimer); anxRound = 0;
@@ -648,7 +649,7 @@ const Chat = {
           for (const ln of rest) await emitLine(ln);
         }
         if (!shown.length && !searchQ) throw new Error('他没有回复（返回为空），换个模型或重试');
-        if (pendingState) { const lastM = shown[shown.length - 1]; lastM.state = pendingState; await updateMessage(lastM); const n = stateCard(lastM); if (n) (scene === 'offline' ? typingScene : typing).before(live(n)); pendingState = null; scrollEnd(); }
+        if (pendingState && shown.length) { const lastM = shown[shown.length - 1]; lastM.state = pendingState; await updateMessage(lastM); const n = stateCard(lastM); if (n) (scene === 'offline' ? typingScene : typing).before(live(n)); pendingState = null; scrollEnd(); }
         if (searchQ && !opt.found) return { q: searchQ };
         armAnxious();
         mem.maybeSummarize(c, mask.name || '我', s => toast(s)).catch(() => {});
