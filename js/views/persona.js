@@ -92,7 +92,7 @@ export default {
           if (!/<body/i.test(src)) src = '<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><body style="margin:0;background:transparent">' + src;
           if (t === 'listen') src += '<style>html,body{height:100%;overflow:hidden;margin:0}#censy-listen-wrapper{transform-origin:top center;height:310px!important}</style><script>(function(){function f(){var w=document.getElementById("censy-listen-wrapper");if(!w)return;var s=Math.min(1,innerHeight/310);w.style.transform="scale("+s+")";w.style.width=(100/s)+"%";w.style.marginLeft=((1-1/s)*50)+"%"}addEventListener("load",f);addEventListener("resize",f);setTimeout(f,30)})()<\/script>';
           fr.srcdoc = src; })();
-        const w = h('div.ph-w.ph-code.glass' + (it.plate === 'dark' ? '.dark' : ''), {}, fr, h('div.ph-code-shield'));
+        const w = h('div.ph-w.ph-code' + (t === 'listen' ? '.listen' : '.glass') + (it.plate === 'dark' ? '.dark' : ''), {}, fr, h('div.ph-code-shield'));
         return w;
       }
       if (t === 'rain') {

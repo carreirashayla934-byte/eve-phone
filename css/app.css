@@ -820,3 +820,6 @@ svg.i.di{stroke-width:1.8}
 .bn-x{min-width:0;flex:1}.bn-x b{display:block;font-size:14px;font-weight:600}.bn-x p{margin:2px 0 0;font-size:13px;opacity:.75;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 
 .mem.fade .t{opacity:.42}
+
+/* 一起听: a smoky frosted plate so its white text reads on any wallpaper (no refraction behind small text) */
+.ph-code.listen,[data-wg] .ph-code.listen{background:rgba(14,14,16,.58);-webkit-backdrop-filter:blur(22px) saturate(110%);backdrop-filter:blur(22px) saturate(110%);box-shadow:inset 0 0 0 1px rgba(255,255,255,.14),inset 0 1px 0 rgba(255,255,255,.22),0 10px 30px rgba(0,0,0,.18)}
