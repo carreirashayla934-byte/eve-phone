@@ -809,3 +809,4 @@ svg.i.di{stroke-width:1.8}
 [data-wg=clear] :is(.ph-rain,.ph-code){background:transparent;box-shadow:none}
 [data-wg=glass] :is(.ph-rain,.ph-code):not(.dark){background:transparent}
 [data-wg=white] .ph-rain{color:#141416}[data-wg=white] .ph-rain :is(.rn-head,.rn-txt){text-shadow:none}
+.wb-kai{display:flex;gap:8px;align-items:center}.wb-kai .in{flex:1}.wb-kai .btn{flex:none}

@@ -218,7 +218,8 @@ export const WorldbookList = {
         h('div.wbt-bh', {}, h('div', {}, h('b.wbt-name', {}, 'WORLD BOOK'), h('small', {}, `${new Date().getFullYear()} · EVE LINE`)), h('span.wbt-live', {}, nOn ? 'LIVE' : 'IDLE')),
         h('div.wbt-stats', {}, stat('ENTRIES', list.length, true), stat('CONSTANT', nConst), stat('KEYWORD', list.length - nConst)),
         h('div.wbt-io', {},
-          h('button', { onclick: async () => { const j = await pickJson(); const arr = Array.isArray(j) ? j : j?.entries ? Object.values(j.entries) : []; let n = 0; for (const x of arr) { await put('worldbook', { id: uid('w_'), title: x.title || x.comment || x.name || '条目', content: x.content || '', keys: x.keys || x.key || [], constant: !!x.constant, position: x.position === 1 || x.position === 'after' ? 'after' : 'before', on: x.on !== false && !x.disable, createdAt: Date.now() + n }); n++; } toast(`导入了 ${n} 条`); draw(); } }, 'IMPORT'),
+          h('button', { onclick: async () => { const n = await wbImport(); if (n) { toast(`导入了 ${n} 条`); await draw(); wbAutoKeys(draw); } } }, 'IMPORT'),
+          h('button', { onclick: () => wbAutoKeys(draw, true) }, 'AI KEYS'),
           h('button', { onclick: async () => download('worldbook.json', await all('worldbook')) }, 'EXPORT')));
       const F = [['all', '全部'], ['const', '常驻'], ['key', '关键词'], ['before', '角色前'], ['after', '角色后']];
       const filters = h('div.wbt-filters', {}, ...F.map(([k, n]) => h('button' + (filter === k ? '.on' : ''), { onclick: () => { filter = k; draw(); } }, n)));
@@ -261,7 +262,7 @@ export const WorldbookEdit = {
       let constant = !!w.constant, pos = w.position || 'before';
       const posRow = h('div.seg', {}, ...[['before', '角色前'], ['after', '角色后'], ['depth', '插入对话']].map(([v, n]) => { const b = h('button' + (pos === v ? '.on' : ''), { onclick: () => { pos = v; posRow.querySelectorAll('button').forEach(x => x.classList.remove('on')); b.classList.add('on'); } }, n); return b; }));
       box.append(card(field('名称', t), field('内容', c)),
-        card(h('div.kv', {}, h('span', {}, '常驻（每次都带上）'), toggle(constant, v => { constant = v; })), field('触发关键词', k, '常驻关闭时，最近的对话里出现任一关键词才会生效。'),
+        card(h('div.kv', {}, h('span', {}, '常驻（每次都带上）'), toggle(constant, v => { constant = v; })), field('触发关键词', h('div.wb-kai', {}, k, h('button.btn.sm', { type: 'button', onclick: async e => { const b = e.currentTarget; b.disabled = true; b.textContent = '识别中'; try { const { complete, profileFor } = await import('../api.js'); const p = await profileFor('chat'); if (!p) { toast('先在设置里配好 API'); return; } const out = String(await complete(p, [{ role: 'system', content: '给这条世界书条目提取 2 到 6 个触发关键词（人名、地名、专有名词或聊天里最可能出现的词），只输出用中文逗号分隔的关键词，不要解释。' }, { role: 'user', content: `《${t.value}》\n${c.value.slice(0, 1500)}` }], { stream: false, feature: '世界书关键词' })); k.value = out.replace(/[\n。.]/g, '，').split(/[,，、]+/).map(x => x.trim()).filter(Boolean).slice(0, 8).join('，'); } catch (er) { toast('识别失败'); } finally { b.disabled = false; b.textContent = 'AI'; } } }, 'AI')), '常驻关闭时，最近的对话里出现任一关键词才会生效。'),
           h('span.fl', { style: { marginTop: '16px' } }, '放在哪里'), posRow, field('插入深度', d, '选「插入对话」时，放在倒数第几条消息之前。')),
         h('div.btns', {},
           id ? h('button.btn.danger', { onclick: async () => { await del('worldbook', id); pop(); } }, '删除') : null,
@@ -427,6 +428,39 @@ export const BackupView = {
 export function download(name, obj) {
   const b = new Blob([JSON.stringify(obj, null, 2)], { type: 'application/json' });
   const a = h('a', { href: URL.createObjectURL(b), download: name }); document.body.append(a); a.click(); setTimeout(() => a.remove(), 100);
+}
+// 世界书导入：json（ST/数组）、txt、md、docx 以外的纯文本；文本按「## 标题」「【标题】」或空行分段
+async function wbImport() {
+  const f = await pickFile('.json,.txt,.md,text/plain,application/json'); if (!f) return 0;
+  const raw = await f.text(); let arr = [];
+  try { const j = JSON.parse(raw); arr = (Array.isArray(j) ? j : j?.entries ? Object.values(j.entries) : j?.data?.entries || []).map(x => ({ title: x.title || x.comment || x.name || '条目', content: x.content || '', keys: x.keys || x.key || [], constant: !!x.constant, position: x.position === 1 || x.position === 'after' ? 'after' : 'before', on: x.on !== false && !x.disable })); }
+  catch {
+    const txt = raw.replace(/\r/g, '');
+    const parts = /^(#{1,3}\s|【)/m.test(txt) ? txt.split(/\n(?=#{1,3}\s|【)/) : txt.split(/\n\s*\n/);
+    arr = parts.map(p => p.trim()).filter(Boolean).map(p => { const lines = p.split('\n'); const t = lines[0].replace(/^#{1,3}\s*|[【】]/g, '').trim();
+      const body = lines.length > 1 ? lines.slice(1).join('\n').trim() : p; return { title: t.slice(0, 30) || f.name.replace(/\.\w+$/, ''), content: body, keys: [], constant: false, position: 'before', on: true }; });
+  }
+  let n = 0; for (const x of arr) { if (!x.content && !x.title) continue; await put('worldbook', { id: uid('w_'), createdAt: Date.now() + n, ...x }); n++; }
+  return n;
+}
+// AI 识别关键词：给没有关键词的非常驻条目补上
+async function wbAutoKeys(redraw, manual) {
+  const { complete, profileFor } = await import('../api.js');
+  const p = await profileFor('chat'); if (!p) { if (manual) toast('先在设置里配好 API'); return; }
+  const todo = (await all('worldbook')).filter(w => !w.constant && !(w.keys || []).length && w.content);
+  if (!todo.length) { if (manual) toast('条目都有关键词了'); return; }
+  toast(`正在识别 ${todo.length} 条的关键词`);
+  for (let i = 0; i < todo.length; i += 8) {
+    const batch = todo.slice(i, i + 8);
+    const prompt = [{ role: 'system', content: '你给角色扮演用的世界书条目提取触发关键词。每条给 2 到 6 个关键词：人名、地名、组织、物品、专有名词或最可能在聊天里出现的词，短，不要整句。只输出 JSON 对象，键是条目编号，值是关键词数组。' },
+      { role: 'user', content: batch.map((w, k) => `#${k}《${w.title}》\n${String(w.content).slice(0, 900)}`).join('\n\n') }];
+    try {
+      const out = await complete(p, prompt, { stream: false, feature: '世界书关键词' }); const t = String(out);
+      const j = JSON.parse(t.slice(t.indexOf('{'), t.lastIndexOf('}') + 1));
+      for (const [k, v] of Object.entries(j)) { const w = batch[+String(k).replace(/\D/g, '')]; if (w && Array.isArray(v) && v.length) { w.keys = v.map(String).map(x => x.trim()).filter(Boolean).slice(0, 8); await put('worldbook', w); } }
+    } catch (e) { toast('识别失败：' + (e.message || '')); break; }
+  }
+  toast('关键词识别好了'); redraw && redraw();
 }
 export function pickJson() {
   return pickFile('.json,application/json').then(async f => { if (!f) return null; try { return JSON.parse(await f.text()); } catch { toast('文件不是有效的 JSON'); return null; } });
