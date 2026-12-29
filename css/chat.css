@@ -380,3 +380,8 @@ body.chat-full.dock-peek .chat.root-view .composer{padding-bottom:calc(var(--saf
 .cc-tro__row{display:flex;gap:10px;margin-top:14px;width:100%}
 .cc-pill{flex:1;height:42px;border-radius:21px;border:1px solid #e3e4e8;background:#fff;color:#111;font:inherit;font-size:15px;font-weight:600;cursor:pointer}
 .cc-pill.is-on{background:#111;color:#fff;border-color:#111}
+/* user: red packet in black; no ✕, tap outside closes */
+.cc-rp{background:linear-gradient(180deg,#2c2c30,#141416)!important}
+.cc-rp.is-done{background:linear-gradient(180deg,#6a6a70,#4a4a50)!important}
+.cc-rpo__ic{background:#141416!important}
+.cc-pop__x{display:none!important}
