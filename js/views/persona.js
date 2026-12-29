@@ -83,7 +83,7 @@ export default {
           if (t === 'listen' && data.u) src = src.replace('https://pic.imgdd.cc/item/69c1224b130ccf01302d4be6.jpg', data.u);
           if (!/<body/i.test(src)) src = '<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><body style="margin:0;background:transparent">' + src;
           fr.srcdoc = src; })();
-        const w = h('div.ph-w.ph-code' + ((it.plate || (t === 'listen' ? 'dark' : 'none')) === 'dark' ? '.dark' : ''), {}, fr, h('div.ph-code-shield'));
+        const w = h('div.ph-w.ph-code' + (it.plate === 'dark' ? '.dark' : ''), {}, fr, h('div.ph-code-shield'));
         return w;
       }
       if (t === 'rain') {
@@ -225,7 +225,7 @@ export default {
         : it.t === 'code' || it.t === 'listen' ? [
             ...(it.t === 'code' ? [field('HTML', f.html = area(it.html || '', '<style>…</style><div>…</div>', 6))] : []),
             field('大小', f.sz = choose([['wide', '宽'], ['big', '大'], ['sq', '方']], it.sz || 'big')),
-            field('底板', f.plate = choose([['dark', '深色'], ['none', '无']], it.plate || (it.t === 'listen' ? 'dark' : 'none')))]
+            field('底板', f.plate = choose([['dark', '深色'], ['none', '无']], it.plate || 'none'))]
         : it.t === 'rain' ? [field('大字', f.head = input(it.head || '', 'NEED YOU')), field('英文段落', f.txt = area(it.txt || '', '', 3)), field('简讯标题', f.note = input(it.note || '', '您收到了一條簡訊')),
             field('第一条简讯点开（一行一句）', f.b1 = area(it.b1 || '我们之间并不是你想象的那种关系\n真是抱歉呀宝宝\n让你有了这样的感觉', '', 3)), field('第二条简讯点开（一行一句）', f.b2 = area(it.b2 || '在哭吗？\n下楼。我抱抱你。', '', 2))]
         : it.t === 'countdown' ? [field('叫什么', f.label = input(it.label || '', '比如：期末考试')), field('哪一天', f.date = input(it.date || '', '', 'date'))]
