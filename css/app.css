@@ -811,3 +811,4 @@ svg.i.di{stroke-width:1.8}
 [data-wg=white] .ph-rain{color:#141416}[data-wg=white] .ph-rain :is(.rn-head,.rn-txt){text-shadow:none}
 .wb-kai{display:flex;gap:8px;align-items:center}.wb-kai .in{flex:1}.wb-kai .btn{flex:none}
 .rn-pics{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+.rn-scr{position:absolute;left:24%;top:16%;width:50%;height:66%;border-radius:12px;background:center/cover;filter:grayscale(1) contrast(1.05);opacity:.85;transform:rotate(-6.5deg);-webkit-mask-image:radial-gradient(ellipse at center,#000 45%,transparent 85%);mask-image:radial-gradient(ellipse at center,#000 45%,transparent 85%)}

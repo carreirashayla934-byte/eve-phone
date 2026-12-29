@@ -98,7 +98,7 @@ export default {
         const note = (cls, time, fn) => h('div.rn-note.' + cls, { onclick: fn }, h('div.rn-nh', {}, h('span', {}, it._who || '訊息'), h('span', {}, time)), h('div.rn-nt', {}, it.note || '您收到了一條簡訊'));
         const w = h('div.ph-w.ph-rain.glass', { onclick: e => { if (!w.closest('.editing')) { e.stopPropagation(); s1.classList.remove('on'); s2.classList.remove('on'); setTimeout(() => lead.classList.remove('hid'), 120); } } },
           h('div.rn-bg', { style: it._bg ? { backgroundImage: `url(${it._bg})` } : {} }), h('div.rn-rain', {}, h('i.l1'), h('i.l2')),
-          h('div.rn-left', {}, h('div.rn-phone', { style: it._ph ? { backgroundImage: `url(${it._ph})` } : {} }), h('div.rn-anchor', {}, note('near', '現在', show(s1, s2)), note('far', '1分鐘前', show(s2, s1)))),
+          h('div.rn-left', {}, !it._ph && it._av ? h('div.rn-scr', { style: { backgroundImage: `url(${it._av})` } }) : null, h('div.rn-phone', { style: it._ph ? { backgroundImage: `url(${it._ph})` } : {} }), h('div.rn-anchor', {}, note('near', '現在', show(s1, s2)), note('far', '1分鐘前', show(s2, s1)))),
           h('div.rn-right', {}, lead, s1, s2));
         return w;
       }
@@ -139,7 +139,7 @@ export default {
       grid.replaceChildren(...items.map(tile).filter(Boolean)); grid.classList.toggle('editing', editing);
     }
     new ResizeObserver(() => grid.style.setProperty('--cell', Math.floor((grid.clientWidth - 12 - 3 * 10) / 4) + 'px')).observe(grid);
-    const save = () => kvSet(KEY, items.map(({ _bg, _ph, _who, ...r }) => r));
+    const save = () => kvSet(KEY, items.map(({ _bg, _ph, _who, _av, ...r }) => r));
 
     // long-press → wiggle + pick up; drag follows the finger; drop onto another tile = take its place
     let dragEl = null;
@@ -242,7 +242,7 @@ export default {
         : [field('在一起的日子', f.since = input(it.since || '', '', 'date'))];
       const s = sheet(CATALOG[it.t].name, h('div', {}, ...body), { actions: [h('button.btn.ghost', { onclick: () => s.close() }, '取消'), h('button.btn.dark', { onclick: () => {
         for (const k in f) it[k] = k === 'html' ? f[k].value : f[k].value.trim();
-        if (it.t === 'rain') { const cc = charList.find(x => x.id === it.charId); it._who = cc ? (cc.remark || cc.name) : ''; }
+        if (it.t === 'rain') { const cc = charList.find(x => x.id === it.charId); it._who = cc ? (cc.remark || cc.name) : ''; avatarUrl(cc || c).then(u => { it._av = u; paint(); }); }
         if ('sz' in f) { items = items.filter(x => x !== it); it.x = it.y = null; place(it); items.push(it); }
         save(); paint(); s.close(); } }, '完成')] });
     }
@@ -253,7 +253,7 @@ export default {
       if (!c) { grid.replaceChildren(h('div.empty', {}, h('b', {}, '还没有人住进来'))); return; }
       { const tb = head.querySelector('.vh-t b'); if (tb) tb.textContent = c.remark || c.name || '人设'; }
       items = (await kvGet(KEY)) || DEFAULT.map(x => ({ ...x }));
-      for (const it of items) if (it.t === 'rain') { it._bg = it.bgId ? await bUrl(it.bgId).catch(() => '') : ''; it._ph = it.phId ? await bUrl(it.phId).catch(() => '') : ''; const cc = it.charId && (await chars()).find(x => x.id === it.charId); it._who = cc ? (cc.remark || cc.name) : ''; }
+      for (const it of items) if (it.t === 'rain') { it._bg = it.bgId ? await bUrl(it.bgId).catch(() => '') : ''; it._ph = it.phId ? await bUrl(it.phId).catch(() => '') : ''; const cc = it.charId && (await chars()).find(x => x.id === it.charId); it._who = cc ? (cc.remark || cc.name) : ''; it._av = await avatarUrl(cc || c).catch(() => ''); }
       { const map = (await kvGet('appIcons', {})) || {}; const { blobUrl } = await import('../db.js'); customIc = {}; for (const k in map) { try { customIc[k] = await blobUrl(map[k]); } catch {} } }
       const msgs = (await messages(c.id)).filter(m => m.kind !== 'sys'); const last = msgs[msgs.length - 1];
       const mc = await counts(c.id);
