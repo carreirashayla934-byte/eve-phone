@@ -30,7 +30,7 @@ const P = {
   doc: '<path d="M5.5 4h8.5l4 4v12h-12.5z"/><path d="M14 4v4h4M8.5 12h6M8.5 15.5h4"/>',
   book: '<path d="M11 7c-2-1.6-4.6-2.1-7-1.6v12.8c2.4-.5 5 0 7 1.6 2-1.6 4.6-2.1 7-1.6V5.4c-2.4-.5-5 0-7 1.6z"/><path d="M11 7v12.8"/>',
   spark: '<path d="M11 4l1.7 5 5 1.7-5 1.7L11 17.4l-1.7-5-5-1.7 5-1.7z"/>',
-  mask: '<path d="M4 9.5C4 6.4 7 4.5 11 4.5s7 1.9 7 5c0 5-3.4 8.8-7 10.5-3.6-1.7-7-5.5-7-10.5z"/><path d="M7.8 10.6c.8-.8 2-.8 2.6 0M11.6 10.6c.8-.8 2-.8 2.6 0"/>',
+  mask: '<path stroke="currentColor" d="M12 12.2c-2.6 0-5 2.6-5 4.9 0 1.6 1.2 2.4 2.6 2.1 1-.2 1.6-.6 2.4-.6s1.4.4 2.4.6c1.4.3 2.6-.5 2.6-2.1 0-2.3-2.4-4.9-5-4.9z"/><ellipse stroke="currentColor" stroke-opacity=".42" cx="9.6" cy="7.2" rx="1.5" ry="2"/><ellipse stroke="currentColor" stroke-opacity=".42" cx="14.4" cy="7.2" rx="1.5" ry="2"/><ellipse stroke="currentColor" stroke-opacity=".42" cx="5.6" cy="10.8" rx="1.4" ry="1.8" transform="rotate(-24 5.6 10.8)"/><ellipse stroke="currentColor" stroke-opacity=".42" cx="18.4" cy="10.8" rx="1.4" ry="1.8" transform="rotate(24 18.4 10.8)"/>',
   link: '<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>',
   chat: '<path d="M3.5 7A2.5 2.5 0 0 1 6 4.5h10A2.5 2.5 0 0 1 18.5 7v7A2.5 2.5 0 0 1 16 16.5H9.5l-4 3v-3h0A2 2 0 0 1 3.5 14.5z"/><path d="M7.5 9h7M7.5 12h4.5"/><circle cx="14.6" cy="12" r=".5"/>',
   orbit: '<circle cx="11" cy="12" r="7.5"/><path d="M14.5 8.5l-7 7"/>',
@@ -54,7 +54,7 @@ const P = {
 };
 // eve duotone line set (user-approved 2026-12-29): ink = currentColor, accent = same colour at 42%
 const DI = {
-  mask: '<path stroke="currentColor" d="M4 9.6c0-1.4 1.2-2.4 2.6-2.1 1.8.4 3.4.9 5.4.9s3.6-.5 5.4-.9c1.4-.3 2.6.7 2.6 2.1 0 3.6-2.2 6.4-4.6 6.4-1.6 0-2.4-1.3-3.4-1.3s-1.8 1.3-3.4 1.3C6.2 16 4 13.2 4 9.6z"/><path stroke="currentColor" stroke-opacity=".42" d="M7.9 11c.7-.6 1.7-.6 2.3 0M13.8 11c.7-.6 1.7-.6 2.3 0"/>',
+  mask: '<path stroke="currentColor" d="M12 12.2c-2.6 0-5 2.6-5 4.9 0 1.6 1.2 2.4 2.6 2.1 1-.2 1.6-.6 2.4-.6s1.4.4 2.4.6c1.4.3 2.6-.5 2.6-2.1 0-2.3-2.4-4.9-5-4.9z"/><ellipse stroke="currentColor" stroke-opacity=".42" cx="9.6" cy="7.2" rx="1.5" ry="2"/><ellipse stroke="currentColor" stroke-opacity=".42" cx="14.4" cy="7.2" rx="1.5" ry="2"/><ellipse stroke="currentColor" stroke-opacity=".42" cx="5.6" cy="10.8" rx="1.4" ry="1.8" transform="rotate(-24 5.6 10.8)"/><ellipse stroke="currentColor" stroke-opacity=".42" cx="18.4" cy="10.8" rx="1.4" ry="1.8" transform="rotate(24 18.4 10.8)"/>',
   book: '<path stroke="currentColor" d="M12 7.3C10.2 5.9 7.6 5.3 4.5 5.6v12.3c3.1-.3 5.7.3 7.5 1.7 1.8-1.4 4.4-2 7.5-1.7V5.6c-3.1-.3-5.7.3-7.5 1.7z"/><path stroke="currentColor" stroke-opacity=".42" d="M12 7.3v12.3"/><path stroke="currentColor" stroke-opacity=".42" d="M7.2 10.2h2.3M14.5 10.2h2.3M7.2 13.4h2.3"/>',
   chat: '<path stroke="currentColor" stroke-opacity=".42" d="M10.4 5.6A6.6 6.6 0 0 1 20.4 11c0 1.2-.3 2.3-.9 3.3l.7 2.5-2.4-.7"/><path stroke="currentColor" d="M9.6 8a5.4 5.4 0 1 1-2.8 10l-2.4.7.7-2.3A5.4 5.4 0 0 1 9.6 8z"/><path stroke="currentColor" d="M7.9 13.4h.01M11.3 13.4h.01"/>',
   user: '<rect stroke="currentColor" x="4" y="3.5" width="16" height="15" rx="4"/><circle stroke="currentColor" stroke-opacity=".42" cx="12" cy="9.5" r="2.6"/><path stroke="currentColor" stroke-opacity=".42" d="M7.8 15.6c.9-1.6 2.4-2.4 4.2-2.4s3.3.8 4.2 2.4"/><path stroke="currentColor" d="M10 18.5l2 2 2-2"/>',
