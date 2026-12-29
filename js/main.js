@@ -20,7 +20,7 @@ const TABS = [
 ];
 const START = 2;
 
-const VERSION = 'v59';
+const VERSION = 'v61';
 async function boot() {
   const splash = runSplash();
   const upd = watchUpdates(splash);
@@ -198,11 +198,27 @@ function runSplash() {
   // Sweet Nothings — built from the user's own artwork (assets/splash): paper, the silver moon with its planets,
   // a hanging cage that sways, the stave as the loading line; once loaded the dagger crosses the moon and swallows fly in
   const DPR = Math.min(devicePixelRatio, 2);
-  const IMG = {}; for (const k of ['ring', 'crescent', 'dagger', 'stave', 'cage', 'swallows', 'heart', 'phases', 'sky', 'band', 'fl0', 'fl1', 'fl2']) { const im = new Image(); im.src = `assets/splash/${k}.png`; IMG[k] = im; }
+  const IMG = {}; for (const k of ['ring', 'crescent', 'dagger', 'stave', 'cage', 'swallows', 'heart', 'sky', 'band']) { const im = new Image(); im.src = `assets/splash/${k}.png`; IMG[k] = im; }
   const ok = im => im.complete && im.naturalWidth;
   let readyT = 0;
   const clamp = v => Math.max(0, Math.min(1, v)), eo = v => 1 - Math.pow(1 - clamp(v), 3);
   const put = (im, x, y, w, a = 1) => { if (!ok(im)) return 0; const h = w * im.naturalHeight / im.naturalWidth; cx.globalAlpha = a; cx.drawImage(im, x, y, w, h); cx.globalAlpha = 1; return h; };
+  const SPK = Array.from({ length: 14 }, (_, i) => ({ x: Math.random(), y: .05 + Math.random() * .75, s: 3 + Math.random() * 5, p: Math.random() * 6, d: 1 + i * .25 }));
+  const RAIN = Array.from({ length: 28 }, () => ({ x: Math.random(), o: Math.random(), l: 14 + Math.random() * 30, v: .06 + Math.random() * .05 }));
+  try { document.fonts.load('16px EveSerif', '我们还能以这样稀薄的羁绊联系多少日夜知道你了解很幸福运爱'); document.fonts.load('16px York'); } catch {}
+  function spark(x, y, r, a) { cx.globalAlpha = a; cx.beginPath(); cx.moveTo(x, y - r); cx.quadraticCurveTo(x, y, x + r * .32, y); cx.quadraticCurveTo(x, y, x, y + r); cx.quadraticCurveTo(x, y, x - r * .32, y); cx.quadraticCurveTo(x, y, x, y - r); cx.fill(); cx.globalAlpha = 1; }
+  // letters arrive one by one, the tracking easing from tight to open
+  function words(str, x, y, { size = 12, font = 'York', track = .3, start = 0, per = .09, color = '#3a3a3e', vertical = false, align = 'left', alpha = 1 } = {}, t) {
+    cx.font = `${size}px ${font}, serif`; cx.fillStyle = color; cx.textAlign = 'center'; cx.textBaseline = 'middle';
+    const chars = [...str], step = (vertical ? size * 1.35 : 0), ws = chars.map(c => cx.measureText(c).width), total = ws.reduce((a, b) => a + b, 0) + size * track * (chars.length - 1);
+    let pos = vertical ? y : (align === 'center' ? x - total / 2 : x);
+    chars.forEach((c, i) => {
+      const k = eo((t - start - i * per) / .7); if (k > 0) { cx.globalAlpha = k * alpha; const spread = (1 - k) * size * .5;
+        if (vertical) cx.fillText(c, x, pos + spread); else cx.fillText(c, pos + ws[i] / 2 + spread, y); }
+      pos += vertical ? step : ws[i] + size * track;
+    });
+    cx.globalAlpha = 1; cx.textBaseline = 'alphabetic';
+  }
   function draw(now) {
     const W = innerWidth, H = innerHeight;
     if (cv.width !== W * DPR) { cv.width = W * DPR; cv.height = H * DPR; }
@@ -210,13 +226,11 @@ function runSplash() {
     cx.globalCompositeOperation = 'source-over'; cx.fillStyle = '#f7f7f5'; cx.fillRect(0, 0, W, H);
     // every artwork is a transparent cut-out
     const t = (now - t0) / 1000; if (ready && !readyT) readyT = Math.max(t, 5.2); const rt = readyT ? t - readyT : 0;
-    // flower garlands in the four corners, under everything: three tones (shadow, mid, light) turning at different phases so they seem to rotate in depth
-    if (ok(IMG.fl2)) { const S = Math.min(W * .4, H * .2);
-      [[0, H, 0, .78], [0, 0, Math.PI / 2, 1], [W, 0, Math.PI, 1], [W, H, -Math.PI / 2, .78]].forEach(([x, y, r, cs], i) => {
-        const k = eo((t - .2 - i * .35) / 2.6); if (k <= 0) return;
-        [['fl0', 1.1, .3, 0], ['fl1', 1, .45, 1.1], ['fl2', .9, .9, 2.2]].forEach(([n, sc, a, ph]) => {
-          const sw = Math.sin(t * .55 + ph + i * 1.7) * (.05 + ph * .02) + (1 - k) * (1.1 - ph * .2), sz = S * cs * sc * (.6 + .4 * k);
-          cx.save(); cx.translate(x, y); cx.rotate(r + sw); put(IMG[n], -sz * .04, -sz * .96, sz, a * k); cx.restore(); }); }); }
+    // fine silver rain and twinkling four-point stars, drawn here
+    cx.strokeStyle = '#9c9ca4'; cx.lineWidth = .7;
+    for (const r of RAIN) { const y = ((r.o + t * r.v) % 1.2 - .1) * H, a = .18 * eo((t - .5) / 2); cx.globalAlpha = a; cx.beginPath(); cx.moveTo(r.x * W, y); cx.lineTo(r.x * W - 1.5, y + r.l); cx.stroke(); }
+    cx.globalAlpha = 1; cx.fillStyle = '#8e8e96';
+    for (const q of SPK) { const a = eo((t - q.d) / 1) * (.35 + .4 * (.5 + .5 * Math.sin(t * 1.6 + q.p))); if (a > 0) spark(q.x * W, q.y * H, q.s * (.8 + .2 * Math.sin(t * 2 + q.p)), a); }
     // the hanging sky across the top, lowered in from above and drifting slowly
     if (ok(IMG.sky)) { const kw = W * 1.15, k = eo((t - 1) / 2.4); put(IMG.sky, -W * .075 + Math.sin(t * .25) * 6, -kw * .2 * (1 - k) - kw * .05, kw, .6 * k); }
     // moon: the ring with its planets fades in whole and keeps turning; the crescent stays upright
@@ -230,21 +244,25 @@ function runSplash() {
     // stave = loading line: revealed left to right with progress
     const sw2 = W * .9, sx = W * .05, sy = H * .755;
     if (ok(IMG.stave)) { cx.save(); cx.beginPath(); cx.rect(sx, 0, sw2 * Math.max(.02, Math.min(p / 100, clamp((t - .6) / 4.4))), H); cx.clip(); put(IMG.stave, sx, sy, sw2, .9); cx.restore(); put(IMG.stave, sx, sy, sw2, .12 * eo((t - .3) / 1.5)); }
-    // moon phases: a column on each side of the heart, revealed from the top down
-    if (ok(IMG.phases)) { const pw = W * .15, ph = pw * IMG.phases.naturalHeight / IMG.phases.naturalWidth, py = H * .705 - ph, k = eo((t - 3.2) / 2.2); if (k > 0)
-      for (const px of [W * .1, W * .9 - pw]) { cx.save(); cx.beginPath(); cx.rect(px - 4, py - 4, pw + 8, (ph + 8) * k); cx.clip(); put(IMG.phases, px, py + Math.sin(t * .9 + px) * 2, pw, .9); cx.restore(); } }
     // the black music band runs along the bottom like a reel, fading in from the edges
     if (ok(IMG.band)) { const bh = Math.min(42, H * .05), bw = bh * IMG.band.naturalWidth / IMG.band.naturalHeight, by = H * .838, off = (t * 22) % bw, k = eo((t - .8) / 2);
       cx.save(); cx.beginPath(); cx.rect(0, by - 4, W, bh + 8); cx.clip(); for (let x = -off; x < W; x += bw) put(IMG.band, x, by, bw, .92 * k); cx.restore();
       const fl = cx.createLinearGradient(0, 0, W, 0); fl.addColorStop(0, '#f7f7f5'); fl.addColorStop(.08, 'rgba(247,247,245,0)'); fl.addColorStop(.92, 'rgba(247,247,245,0)'); fl.addColorStop(1, '#f7f7f5'); cx.fillStyle = fl; cx.fillRect(0, by - 4, W, bh + 8); }
     // winged heart rests above the stave
     if (ok(IMG.heart)) { const k = eo((t - 3.9) / 1.6); if (k > 0) put(IMG.heart, W / 2 - W * .16 * (.9 + .1 * k), sy - W * .27 + (1 - k) * 14, W * .32 * (.9 + .1 * k), .85 * k); }
+    // words: small labels and a vertical line, typed in letter by letter
+    words('Moon', W * .07, H * .4 - Math.min(W * .94, H * .5) * .36, { size: 11, track: .45, start: 3, color: '#55555c' }, t);
+    words('Star', W * .74, H * .21, { size: 11, track: .45, start: 3.6, color: '#55555c' }, t);
+    // two lines take turns: each types in, rests, then fades for the other
+    { const LINES = ['：我们还能以这样稀薄的羁绊  联系多少日夜', '：知道你  了解你  很幸福  很幸运  很爱你'], P = 8, u = t - 4.6;
+      if (u > 0) { const n = Math.floor(u / P), lt = u - n * P, fade = lt > P - 1.2 ? clamp((P - lt) / 1.2) : 1;
+        words(LINES[n % 2], W / 2, H * .812, { size: 11, font: 'EveSerif', track: .28, start: 0, per: .1, color: '#4a4a50', align: 'center', alpha: fade }, lt); } }
     if (readyT) {
       // the dagger slides in across the moon, its words revealed with it
       if (ok(IMG.dagger)) { const dw = W * .98, k = eo(rt / 2), dx = W * .01 - dw * (1 - k) * .6; cx.save(); cx.beginPath(); cx.rect(0, 0, dx + dw, H); cx.clip(); put(IMG.dagger, dx, H * .4 - dw * .128, dw, k); cx.restore(); }
       // swallows drift in from the right and settle
-      if (ok(IMG.swallows)) { const k = eo((rt - 1.2) / 2.4), ww = W * .36, hh = ww * IMG.swallows.naturalHeight / IMG.swallows.naturalWidth, cxp = W * .78 + (1 - k) * W * .5, cyp = H * .11 + hh / 2;
-        cx.save(); cx.translate(cxp, cyp); cx.rotate(-(rt * .55) - (1 - k) * 2); const f = 1 + Math.sin(t * 2) * .03; cx.scale(f, f); put(IMG.swallows, -ww / 2, -hh / 2, ww, k * .95); cx.restore(); }
+      if (ok(IMG.swallows)) { const k = eo((rt - 1.2) / 2.4), ww = W * .27, hh = ww * IMG.swallows.naturalHeight / IMG.swallows.naturalWidth, cxp = W / 2, cyp = H * .92 + (1 - k) * 40;
+        cx.save(); cx.translate(cxp, cyp); cx.rotate(-(rt * .45) - (1 - k) * 2.5); const f = (.7 + .3 * k) * (1 + Math.sin(t * 2) * .03); cx.scale(f, f); put(IMG.swallows, -ww / 2, -hh / 2, ww, k * .95); cx.restore(); }
     }
     cx.globalCompositeOperation = 'source-over';
     const goal = ready ? 100 : target;
