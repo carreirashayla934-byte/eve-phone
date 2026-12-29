@@ -472,3 +472,7 @@ svg.i.gi.on-dark .b{fill:#85858c}svg.i.gi.on-dark .f{fill:#fff}
 .ph-box{width:60px;height:60px;border-radius:18px;display:grid;place-items:center;transition:transform .18s var(--ease)}
 .ph-app:active .ph-box{transform:scale(.9)}
 .ph-name{font-size:11px;font-weight:550;color:var(--ink)}
+
+/* no iOS selection / copy callout on long-press anywhere but real text fields */
+html,body,#root,*{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+input,textarea,[contenteditable]{-webkit-user-select:text;user-select:text;-webkit-touch-callout:default}

@@ -37,9 +37,6 @@ export const CharEdit = {
       const f = {
         name: input(c.name, '他的名字'),
         enName: input(c.enName || '', '英文名 / 署名，比如 Eve'),
-        subtitle: input(c.subtitle || '', '聊天页标题下的小字，比如 always online'),
-        cap1: input(c.cap1 || '', '头像旁第一行，比如 正在想你'),
-        cap2: input(c.cap2 || '', '头像旁第二行（英文花体），比如 thinking of you'),
         persona: area(c.persona || '', '他是谁：年龄、身份、外貌、经历、和你的关系……', 7),
         personality: area(c.personality || '', '性格与说话方式：口头禅、语气、打字习惯、不会做的事……', 5),
         greeting: area(c.greeting || '', '第一次见面时他发的话，一行一条（可不填）', 3),
@@ -51,13 +48,13 @@ export const CharEdit = {
       } }, await avatarEl(c, 'lg'));
       box.append(
         avWrap,
-        h('section.card.glass', {}, field('名字', f.name), field('英文署名', f.enName), field('标题小字', f.subtitle), field('头像旁·第一行', f.cap1), field('头像旁·第二行', f.cap2)),
+        h('section.card.glass', {}, field('名字', f.name), field('英文署名', f.enName)),
         h('section.card.glass', {}, field('角色设定', f.persona, '会作为「角色描述」放进预设对应的位置。'), field('性格与说话方式', f.personality), field('开场白', f.greeting), field('主页句子', f.homeLine)),
         h('div.btns', {},
           id ? h('button.btn.danger', { onclick: async () => { if (await confirmBox(`删除「${c.name}」以及和他的聊天、记忆、日记？这不能撤销。`, '删除', true)) { await removeChar(id); toast('已删除'); pop(); } } }, '删除') : null,
           h('button.btn.dark', { onclick: async () => {
             if (!f.name.value.trim()) { toast('先写一个名字'); return; }
-            Object.assign(c, { name: f.name.value.trim(), enName: f.enName.value.trim(), subtitle: f.subtitle.value.trim(), cap1: f.cap1.value.trim(), cap2: f.cap2.value.trim(), persona: f.persona.value.trim(), personality: f.personality.value.trim(), greeting: f.greeting.value.trim(), homeLine: f.homeLine.value.trim().replace(/\s*\/\s*/g, '\n') });
+            Object.assign(c, { name: f.name.value.trim(), enName: f.enName.value.trim(), persona: f.persona.value.trim(), personality: f.personality.value.trim(), greeting: f.greeting.value.trim(), homeLine: f.homeLine.value.trim().replace(/\s*\/\s*/g, '\n') });
             await saveChar(c); if (!id) await setActive(c.id);
             toast('已保存'); pop();
           } }, '保存')),

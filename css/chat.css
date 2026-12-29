@@ -80,12 +80,12 @@
 .chat .vh .vh-t b{font-family:var(--sans);font-weight:600;font-size:19px;letter-spacing:.5px;color:#f8f8f8;text-shadow:0 1px 3px rgba(0,0,0,.25);filter:none}
 .chat .vh .vh-t small,.chat .vh .vh-t .modechip{display:none}
 .chat .vh .vh-t::after{content:attr(data-sub);position:absolute;left:50%;top:calc(100% + 8px);transform:translateX(-50%);white-space:nowrap;font-family:Arial,Helvetica,sans-serif;font-size:10px;line-height:1.4;letter-spacing:.2px;opacity:.85;color:#f8f8f8}
-.chat .vh :is(.vh-back,.vh-r>button){position:absolute;width:64px;height:64px;padding:0;margin:0;background:transparent!important;border:0!important;box-shadow:none!important;font-size:0;color:transparent;filter:drop-shadow(0 0 3px rgba(255,255,255,.6))}
-.chat .vh :is(.vh-back,.vh-r>button) svg{display:none}
+.chat .vh :is(.vh-back,.vh-r>button:not(.vh-star)){position:absolute;width:64px;height:64px;padding:0;margin:0;background:transparent!important;border:0!important;box-shadow:none!important;font-size:0;color:transparent;filter:drop-shadow(0 0 3px rgba(255,255,255,.6))}
+.chat .vh :is(.vh-back,.vh-r>button:not(.vh-star)) svg{display:none}
 .chat .vh .vh-back{left:32px;top:calc(var(--safe-t) - 4px)}
-.chat .vh .vh-r>button:first-child{right:76px;top:calc(var(--safe-t) + 46px)}
-.chat .vh .vh-r>button:last-child{right:24px;top:calc(var(--safe-t) + 16px)}
-.chat .vh :is(.vh-back,.vh-r>button)::before{content:"";position:absolute;left:50%;top:50%;width:2.2px;height:59px;transform:translate(-50%,-50%) rotate(223deg);
+.chat .vh .vh-r>button.x-unused{right:76px;top:calc(var(--safe-t) + 46px)}
+.chat .vh .vh-r>button.x-unused2{right:24px;top:calc(var(--safe-t) + 16px)}
+.chat .vh :is(.vh-back,.vh-r>button:not(.vh-star))::before{content:"";position:absolute;left:50%;top:50%;width:2.2px;height:59px;transform:translate(-50%,-50%) rotate(223deg);
   background:linear-gradient(to bottom,#fff 0%,rgba(255,255,255,.85) 18%,rgba(255,255,255,.5) 65%,transparent 100%);clip-path:polygon(12% 0,88% 0,100% 5%,50% 100%,0 5%);opacity:.9;pointer-events:none}
 .chat .tsep{color:rgba(255,255,255,.7)}
 /* rows: avatar on its own line with two-line caption, star rail beside each bubble */
@@ -176,3 +176,21 @@
 .dock{transition:transform .45s cubic-bezier(.32,.72,0,1),opacity .3s}
 body.chat-full .chat.root-view .composer{position:relative;padding-bottom:calc(var(--safe-b) + 10px);transition:transform .45s cubic-bezier(.32,.72,0,1)}
 body.chat-full.dock-peek .chat.root-view .composer{transform:translateY(-84px)}
+
+/* star = 聊天设置 */
+.chat .vh .vh-star{position:absolute;right:20px;top:calc(var(--safe-t) + 34px);width:44px;height:44px;background:transparent!important;box-shadow:none!important;filter:drop-shadow(0 0 4px rgba(255,255,255,.65));transition:transform .3s var(--ease)}
+.chat .vh .vh-star:active{transform:scale(.86) rotate(18deg)}
+.chat .vh .vh-star svg{display:block}
+/* a second meteor drawn on the header itself so the right side still has its fall */
+.chat .vh::after{content:"";position:absolute;right:86px;top:calc(var(--safe-t) + 44px);width:2.2px;height:59px;transform:rotate(223deg);pointer-events:none;
+  background:linear-gradient(to bottom,#fff,rgba(255,255,255,.85) 18%,rgba(255,255,255,.5) 65%,transparent);clip-path:polygon(12% 0,88% 0,100% 5%,50% 100%,0 5%);opacity:.9;filter:drop-shadow(0 0 3px rgba(255,255,255,.6))}
+.m .b,.m.me .b{font-size:var(--cfs,14px)}
+.no-time .tsep{display:none}
+/* chat settings sheet */
+.cs{display:flex;flex-direction:column;gap:4px}
+.cs-t{font-family:var(--en);font-size:12px;letter-spacing:3px;color:var(--ink-3);margin:14px 6px 8px}
+.cs-card{border-radius:22px;padding:6px 14px;background:rgba(255,255,255,.45);box-shadow:inset 0 1px 0 rgba(255,255,255,.9),inset 0 0 0 .5px rgba(255,255,255,.6)}
+.cs-card .field{margin:10px 0}
+.cs-row{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:50px;font-size:var(--f-md)}
+.cs-row+.cs-row{border-top:1px solid var(--line)}
+.cs-num{width:76px;text-align:center;height:36px;padding:0 8px;border-radius:12px}

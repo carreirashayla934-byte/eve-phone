@@ -97,15 +97,15 @@ export const MaskEdit = {
       const { masks, saveMask, useMask } = await import('../store.js');
       const list = await masks(); const act = await kvGet('activeMask');
       const m = create ? { name: '', persona: '' } : { ...(list.find(x => x.id === (id || act)) || list[0] || {}) };
-      const f = { name: input(m.name || '', '他怎么称呼你'), cap1: input(m.cap1 || '', '你的头像旁第一行'), cap2: input(m.cap2 || '', '第二行（英文花体）'), persona: area(m.persona || '', '你是谁、你们是什么关系、他应该知道的关于你的事……', 7) };
+      const f = { name: input(m.name || '', '他怎么称呼你'), persona: area(m.persona || '', '你是谁、你们是什么关系、他应该知道的关于你的事……', 7) };
       const avEl = async () => { const u = m.avatar ? await blobUrl(m.avatar) : ''; const d = h('div.av.lg'); if (u) d.style.backgroundImage = `url(${u})`; else d.textContent = (m.name || '我').slice(0, 1); return d; };
       const avBtn = h('button', { style: { margin: '8px auto 0', display: 'flex' }, onclick: async () => { const file = await pickImage(); if (!file) return; try { m.avatar = await saveBlob(await shrinkImage(file, 512)); avBtn.replaceChildren(await avEl()); toast('头像已更换，记得保存'); } catch (e) { toast('换头像失败：' + (e.message || e)); } } }, await avEl());
       box.append(avBtn,
-        card(field('你的名字', f.name), field('头像旁·第一行', f.cap1), field('头像旁·第二行', f.cap2)),
+        card(field('你的名字', f.name)),
         card(field('你的设定', f.persona, '会作为「你的面具」放进预设。不同的面具可以是不同的你。')),
         h('div.btns', {},
           !create && list.length > 1 ? h('button.btn.danger', { onclick: async () => { if (await confirmBox('删除这个面具？', '删除', true)) { const { removeMask } = await import('../store.js'); await removeMask(m.id); pop(); } } }, '删除') : null,
-          h('button.btn.dark', { onclick: async () => { Object.assign(m, { name: f.name.value.trim(), cap1: f.cap1.value.trim(), cap2: f.cap2.value.trim(), persona: f.persona.value.trim() }); await saveMask(m); if (create) await useMask(m.id); toast(create ? '已创建并戴上' : '已保存'); pop(); } }, create ? '创建并使用' : '保存')));
+          h('button.btn.dark', { onclick: async () => { Object.assign(m, { name: f.name.value.trim(), persona: f.persona.value.trim() }); await saveMask(m); if (create) await useMask(m.id); toast(create ? '已创建并戴上' : '已保存'); pop(); } }, create ? '创建并使用' : '保存')));
     })();
   },
 };

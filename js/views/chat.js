@@ -1,5 +1,5 @@
-import { h, icon, push, toast, sheet, confirmBox, field, input } from '../ui.js';
-import { char, saveChar, messages, addMessage, updateMessage, removeMessage, avatarUrl, applyRegex, kvGet } from '../store.js';
+import { h, icon, push, toast, sheet, confirmBox, field, input, toggle } from '../ui.js';
+import { char, saveChar, messages, addMessage, updateMessage, removeMessage, avatarUrl, applyRegex, kvGet, kvSet } from '../store.js';
 import { build, fmtTime } from '../prompt.js';
 import { complete, profileFor } from '../api.js';
 import * as mem from '../memory.js';
@@ -26,6 +26,9 @@ export default {
     head.querySelectorAll('.glass').forEach(x => x.classList.remove('glass'));
     const title = head.querySelector('.vh-t');
     const right = head.querySelector('.vh-r');
+    const star = h('button.vh-star', { 'aria-label': '聊天设置', onclick: () => openSettings(), html:
+      '<svg viewBox="0 0 32 32" width="30" height="30" fill="none"><path d="M16 2.5c.9 6.6 3.6 10.7 13.5 13.5-9.9 2.8-12.6 6.9-13.5 13.5-.9-6.6-3.6-10.7-13.5-13.5C12.4 13.2 15.1 9.1 16 2.5z" fill="rgba(255,255,255,.18)" stroke="#fff" stroke-width="1.2" stroke-linejoin="round"/><path d="M25.5 3.5v4M23.5 5.5h4" stroke="#fff" stroke-width="1.1" stroke-linecap="round"/><circle cx="6.5" cy="26" r="1" fill="#fff"/></svg>' });
+    right.replaceChildren(star);
 
     ta.addEventListener('input', () => { ta.style.height = 'auto'; ta.style.height = Math.min(120, ta.scrollHeight) + 'px'; send.disabled = !ta.value.trim(); });
     ta.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && matchMedia('(pointer:fine)').matches) { e.preventDefault(); doSend(); } });
@@ -38,9 +41,10 @@ export default {
       c = await char(charId); mask = await kvGet('mask', { name: '' });
       if (!c) { toast('角色不存在'); return; }
       page.classList.toggle('offline', c.mode === 'offline');
-      title.replaceChildren(...[h('b', {}, c.name), h('small', {}, c.subtitle || (c.mode === 'offline' ? 'face to face' : 'always online')),
+      title.replaceChildren(...[h('b', {}, c.remark || c.name), h('small', {}, c.subtitle || (c.mode === 'offline' ? 'face to face' : 'always online')),
         c.mood ? h('span.modechip', {}, c.mood) : null].filter(Boolean));
       title.dataset.sub = c.subtitle || 'Weep with me, mourn with me';
+      page.style.setProperty('--cfs', (c.fontSize || 14) + 'px'); page.classList.toggle('no-time', c.showTime === false);
       buildTools();
       list = await messages(c.id);
       if (!list.length && c.greeting && !c.greeted) {
@@ -49,6 +53,7 @@ export default {
       }
       await renderAll();
       scrollEnd(false);
+      ensureKo();
       const lastReal = list.filter(m => m.kind !== 'sys').slice(-1)[0];
       if (lastReal && lastReal.role === 'assistant') {
         const ax = await kvGet('anxious', { on: false, wait: 5 });
@@ -68,6 +73,47 @@ export default {
         t('tool', '工具箱', () => toast('工具箱待接：之后可接天气、搜索、MCP'), true),
         t('trash', '清空', clearAll),
       );
+    }
+
+    // ---------- captions beside avatars: line 1 follows the name unless set; line 2 = Korean of line 1, auto ----------
+    const capLine = (me) => me ? ((c.capMe || '').trim() || mask.name || '你') : ((c.cap1 || '').trim() || c.remark || c.name);
+    const capKo = (me) => { const src = capLine(me); const k = me ? c.capMeKo : c.cap1Ko; return k && k.src === src ? k.ko : ''; };
+    async function ensureKo() {
+      let changed = false;
+      for (const me of [false, true]) {
+        const src = capLine(me); const key = me ? 'capMeKo' : 'cap1Ko';
+        if (c[key]?.src === src) continue;
+        const cache = await kvGet('ko:' + src);
+        let ko = cache;
+        if (!ko) { try { const p = await profileFor('chat'); ko = (await complete(p, [{ role: 'system', content: '把用户给的这一句翻译成自然、好看的韩语。只输出韩语译文，不要引号、注音或解释。' }, { role: 'user', content: src }], { stream: false, max_tokens: 60, temperature: 0.3, feature: '翻译' })).trim().split('\n')[0]; if (ko) await kvSet('ko:' + src, ko); } catch { ko = ''; } }
+        if (ko) { c[key] = { src, ko }; changed = true; }
+      }
+      if (changed) { await saveChar(c); msgs.querySelectorAll('.m').forEach(r => { const me = r.classList.contains('me'); const k = r.querySelector('.cap2'); if (k) k.textContent = capKo(me); }); }
+    }
+
+    // ---------- 聊天设置 (star, top-right) ----------
+    function openSettings() {
+      const row = (label, ctrl) => h('div.cs-row', {}, h('span', {}, label), ctrl);
+      const num = (v, min, max, step = 1) => { const i = h('input.in.cs-num', { type: 'number', value: v, min, max, step, inputmode: 'decimal' }); return i; };
+      const f = {
+        remark: input(c.remark || '', c.name), subtitle: input(c.subtitle || '', 'Weep with me, mourn with me'),
+        cap1: input(c.cap1 || '', c.remark || c.name), capMe: input(c.capMe || '', mask.name || '你'),
+        maxLines: num(c.maxLines || 5, 1, 10), delay: num(c.delaySec ?? 1.4, 0, 30, .5),
+        font: num(c.fontSize || 14, 12, 20), ctx: num(c.ctxN || 24, 6, 80, 2),
+      };
+      let showTime = c.showTime !== false, timeSense = c.timeSense !== false;
+      const sec = (t, ...kids) => h('div.cs-sec', {}, h('div.cs-t', {}, t), h('div.cs-card', {}, ...kids));
+      const s = sheet('聊天设置', h('div.cs', {},
+        sec('Display', field('备注名', f.remark), field('标题小字', f.subtitle), field('他头像旁', f.cap1), field('你头像旁', f.capMe)),
+        sec('Reply', row('一次最多回几条', f.maxLines), row('等几秒再回', f.delay), row('上下文条数', f.ctx)),
+        sec('Time', row('时间感知', toggle(timeSense, v => timeSense = v)), row('显示消息时间', toggle(showTime, v => showTime = v))),
+        sec('Look', row('聊天字号', f.font))),
+        { actions: [h('button.btn.ghost', { onclick: () => s.close() }, '取消'), h('button.btn.dark', { onclick: async () => {
+          Object.assign(c, { remark: f.remark.value.trim(), subtitle: f.subtitle.value.trim(), cap1: f.cap1.value.trim(), capMe: f.capMe.value.trim(),
+            maxLines: Math.max(1, Math.min(10, +f.maxLines.value || 5)), delaySec: Math.max(0, Math.min(30, +f.delay.value)), ctxN: Math.max(6, Math.min(80, +f.ctx.value || 24)),
+            fontSize: Math.max(12, Math.min(20, +f.font.value || 14)), showTime, timeSense });
+          await saveChar(c); s.close(); await load(); ensureKo();
+        } }, '保存')] });
     }
 
     // ---------- rendering ----------
@@ -105,8 +151,8 @@ export default {
       const run = prev && prev.role === m.role && prev.kind !== 'sys' && prev.mode !== 'offline' && m.at - prev.at < GAP_RUN;
       const row = h('div.m' + (isMe ? '.me' : ''), { 'data-id': m.id, 'data-role': m.role });
       if (!run) row.append(h('div.who', {}, av(isMe), h('div.caps', {},
-        h('div.cap1', {}, isMe ? (mask.cap1 || '如果泪水比愛多') : (c.cap1 || '我對你而言是否重要')),
-        h('div.cap2', {}, isMe ? (mask.cap2 || '눈물이 사랑보다 많다면') : (c.cap2 || '눈물이 사랑보다 많다면')))));
+        h('div.cap1', {}, capLine(isMe)),
+        h('div.cap2', {}, capKo(isMe)))));
       row.append(h('div.rail', {}, h('i')));
       if (m.kind === 'ticket') {
         const [amt, note] = (m.content || '').split('|');
@@ -174,7 +220,7 @@ export default {
       }
       linkRails(); scrollEnd();
       // wait a beat so several quick messages get one reply, like a real person reading
-      clearTimeout(timer); timer = setTimeout(reply, c.mode === 'offline' ? 300 : 1400);
+      clearTimeout(timer); timer = setTimeout(reply, c.mode === 'offline' ? 300 : (c.delaySec ?? 1.4) * 1000);
     }
     async function transfer() {
       const a = input('', '金额', 'number'), n = input('', '备注（可不填）');
@@ -200,10 +246,27 @@ export default {
       await renderAll(); reply();
     }
     function historyFor() {
-      return list.filter(m => !m.summarized && m.kind !== 'sys').slice(-24).map(m => ({
-        role: m.role === 'user' ? 'user' : 'assistant',
-        content: m.kind === 'ticket' ? `[转账 ¥${m.content.split('|')[0]} ${m.content.split('|')[1] || ''}]` : m.content,
-      }));
+      const src = list.filter(m => !m.summarized && m.kind !== 'sys').slice(-(c.ctxN || 24));
+      const out = []; let prevAt = 0;
+      for (const m of src) {
+        if (c.timeSense !== false && prevAt && m.at - prevAt > 30 * 60000) out.push({ role: 'system', content: `（${gapText(m.at - prevAt)}后，${fmtTime(m.at)}${partOfDay(m.at)}）` });
+        prevAt = m.at;
+        let content = m.kind === 'ticket' ? `[转账 ¥${m.content.split('|')[0]} ${m.content.split('|')[1] || ''}]` : m.content;
+        if (m.mode === 'offline' && c.mode !== 'offline') content = '[当时在线下见面] ' + content;
+        out.push({ role: m.role === 'user' ? 'user' : 'assistant', content });
+      }
+      return out;
+    }
+    const gapText = ms => { const mi = Math.round(ms / 60000); if (mi < 60) return mi + '分钟'; const hr = Math.round(mi / 60); if (hr < 48) return hr + '小时'; return Math.round(hr / 24) + '天'; };
+    const partOfDay = t => { const hr = new Date(t).getHours(); return hr < 5 ? '（凌晨）' : hr < 9 ? '（早上）' : hr < 12 ? '（上午）' : hr < 14 ? '（中午）' : hr < 18 ? '（下午）' : hr < 23 ? '（晚上）' : '（深夜）'; };
+    function timeNote() {
+      const now = Date.now(), d = new Date(now); const wk = '日一二三四五六'[d.getDay()];
+      const lastU = list.filter(m => m.role === 'user' && m.kind !== 'sys').slice(-2)[0];
+      const lastA = list.filter(m => m.role === 'assistant').slice(-1)[0];
+      let t = `【现在的时间】${d.getFullYear()}年${d.getMonth() + 1}月${d.getDate()}日 星期${wk} ${d.toTimeString().slice(0, 5)}${partOfDay(now)}。`;
+      if (lastA) t += `你上一次回消息是${gapText(now - lastA.at)}前。`;
+      if (lastU && now - lastU.at > 30 * 60000) t += `${mask.name || '对方'}上一条消息之前隔了${gapText(now - lastU.at)}。`;
+      return t + '你清楚现在几点、过了多久，作息、问候和情绪都要符合这个时间，不要说和时间矛盾的话。';
     }
 
     let anxTimer = null, anxRound = 0;
@@ -220,11 +283,13 @@ export default {
       // the newest user turns become `input`, the rest stays as history
       let input = '';
       while (hist.length && hist[hist.length - 1].role === 'user') input = hist.pop().content + (input ? '\n' + input : '');
-      const typing = h('div.m', { 'data-role': 'assistant' }, h('div.rail', {}, h('i')), h('div.b.cglass.typing', {}, h('span'), h('span'), h('span')));
-      const typingScene = h('div.scene.cglass', {}, h('p', { html: '<span class="act">……</span>' }));
+      const typing = h('div.m', { 'data-role': 'assistant' }, h('div.rail', {}, h('i')), h('div.b.typing', {}, h('span'), h('span'), h('span')));
+      const typingScene = h('div.scene', {}, h('p', { html: '<span class="act">……</span>' }));
       msgs.append(scene === 'offline' ? typingScene : typing); scrollEnd();
       const shown = []; let lastPrev = list[list.length - 1];
       const emitLine = async (line) => {
+        if (scene === 'chat' && !/^\[(心情|状态|记住|动态|转账)\]/.test(line)) { line = line.replace(/（[^）]*）|\([^)]*\)|\*[^*]+\*|＊[^＊]+＊/g, '').trim(); if (!line) return; }
+        if (scene === 'chat' && shown.length >= (c.maxLines || 5)) return;
         const r = await handleSpecial(line); if (r === null) return;
         const m = await addMessage({ charId: c.id, role: 'assistant', content: r.content, kind: r.kind, mode: c.mode || 'online' });
         list.push(m); shown.push(m);
@@ -235,6 +300,8 @@ export default {
       try {
         const p = await profileFor('chat');
         const { messages: prompt } = await build({ scene, char: c, history: hist, input });
+        if (c.timeSense !== false) prompt.splice(Math.max(0, prompt.length - 1), 0, { role: 'system', content: timeNote() });
+        if (scene === 'chat') prompt.push({ role: 'system', content: '（现在是线上：你们隔着手机在发消息，你看不到对方，对方也看不到你。只输出要发出去的文字消息本身。严禁出现任何括号里的动作、神态、旁白或场景描写，不要写（）、()、【】或*…*，哪怕之前见面时这样写过。）' });
         const bi = await kvGet('bilingual', { on: false, lang: '英语' });
         if (bi.on && scene === 'chat') prompt.push({ role: 'system', content: `（双语模式：每条消息都写成「${bi.lang}原文 // 中文翻译」，特殊行除外。）` });
         if (opt.anxious) {
