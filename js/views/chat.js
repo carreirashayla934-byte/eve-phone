@@ -250,6 +250,7 @@ export default {
         r.classList.toggle('cont-up', !!(pv && pv.classList.contains('m') && pv.dataset.role === r.dataset.role && !r.querySelector('.who')));
       });
     }
+    const live = f => { for (const x of (f.children || [f])) x.classList?.add('in'); return f; };
     function scrollEnd(smooth = true) { requestAnimationFrame(() => el.scrollTo({ top: el.scrollHeight, behavior: smooth ? 'smooth' : 'auto' })); }
     function bindPress(node, m) {
       let t = null;
@@ -281,7 +282,7 @@ export default {
       for (const line of lines) {
         const m = await addMessage({ charId: c.id, role: 'user', content: line, mode: c.mode || 'online', ...(quoting ? { quote: quoting } : {}) });
         quoting && setQuote(null);
-        const prev = list[list.length - 1]; list.push(m); msgs.append(await node(m, prev));
+        const prev = list[list.length - 1]; list.push(m); msgs.append(live(await node(m, prev)));
       }
       linkRails(); scrollEnd();
       // wait a beat so several quick messages get one reply, like a real person reading
@@ -292,7 +293,7 @@ export default {
       const s = sheet('转账', h('div', {}, field('金额', a), field('备注', n)), { actions: [h('button.btn.ghost', { onclick: () => s.close() }, '取消'), h('button.btn.dark', { onclick: async () => {
         if (!a.value) return; s.close();
         const m = await addMessage({ charId: c.id, role: 'user', kind: 'ticket', content: `${a.value}|${n.value}` });
-        const prev = list[list.length - 1]; list.push(m); msgs.append(await node(m, prev)); linkRails(); scrollEnd();
+        const prev = list[list.length - 1]; list.push(m); msgs.append(live(await node(m, prev))); linkRails(); scrollEnd();
         clearTimeout(timer); timer = setTimeout(reply, 1200);
       } }, '转给他')] });
     }
@@ -358,7 +359,7 @@ export default {
       while (hist.length && hist[hist.length - 1].role === 'user') input = hist.pop().content + (input ? '\n' + input : '');
       const typing = h('div.m', { 'data-role': 'assistant' }, h('div.rail', {}, h('i')), h('div.b.typing', {}, h('span'), h('span'), h('span')));
       const typingScene = h('div.scene', {}, h('p', { html: '<span class="act">……</span>' }));
-      msgs.append(scene === 'offline' ? typingScene : typing); scrollEnd();
+      live(scene === 'offline' ? typingScene : typing); msgs.append(scene === 'offline' ? typingScene : typing); scrollEnd();
       const shown = []; let lastPrev = list[list.length - 1];
       let inSt = false, stBuf = [];
       const emitLine = async (line) => {
@@ -376,7 +377,7 @@ export default {
         const m = await addMessage({ charId: c.id, role: 'assistant', content: r.content, kind: r.kind, mode: c.mode || 'online' });
         list.push(m); shown.push(m);
         const n = await node(m, lastPrev); lastPrev = m;
-        (scene === 'offline' ? typingScene : typing).before(n); linkRails(); scrollEnd();
+        (scene === 'offline' ? typingScene : typing).before(live(n)); linkRails(); scrollEnd();
         await new Promise(r => setTimeout(r, scene === 'offline' ? 60 : Math.min(900, 280 + line.length * 28)));
       };
       try {
@@ -415,7 +416,7 @@ export default {
           for (const ln of rest) await emitLine(ln);
         }
         if (!shown.length) throw new Error('他没有回复（返回为空），换个模型或重试');
-        if (pendingState) { const lastM = shown[shown.length - 1]; lastM.state = pendingState; await updateMessage(lastM); const n = stateCard(lastM); if (n) (scene === 'offline' ? typingScene : typing).before(n); pendingState = null; scrollEnd(); }
+        if (pendingState) { const lastM = shown[shown.length - 1]; lastM.state = pendingState; await updateMessage(lastM); const n = stateCard(lastM); if (n) (scene === 'offline' ? typingScene : typing).before(live(n)); pendingState = null; scrollEnd(); }
         armAnxious();
         mem.maybeSummarize(c, mask.name || '我', s => toast(s)).catch(() => {});
       } catch (e) {
