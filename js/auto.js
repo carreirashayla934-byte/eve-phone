@@ -4,6 +4,7 @@ let iv = 0;
 export function startAuto() {
   if (iv) return;
   const tick = async () => {
+    await diaries();
     const { replyHeadless, isBusy } = await import('./views/chat.js');
     for (const c of await chars()) {
       if (!c.autoOn || c.mode === 'offline' || isBusy(c.id)) continue;
@@ -21,4 +22,23 @@ export function startAuto() {
   };
   setTimeout(() => tick().catch(() => {}), 20000);
   iv = setInterval(() => tick().catch(() => {}), 60000);
+}
+
+// every day he writes yesterday's diary by himself (if you talked), the first time the app is open that day
+let diaryRun = false;
+async function diaries() {
+  if (diaryRun) return; const { kvGet, kvSet } = await import('./store.js');
+  const today = new Date().toDateString(); if ((await kvGet('diaryAutoDay')) === today) return;
+  diaryRun = true;
+  try {
+    const { writeDiary } = await import('./views/diary.js'); const { byIndex } = await import('./db.js');
+    const y = new Date(Date.now() - 864e5), ys = y.toDateString();
+    for (const c of await chars()) {
+      const talked = (await messages(c.id)).some(m => m.kind !== 'sys' && new Date(m.at).toDateString() === ys);
+      if (!talked) continue;
+      const has = (await byIndex('diary', 'charId', c.id)).some(d => (d.day || new Date(d.at).toDateString()) === ys);
+      if (!has) await writeDiary(c, y).catch(() => {});
+    }
+    await kvSet('diaryAutoDay', today);
+  } finally { diaryRun = false; }
 }

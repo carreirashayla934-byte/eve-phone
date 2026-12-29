@@ -818,3 +818,5 @@ svg.i.di{stroke-width:1.8}
 .banner.show{transform:none;opacity:1}
 .bn-av{flex:none;width:38px;height:38px;border-radius:50%;background:#d8d8dc center/cover}
 .bn-x{min-width:0;flex:1}.bn-x b{display:block;font-size:14px;font-weight:600}.bn-x p{margin:2px 0 0;font-size:13px;opacity:.75;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+.mem.fade .t{opacity:.42}

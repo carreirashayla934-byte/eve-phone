@@ -57,6 +57,14 @@ export async function build({ scene = 'chat', char, history = [], input = '' }) 
   const scanText = history.slice(-6).map(m => m.content).join('\n') + '\n' + input;
   const wb = (await all('worldbook')).filter(e => wbActive(e, scanText, char.id));
   const mem = await recall(char.id, scanText);
+  // automatic look-back into the raw archive: older lines that match what you're talking about now
+  let past = '';
+  if ((scene === 'chat' || scene === 'offline') && input) {
+    const { searchChats, chatsText } = await import('./memory.js');
+    const oldest = (history.find(x => x.at) || {}).at || 0;
+    const found = await searchChats(char.id, input, { n: 3, before: oldest || Date.now() - 6 * 36e5 }).catch(() => []);
+    if (found.length) past = '【翻到的旧聊天】\n' + chatsText(found, mask.name || '你', char.name);
+  }
   const daysTxt = await upcomingText().catch(() => '');
 
   const blocks = {
@@ -68,7 +76,7 @@ export async function build({ scene = 'chat', char, history = [], input = '' }) 
     core_memory: mem.core.length ? '【核心记忆】\n' + mem.core.map(m => '· ' + m.text).join('\n') : '',
     long_memory: mem.long.length ? '【你记得的事】\n' + mem.long.map(m => '· ' + m.text).join('\n') : '',
     summary: mem.summary.length ? '【之前的对话回顾】\n' + mem.summary.map(m => m.text).join('\n') : '',
-    event_stream: [mem.events.length ? '【最近发生的事】\n' + mem.events.map(m => `· ${fmtTime(m.createdAt)} ${m.text}`).join('\n') : '', daysTxt].filter(Boolean).join('\n\n'),
+    event_stream: [past, mem.events.length ? '【最近发生的事】\n' + mem.events.map(m => `· ${fmtTime(m.createdAt)} ${m.text}`).join('\n') : '', daysTxt].filter(Boolean).join('\n\n'),
   };
 
   const out = [];

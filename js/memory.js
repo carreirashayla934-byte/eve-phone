@@ -43,14 +43,34 @@ export async function conflictOf(charId, text) {
 }
 export async function approve(m, layer = 'long') { m.layer = layer; m.approvedAt = Date.now(); await put('memories', m); }
 
+// strength: importance decays along a forgetting curve; strong feelings and real recalls slow it down.
+// faded memories leave automatic recall but stay searchable and editable.
+const DAY = 864e5;
+export function strength(m, now = Date.now()) {
+  if (m.layer === 'core' || m.pinned) return 10;
+  const imp = m.imp || 5, aro = m.aro ?? .3;
+  const half = 6 * (1 + imp / 2.5) * (1 + aro) * (1 + Math.min(m.hits || 0, 6) * .25);
+  const age = (now - (m.lastHit || m.createdAt)) / DAY;
+  return imp * Math.pow(.5, age / half);
+}
+export const faded = m => strength(m) < 1;
+// tags written inline by him: "内容 #7 #难过" → importance 7, feeling 难过
+const FEEL = { 开心: [.8, .6], 高兴: [.8, .6], 幸福: [.9, .5], 甜: [.8, .5], 心动: [.7, .8], 感动: [.6, .6], 平静: [.3, .1], 想念: [.2, .5], 难过: [-.7, .5], 委屈: [-.6, .6], 生气: [-.7, .9], 吃醋: [-.4, .8], 害怕: [-.7, .8], 担心: [-.5, .6], 失落: [-.6, .3], 愧疚: [-.6, .5], 紧张: [-.2, .8] };
+export function parseTags(text) {
+  let imp, val, aro, feel;
+  text = String(text || '').replace(/\s*[#＃]\s*(\d{1,2})/g, (_, n) => { imp = Math.max(1, Math.min(10, +n)); return ''; })
+    .replace(/\s*[#＃]\s*([\u4e00-\u9fa5]{1,3})/g, (_, w) => { feel = w; if (FEEL[w]) [val, aro] = FEEL[w]; return ''; }).trim();
+  return { text, imp, val, aro, feel };
+}
 export async function recall(charId, query) {
   const c = await cfg();
   const rows = await byIndex('memories', 'charId', charId);
   const core = rows.filter(r => r.layer === 'core');
   const q = grams(query);
   const long = rows.filter(r => r.layer === 'long')
-    .map(r => ({ r, s: score(q, grams(r.text)) + Math.min(r.hits || 0, 5) * 0.2 }))
-    .filter(x => x.s > 0.9).sort((a, b) => b.s - a.s).slice(0, c.recallTop).map(x => x.r);
+    .map(r => { const rel = score(q, grams(r.text)), st = strength(r); return { r, rel, s: rel * (.4 + Math.min(st, 10) / 10) }; })
+    // a faded memory only comes back when the topic hits it squarely
+    .filter(x => x.rel > 0.9 && (strength(x.r) >= 1 || x.rel >= 4)).sort((a, b) => b.s - a.s).slice(0, c.recallTop).map(x => x.r);
   for (const r of long) { r.hits = (r.hits || 0) + 1; r.lastHit = Date.now(); put('memories', r); }
   const events = rows.filter(r => r.layer === 'event').sort((a, b) => b.createdAt - a.createdAt).slice(0, c.eventsShown).reverse();
   const summary = rows.filter(r => r.layer === 'summary').sort((a, b) => a.createdAt - b.createdAt).slice(-4);
@@ -84,4 +104,23 @@ export async function counts(charId) {
   const o = { core: 0, long: 0, event: 0, summary: 0, candidate: 0, total: 0 };
   for (const r of rows) { o[r.layer] = (o[r.layer] || 0) + 1; if (r.layer !== 'candidate') o.total++; }
   return o;
+}
+
+// chat_search: the full raw chat archive (summarized or not), with one line of context around each hit
+export async function searchChats(charId, query, { n = 6, before = Infinity } = {}) {
+  const q = grams(query); if (q.size < 1) return [];
+  const msgs = (await byIndex('messages', 'charId', charId)).filter(m => m.kind !== 'sys' && !m.system && m.at < before).sort((a, b) => a.at - b.at);
+  const hits = [];
+  msgs.forEach((m, i) => { const s = score(q, grams(m.content)); if (s >= Math.min(2, q.size)) hits.push({ i, s }); });
+  hits.sort((a, b) => b.s - a.s || msgs[b.i].at - msgs[a.i].at);
+  const used = new Set(), out = [];
+  for (const { i } of hits) {
+    if (used.has(i) || out.length >= n) continue;
+    const seg = msgs.slice(Math.max(0, i - 1), i + 2); seg.forEach((_, k) => used.add(i - 1 + k));
+    out.push({ at: msgs[i].at, lines: seg.map(m => ({ role: m.role, text: m.content })) });
+  }
+  return out;
+}
+export function chatsText(found, userName, charName) {
+  return found.map(f => { const d = new Date(f.at); return `${d.getFullYear()}/${d.getMonth() + 1}/${d.getDate()} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}\n` + f.lines.map(l => `${l.role === 'user' ? userName : charName}：${l.text}`).join('\n'); }).join('\n\n');
 }

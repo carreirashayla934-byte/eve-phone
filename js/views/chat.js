@@ -355,7 +355,7 @@ const Chat = {
         let content = m.kind === 'ticket' ? `[转账 ¥${m.content.split('|')[0]} ${m.content.split('|')[1] || ''}]` : m.content;
         if (m.mode === 'offline' && c.mode !== 'offline') content = '[当时在线下见面] ' + content;
         if (m.quote) content = `「引用 ${m.quote.who}：${m.quote.text}」\n` + content;
-        out.push({ role: m.role === 'user' ? 'user' : 'assistant', content });
+        out.push({ role: m.role === 'user' ? 'user' : 'assistant', content, at: m.at });
       }
       return out;
     }
@@ -381,10 +381,12 @@ const Chat = {
     }
     function reply(opt = {}) {
       if (busy || inflight.has(c?.id)) return Promise.resolve();
-      const run = replyRun(opt); inflight.set(c.id, run); run.finally(() => inflight.delete(c.id)); return run;
+      const run = replyRun(opt); inflight.set(c.id, run); run.finally(() => inflight.delete(c.id));
+      // he asked to look through old chats: answer again with what he found
+      return run.then(q => q && !opt.found ? new Promise(r => setTimeout(r, 400)).then(() => reply({ ...opt, found: q })) : undefined);
     }
     async function replyRun(opt = {}) {
-      busy = true;
+      busy = true; searchQ = '';
       const scene = c.mode === 'offline' ? 'offline' : 'chat';
       const hist = historyFor();
       // the newest user turns become `input`, the rest stays as history
@@ -404,7 +406,7 @@ const Chat = {
           if (close) { inSt = false; await takeState(stBuf.join('\n')); }
           return;
         }
-        if (scene === 'chat' && !/^\[(心情|状态|记住|动态|转账|心声)\]/.test(line)) { line = line.replace(/（[^）]*）|\([^)]*\)|\*[^*]+\*|＊[^＊]+＊/g, '').trim(); if (!line) return; }
+        if (scene === 'chat' && !/^\[(心情|状态|记住|动态|转账|心声|翻记录)\]/.test(line)) { line = line.replace(/（[^）]*）|\([^)]*\)|\*[^*]+\*|＊[^＊]+＊/g, '').trim(); if (!line) return; }
         if (scene === 'chat' && shown.length >= (c.maxLines || 5) && !/^\[/.test(line)) return;
         const r = await handleSpecial(line); if (r === null) return;
         const m = await addMessage({ charId: c.id, role: 'assistant', content: r.content, kind: r.kind, mode: c.mode || 'online', ...(opt.auto ? { auto: true } : {}) });
@@ -430,6 +432,9 @@ const Chat = {
           anxRound++;
           prompt.push({ role: 'system', content: `（${mask.name || '对方'}已经${mins}分钟没回你了，这是你第${anxRound}次忍不住发消息。按你的性格再发 1~3 条：可以追问、撒娇、生闷气、担心，或者假装不在意。不要重复之前说过的话。）` });
         }
+        if (!opt.found) prompt.push({ role: 'system', content: '（你可以翻你们以前的聊天记录：想不起某件事、想确认对方以前说过什么时，单独一行写 [翻记录] 关键词，会把找到的原文给你，你再接着回。记不清的事不要编。用 [记住] 时可以在末尾加 #重要度(1-10) #情绪词，例如：[记住] 她怕打雷 #7 #担心）' });
+        else { const { searchChats, chatsText } = mem; const found = await searchChats(c.id, opt.found.q, { n: 6 });
+          prompt.push({ role: 'system', content: found.length ? `（你翻到了这些以前的聊天原文，自然地接着回，不要说“我查了记录”，也不要再写 [翻记录]：\n${chatsText(found, mask.name || '你', c.name)}）` : '（你翻了翻，没找到相关的记录。记不清就照实说，不要编，也不要再写 [翻记录]。）' }); }
         if (opt.auto) {
           const lastAt = list.filter(m => m.kind !== 'sys').slice(-1)[0]?.at || Date.now();
           prompt.push({ role: 'system', content: `（你们已经${gapText(Math.max(60000, Date.now() - lastAt))}没说话了。现在你想到对方，主动给${mask.name || '对方'}发消息：分享你此刻在做的事、看到的东西、想对方、找个话题或者问候，按你的性格和现在的时间来，1~3条。不要重复之前说过的话，不要提这是你主动发的。）` });
@@ -445,16 +450,17 @@ const Chat = {
         if (scene === 'offline') {
           const stm = full.match(/<状态>([\s\S]*?)(<\/状态>|$)/); if (stm) await takeState(stm[1]);
           const body = full.replace(/<状态>[\s\S]*?(<\/状态>|$)/, '').split('\n').map(s => s.trim()).filter(Boolean);
-          const specials = body.filter(l => /^\[(心情|状态|记住|动态|心声)\]/.test(l));
+          const specials = body.filter(l => /^\[(心情|状态|记住|动态|心声|翻记录)\]/.test(l));
           for (const s of specials) await handleSpecial(s);
-          const text = body.filter(l => !/^\[(心情|状态|记住|动态|心声)\]/.test(l)).join('\n');
+          const text = body.filter(l => !/^\[(心情|状态|记住|动态|心声|翻记录)\]/.test(l)).join('\n');
           if (text) await emitLine(text);
         } else {
           const rest = full.split('\n').slice(done).map(s => s.trim()).filter(Boolean);
           for (const ln of rest) await emitLine(ln);
         }
-        if (!shown.length) throw new Error('他没有回复（返回为空），换个模型或重试');
+        if (!shown.length && !searchQ) throw new Error('他没有回复（返回为空），换个模型或重试');
         if (pendingState) { const lastM = shown[shown.length - 1]; lastM.state = pendingState; await updateMessage(lastM); const n = stateCard(lastM); if (n) (scene === 'offline' ? typingScene : typing).before(live(n)); pendingState = null; scrollEnd(); }
+        if (searchQ && !opt.found) return { q: searchQ };
         armAnxious();
         mem.maybeSummarize(c, mask.name || '我', s => toast(s)).catch(() => {});
       } catch (e) {
@@ -467,16 +473,21 @@ const Chat = {
       }
     }
     // special lines: [心情] [记住] [动态] [转账]
+    let searchQ = '';
     async function handleSpecial(line) {
+      const sq = line.match(/^\[翻记录\]\s*(.+)$/);
+      if (sq) { if (!searchQ) { searchQ = sq[1].trim().slice(0, 30); const m = await addMessage({ charId: c.id, role: 'system', kind: 'sys', system: true, content: '他翻了翻以前的聊天' }); list.push(m); msgs.lastElementChild.before(sysNote(m)); } return null; }
       const mm = line.match(/^\[(心情|状态|记住|动态|转账|心声)\]\s*(.*)$/);
       if (!mm) return { content: line };
-      const [, k, v] = mm;
+      let [, k, v] = mm;
       if (k === '心情') { c.mood = v.slice(0, 8); await saveChar(c); title.querySelector('.modechip')?.remove(); title.append(h('span.modechip', {}, c.mood)); await mem.add(c.id, 'event', `心情变成了「${c.mood}」`); return null; }
       if (k === '心声') { c.thought = v.slice(0, 40); c.thoughtAt = Date.now(); await saveChar(c); const arr = (await kvGet('thoughts:' + c.id)) || []; arr.push({ at: Date.now(), text: c.thought, mood: c.mood || '' }); await kvSet('thoughts:' + c.id, arr.slice(-60)); return null; }
       if (k === '状态') { c.doing = v.slice(0, 12); await saveChar(c); return null; }
       if (k === '记住') {
-        const conflict = await mem.conflictOf(c.id, v);
-        const r = await mem.add(c.id, 'candidate', v, { from: '聊天', conflict: conflict?.text });
+        const tg = mem.parseTags(v); const v2 = tg.text;
+        const conflict = await mem.conflictOf(c.id, v2);
+        const r = await mem.add(c.id, 'candidate', v2, { from: '聊天', conflict: conflict?.text, ...(tg.imp ? { imp: tg.imp } : {}), ...(tg.feel ? { feel: tg.feel, val: tg.val, aro: tg.aro } : {}) });
+        v = v2;
         const m = await addMessage({ charId: c.id, role: 'system', kind: 'sys', system: true, content: '他想记住：' + v + (conflict ? '（和已有记忆有点像）' : ''), memId: r.id });
         list.push(m); msgs.lastElementChild.before(sysNote(m)); return null;
       }
