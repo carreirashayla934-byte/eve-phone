@@ -86,6 +86,7 @@ export default {
       const node = isApp
         ? h('button.ph-app', {}, customIc[it.app] ? h('span.ph-box.custom', { style: { backgroundImage: `url(${customIc[it.app]})` } }) : h('span.ph-box.glass', {}, icon(meta.icon, 28)), h('span.ph-name', {}, meta.name))
         : widget(it);
+      if (!isApp && (document.documentElement.dataset.wg || 'glass') !== 'glass') node.classList.remove('glass');
       const [cw, chh] = dim(it);
       const cell = h('div.ph-cell.' + (isApp ? 'app' : meta.size), { 'data-id': it.id, style: { gridColumn: `${it.x + 1} / span ${cw}`, gridRow: `${it.y + 1} / span ${chh}` } }, node,
         h('button.ph-x', { 'aria-label': '移除', onclick: e => { e.stopPropagation(); items = items.filter(x => x.id !== it.id); save(); paint(); window.eveBeep?.('widgetDel'); } }, icon('close', 12)));

@@ -309,6 +309,12 @@ const LOOKS = {
   clear: { name: '清透', glass: { ...GLASS_DEF }, lg: ['rgba(48,54,62,.10)', 'blur(6px) saturate(120%)'] },
   deep: { name: '深玻璃', glass: { refract: 34, tint: 0, blur: 10, edge: 34, shine: 20, wobble: 18 }, lg: ['rgba(14,16,20,.34)', 'blur(10px) saturate(140%)'] },
 };
+export function applyStyles(B = {}) {
+  const d = document.documentElement; d.dataset.wg = B.wg || 'glass'; d.dataset.tg = B.tg || 'glass'; d.dataset.btn = B.btn || 'black';
+  const c = B.tint || '#3a3a3e'; d.style.setProperty('--tint', c);
+  const n = parseInt(c.slice(1), 16), L = (0.299 * (n >> 16 & 255) + 0.587 * (n >> 8 & 255) + 0.114 * (n & 255)) / 255;
+  d.style.setProperty('--tint-ink', L > .6 ? '#141416' : '#fff'); d.dataset.tintLight = L > .6 ? '1' : '0';
+}
 export function applyLook(k) { const L = LOOKS[k]; if (!L) return; document.documentElement.style.setProperty('--lg-fill', L.lg[0]); document.documentElement.style.setProperty('--lg-filter', L.lg[1]); }
 export function applyIconSize(v) { document.documentElement.style.setProperty('--app-ic', (v || 60) + 'px'); }
 export const GlassTuner = {
@@ -351,12 +357,23 @@ export const GlassTuner = {
       box.append(...sec('Icons', h('div.sl', {}, h('span', {}, '大小'), sz, szo),
         kv('风格', segOf([['line', '线条'], ['glass', '玻璃']], ui.iconStyle || 'line', k => { save({ iconStyle: k }); localStorage.setItem('eveIconStyle', k); toast('重新打开后生效'); }))),
         h('div.bt-icons', {}, ...await (async () => { const { APPS } = await import('./persona.js'); const map = (await kvGet('appIcons', {})) || {};
-          return Promise.all(Object.entries(APPS).map(async ([k, m]) => { const cell = h('div.bt-ic');
+          const DOCK = { 'dock:persona': { name: '人设', icon: 'user' }, 'dock:world': { name: '世界', icon: 'book' }, 'dock:masks': { name: '面具', icon: 'mask' }, 'dock:settings': { name: '设置', icon: 'gear' } };
+          return Promise.all([...Object.entries(APPS), ...Object.entries(DOCK)].map(async ([k, m]) => { const cell = h('div.bt-ic');
             const paintC = async () => { const id = map[k]; const u = id ? await blobUrl(id) : '';
               cell.replaceChildren(h('button.bt-ic-b' + (u ? '.custom' : '.glass'), { 'aria-label': m.name, style: u ? { backgroundImage: `url(${u})` } : {}, onclick: async () => {
-                const f = await pickImage(); if (!f) return; try { const b = await shrinkImage(f, 256); map[k] = await saveBlob(b); await kvSet('appIcons', map); paintC(); toast('换好了'); } catch (e) { toast('换图标失败'); } } }, u ? '' : icon(m.icon, 24)),
-                h('small', {}, m.name), u ? h('button.bt-ic-x', { 'aria-label': '还原', onclick: async () => { delete map[k]; await kvSet('appIcons', map); paintC(); } }, icon('close', 10)) : null); };
+                const f = await pickImage(); if (!f) return; try { const b = await shrinkImage(f, 256); map[k] = await saveBlob(b); await kvSet('appIcons', map); paintC(); window.__evePaintDock?.(); toast('换好了'); } catch (e) { toast('换图标失败'); } } }, u ? '' : icon(m.icon, 24)),
+                h('small', {}, m.name), u ? h('button.bt-ic-x', { 'aria-label': '还原', onclick: async () => { delete map[k]; await kvSet('appIcons', map); paintC(); window.__evePaintDock?.(); } }, icon('close', 10)) : null); };
             await paintC(); return cell; })); })()));
+
+      // widgets / switches / buttons
+      const tint = h('input.bt-tint', { type: 'color', value: ui.tint || '#3a3a3e' });
+      tint.oninput = () => { save({ tint: tint.value }); applyStyles(ui); };
+      const re = () => { applyStyles(ui); paintPv(); window.__eveGo && document.dispatchEvent(new CustomEvent('eve-style')); };
+      box.append(...sec('Widgets',
+        kv('小组件', segOf([['glass', '玻璃'], ['clear', '透明'], ['white', '白色'], ['tint', '有色']], ui.wg || 'glass', k => { save({ wg: k }); re(); })),
+        kv('开关', segOf([['glass', '玻璃'], ['clear', '透明'], ['white', '白色'], ['tint', '有色']], ui.tg || 'glass', k => { save({ tg: k }); re(); })),
+        kv('按钮', segOf([['black', '全黑'], ['frost', '磨砂']], ui.btn || 'black', k => { save({ btn: k }); re(); })),
+        kv('颜色', tint), kv('预览', toggle(true))));
 
       // wallpapers + lock
       const wpBtns = (key, apply) => h('div', { style: { display: 'flex', gap: '8px' } },

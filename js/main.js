@@ -20,7 +20,7 @@ const TABS = [
 ];
 const START = 2;
 
-const VERSION = 'v31';
+const VERSION = 'v33';
 async function boot() {
   const splash = runSplash();
   const upd = watchUpdates(splash);
@@ -32,7 +32,7 @@ async function boot() {
   splash.set(55, '加载字体'); try { await Promise.race([document.fonts.ready, new Promise(r => setTimeout(r, 2500))]); } catch {}
   splash.set(68, '准备界面');
   initRouter(document.getElementById('root'), openDrawer);
-  { const B = (await kvGet('beauty')) || {}; const st = await import('./views/settings.js'); if (B.look) st.applyLook(B.look); if (B.icon) st.applyIconSize(B.icon);
+  { const B = (await kvGet('beauty')) || {}; const st = await import('./views/settings.js'); if (B.look) st.applyLook(B.look); st.applyStyles(B); if (B.icon) st.applyIconSize(B.icon);
     import('./sound.js').then(m => m.loadSound()).catch(() => {});
     if (B.lock || B.pin) lockScreen(B); }
   { const ui = await import('./ui.js'); ui.setLumSource(lumAt);
@@ -127,6 +127,11 @@ function buildDock() {
     dav.style.backgroundImage = u ? `url(${u})` : ''; dav.textContent = u ? '' : (c?.name || 'e').slice(0, 1);
   };
   paintAv(); document.addEventListener('route', paintAv);
+  // custom dock icons from 美化 (kv appIcons 'dock:<tab>')
+  const paintIc = async () => { const map = (await kvGet('appIcons', {})) || {};
+    for (const [i, t] of TABS.entries()) { if (t.id === 'chat') continue; const id = map['dock:' + t.id];
+      const u = id ? await blobUrl(id).catch(() => '') : ''; tabs[i].replaceChildren(u ? h('span.dock-ic', { style: { backgroundImage: `url(${u})` } }) : icon(t.icon, 24)); } };
+  paintIc(); window.__evePaintDock = paintIc; document.addEventListener('route', paintIc);
   tabs.forEach((b, i) => { const t = (i + .5) / tabs.length * 2 - 1; b.style.setProperty('--dy', (BEND * t * t).toFixed(1) + 'px'); });
   const cap = h('div.cap.glass.off');
   document.body.append(dock, cap);

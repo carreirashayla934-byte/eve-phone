@@ -747,3 +747,23 @@ svg.i.di{stroke-width:1.8}
 .bt-ic-b.custom{box-shadow:0 3px 10px rgba(0,0,0,.12)}
 .bt-ic small{font-size:11px;color:var(--ink-2)}
 .bt-ic-x{position:absolute;top:-5px;right:calc(50% - 33px);width:20px;height:20px;border-radius:50%;display:grid;place-items:center;background:#141416;color:#fff}
+.dock-ic{display:block;width:28px;height:28px;border-radius:9px;background:center/cover no-repeat;box-shadow:0 2px 6px rgba(0,0,0,.14)}
+/* v33 styles: widgets / switches / buttons (美化 → Widgets) */
+[data-wg=clear] .ph-w{background:transparent;box-shadow:none;text-shadow:0 1px 6px rgba(255,255,255,.55)}
+[data-wg=white] .ph-w{background:#fff;box-shadow:0 8px 24px rgba(0,0,0,.08),inset 0 0 0 1px rgba(0,0,0,.04)}
+[data-wg=tint] .ph-w{background:var(--tint);box-shadow:0 8px 24px rgba(0,0,0,.12);color:var(--tint-ink);--ink:var(--tint-ink)}
+[data-wg=tint] .ph-w small,[data-wg=tint] .ph-w span,[data-wg=tint] .ph-w em,[data-wg=tint] .ph-w b{color:inherit}
+[data-wg=tint] .ph-w small{opacity:.7}
+[data-tg=clear] .tg{background:rgba(255,255,255,.12);-webkit-backdrop-filter:none;backdrop-filter:none;box-shadow:inset 0 0 0 1px rgba(0,0,0,.18)}
+[data-tg=clear] .tg.on{background:rgba(255,255,255,.18);box-shadow:inset 0 0 0 1.5px rgba(0,0,0,.55)}
+[data-tg=clear] .tg.on i{background:#141416}
+[data-tg=white] .tg{background:#e9e9ec;box-shadow:inset 0 1px 2px rgba(0,0,0,.1)}
+[data-tg=white] .tg.on{background:#fff;box-shadow:inset 0 0 0 1px rgba(0,0,0,.14),0 2px 8px rgba(0,0,0,.08)}
+[data-tg=white] .tg.on i{background:#141416}
+[data-tg=tint] .tg.on{background:var(--tint);box-shadow:none}
+[data-tg=tint][data-tint-light="1"] .tg.on i{background:#141416}
+/* black capsules: 全黑 = solid black; 磨砂 = frosted smoke */
+[data-btn=black] :is(.btn.dark,.wbt-filters button.on,.lt-seg button.on,.lt-durs button.on,.cal-d.sel,.wbt-lamp.const,.wbt-stat.dark,.ph-foot em,.ph-on .tm){background:#000;background-image:none;box-shadow:none}
+[data-btn=frost] :is(.btn.dark,.wbt-filters button.on,.lt-seg button.on,.lt-durs button.on,.cal-d.sel,.wbt-lamp.const,.wbt-stat.dark,.ph-foot em){background:rgba(24,24,28,.42);background-image:radial-gradient(ellipse at 30% 0%,rgba(255,255,255,.22),transparent 60%);-webkit-backdrop-filter:blur(18px) saturate(1.4);backdrop-filter:blur(18px) saturate(1.4);box-shadow:inset 0 0 0 1px rgba(255,255,255,.28),inset 0 1px 0 rgba(255,255,255,.3),0 6px 18px rgba(0,0,0,.12);color:#fff}
+.bt-tint{width:44px;height:30px;border:0;padding:0;border-radius:10px;background:none;overflow:hidden}
+.bt-tint::-webkit-color-swatch-wrapper{padding:0}.bt-tint::-webkit-color-swatch{border:0;border-radius:10px}
