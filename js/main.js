@@ -20,7 +20,7 @@ const TABS = [
 ];
 const START = 2;
 
-const VERSION = 'v62';
+const VERSION = 'v63';
 async function boot() {
   const splash = runSplash();
   const upd = watchUpdates(splash);
@@ -198,7 +198,7 @@ function runSplash() {
   // Sweet Nothings — built from the user's own artwork (assets/splash): paper, the silver moon with its planets,
   // a hanging cage that sways, the stave as the loading line; once loaded the dagger crosses the moon and swallows fly in
   const DPR = Math.min(devicePixelRatio, 2);
-  const IMG = {}; for (const k of ['ring', 'crescent', 'dagger', 'stave', 'cage', 'heart', 'sky', 'band']) { const im = new Image(); im.src = `assets/splash/${k}.png`; IMG[k] = im; }
+  const IMG = {}; for (const k of ['ring', 'crescent', 'dagger', 'stave', 'cage', 'swallows', 'sky', 'band']) { const im = new Image(); im.src = `assets/splash/${k}.png`; IMG[k] = im; }
   const ok = im => im.complete && im.naturalWidth;
   let readyT = 0;
   const clamp = v => Math.max(0, Math.min(1, v)), eo = v => 1 - Math.pow(1 - clamp(v), 3);
@@ -259,9 +259,9 @@ function runSplash() {
     if (readyT) {
       // the dagger slides in across the moon, its words revealed with it
       if (ok(IMG.dagger)) { const dw = W * .98, k = eo(rt / 2), dx = W * .01 - dw * (1 - k) * .6; cx.save(); cx.beginPath(); cx.rect(0, 0, dx + dw, H); cx.clip(); put(IMG.dagger, dx, H * .4 - dw * .128, dw, k); cx.restore(); }
-      // winged heart sways in at the bottom
-      if (ok(IMG.heart)) { const k = eo((rt - 1.2) / 2.4), ww = W * .27, hh = ww * IMG.heart.naturalHeight / IMG.heart.naturalWidth, cxp = W / 2, cyp = H * .92 + (1 - k) * 40;
-        cx.save(); cx.translate(cxp, cyp); cx.rotate(Math.sin(t * .9) * .12 - (1 - k) * 1.2); const f = (.7 + .3 * k) * (1 + Math.sin(t * 2) * .03); cx.scale(f, f); put(IMG.heart, -ww / 2, -hh / 2, ww, k * .9); cx.restore(); }
+      // swallows settle under the moon and keep circling
+      if (ok(IMG.swallows)) { const k = eo((rt - 1.2) / 2.4), ww = W * .3, hh = ww * IMG.swallows.naturalHeight / IMG.swallows.naturalWidth, cxp = W / 2, cyp = H * .675 + (1 - k) * 30;
+        cx.save(); cx.translate(cxp, cyp); cx.rotate(-(rt * .45) - (1 - k) * 2.5); const f = (.7 + .3 * k) * (1 + Math.sin(t * 2) * .03); cx.scale(f, f); put(IMG.swallows, -ww / 2, -hh / 2, ww, k * .95); cx.restore(); }
     }
     cx.globalCompositeOperation = 'source-over';
     const goal = ready ? 100 : target;
