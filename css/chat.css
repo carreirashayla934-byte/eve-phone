@@ -251,12 +251,14 @@ body.chat-full.dock-peek .chat.root-view .composer{transform:translateY(-84px)}
 .inner-l em{font-style:normal;color:var(--ink-3);font-size:12px}
 
 /* bubble motion: only new ones animate; whole row rises from its own side with a soft spring, transform-only (no opacity on glass, avoids iOS flicker) */
-.m.in{animation:bub-in .46s cubic-bezier(.22,1.18,.36,1) both;transform-origin:22% 100%;will-change:transform}
-.m.me.in{transform-origin:78% 100%}
-.m.in .who{animation:fade-in .3s ease-out both}
-.scene.in,.st-card.in{animation:bub-in .5s cubic-bezier(.22,1.1,.36,1) both;transform-origin:50% 100%;will-change:transform}
-.m.in .rail,.m.in .who{will-change:auto}
+.m.enter{animation:bub-in .46s cubic-bezier(.22,1.18,.36,1) both;transform-origin:22% 100%;will-change:transform}
+.m.me.enter{transform-origin:78% 100%}
+.m.enter .who{animation:fade-in .3s ease-out both}
+.scene.enter,.st-card.enter{animation:bub-in .5s cubic-bezier(.22,1.1,.36,1) both;transform-origin:50% 100%;will-change:transform}
+.m.enter .rail,.m.enter .who{will-change:auto}
 @keyframes bub-in{0%{transform:translate3d(0,14px,0) scale(.9)}100%{transform:none}}
 @keyframes fade-in{from{opacity:0}to{opacity:1}}
 .m .b.typing span{animation-timing-function:cubic-bezier(.45,0,.55,1)}
-@media (prefers-reduced-motion:reduce){.m.in,.scene.in,.st-card.in{animation:none}}
+@media (prefers-reduced-motion:reduce){.m.enter,.scene.enter,.st-card.enter{animation:none}}
+/* messages fade out as they scroll up under the title */
+.chat.root-view .vb{-webkit-mask-image:linear-gradient(to bottom,transparent 0,#000 56px);mask-image:linear-gradient(to bottom,transparent 0,#000 56px)}

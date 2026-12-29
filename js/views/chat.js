@@ -250,7 +250,7 @@ export default {
         r.classList.toggle('cont-up', !!(pv && pv.classList.contains('m') && pv.dataset.role === r.dataset.role && !r.querySelector('.who')));
       });
     }
-    const live = f => { for (const x of (f.children || [f])) x.classList?.add('in'); return f; };
+    const live = f => { for (const x of (f.children || [f])) x.classList?.add('enter'); return f; };
     function scrollEnd(smooth = true) { requestAnimationFrame(() => el.scrollTo({ top: el.scrollHeight, behavior: smooth ? 'smooth' : 'auto' })); }
     function bindPress(node, m) {
       let t = null;

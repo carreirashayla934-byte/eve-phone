@@ -149,9 +149,9 @@ export default {
       const sh = h('div.gal-sheet', {}, h('div.gal-top', {}, h('i.gal-grab'), h('label.gal-search', {}, icon('search', 17), q)),
         h('div.gal-body', {}, h('div.gal-grid', {}, ...cards), apps.length ? h('div.gal-h', {}, 'Apps') : null, apps.length ? h('div.gal-apps', {}, ...apps) : null, none));
       const mask = h('div.gal-mask', {}, sh); document.body.append(mask);
-      requestAnimationFrame(() => requestAnimationFrame(() => mask.classList.add('in')));
+      requestAnimationFrame(() => requestAnimationFrame(() => mask.classList.add('show')));
       let closing = false;
-      const close = after => { if (closing) return; closing = true; sh.style.transition = ''; sh.style.transform = ''; mask.classList.remove('in'); mask.classList.add('out'); setTimeout(() => { mask.remove(); after && after(); }, 320); };
+      const close = after => { if (closing) return; closing = true; sh.style.transition = ''; sh.style.transform = ''; mask.classList.remove('show'); mask.classList.add('out'); setTimeout(() => { mask.remove(); after && after(); }, 320); };
       mask.addEventListener('click', e => { if (e.target === mask) close(); });
       q.addEventListener('input', () => { const k = q.value.trim().toLowerCase(); let n = 0; sh.querySelectorAll('[data-q]').forEach(b => { const hit = !k || b.dataset.q.toLowerCase().includes(k); b.hidden = !hit; if (hit) n++; }); none.hidden = n > 0; });
       function pick(btn, add) {
