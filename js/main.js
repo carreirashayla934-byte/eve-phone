@@ -20,7 +20,7 @@ const TABS = [
 ];
 const START = 2;
 
-const VERSION = 'v66';
+const VERSION = 'v68';
 async function boot() {
   const splash = runSplash();
   const upd = watchUpdates(splash);
@@ -227,6 +227,8 @@ function runSplash() {
     cx.globalCompositeOperation = 'source-over'; cx.fillStyle = '#f7f7f5'; cx.fillRect(0, 0, W, H);
     // every artwork is a transparent cut-out
     const t = (now - t0) / 1000; if (ready && !readyT) readyT = Math.max(t, 5.2); const rt = readyT ? t - readyT : 0;
+    // the whole composition sits a little lower on the page
+    const OY = H * .035; cx.save(); cx.translate(0, OY);
     // fine silver rain and twinkling four-point stars, drawn here
     cx.strokeStyle = '#9c9ca4'; cx.lineWidth = .7;
     for (const r of RAIN) { const y = ((r.o + t * r.v) % 1.2 - .1) * H, a = .18 * eo((t - .5) / 2); cx.globalAlpha = a; cx.beginPath(); cx.moveTo(r.x * W, y); cx.lineTo(r.x * W - 1.5, y + r.l); cx.stroke(); }
@@ -241,10 +243,12 @@ function runSplash() {
     if (ok(IMG.crescent)) { const k = eo((t - 2.2) / 2.2); if (k > 0) { const ccx = mx + 419 * ms, ccy = my + 424 * ms, sc = (.94 + .06 * k) * (1 + Math.sin(t * .8) * .006);
       cx.save(); cx.translate(ccx, ccy); cx.scale(sc, sc); cx.translate(-ccx, -ccy); put(IMG.crescent, mx, my, mw, k); cx.restore(); } }
     // butterflies: a hanging moon with butterflies top-right, a stem of them under the band; both sway
-    if (ok(IMG['bfly-stem'])) { const k = eo((t - 2.2) / 2), h = H * .17, w = h * IMG['bfly-stem'].naturalWidth / IMG['bfly-stem'].naturalHeight;
-      cx.save(); cx.translate(W * .88, H * .015); cx.rotate(Math.sin(t * .9) * .04); put(IMG['bfly-stem'], -w / 2, (1 - k) * -20, w, .9 * k); cx.restore(); }
+    if (ok(IMG['bfly-moon'])) { const k = eo((t - 2.2) / 2), h = H * .2, w = h * IMG['bfly-moon'].naturalWidth / IMG['bfly-moon'].naturalHeight;
+      cx.save(); cx.translate(W * .88, H * .015 - OY); cx.rotate(Math.sin(t * .9) * .04); put(IMG['bfly-moon'], -w / 2, (1 - k) * -20, w, .9 * k); cx.restore(); }
+    if (ok(IMG['bfly-stem'])) { const k = eo((t - 5) / 2), h = H * .085, w = h * IMG['bfly-stem'].naturalWidth / IMG['bfly-stem'].naturalHeight;
+      cx.save(); cx.translate(W / 2, H * .955 - OY); cx.rotate(Math.sin(t * 1.1) * .06); put(IMG['bfly-stem'], -w / 2, -h, w, .85 * k); cx.restore(); }
     // the cage hangs from the top-left edge and sways
-    if (ok(IMG.cage)) { const cw = W * .2, k = eo((t - 2.6) / 1.6), sw = Math.sin(t * 1.1) * .045 + (k < 1 && k > 0 ? Math.sin((t - 2.6) * 6) * .25 * (1 - k) : 0); cx.save(); cx.translate(W * .14, -cw * .55 + cw * .55 * k); cx.rotate(sw); if (k > 0) put(IMG.cage, -cw / 2, 0, cw, .9 * k); cx.restore(); }
+    if (ok(IMG.cage)) { const cw = W * .2, k = eo((t - 2.6) / 1.6), sw = Math.sin(t * 1.1) * .045 + (k < 1 && k > 0 ? Math.sin((t - 2.6) * 6) * .25 * (1 - k) : 0); cx.save(); cx.translate(W * .14, -OY - cw * .55 + cw * .55 * k); cx.rotate(sw); if (k > 0) put(IMG.cage, -cw / 2, 0, cw, .9 * k); cx.restore(); }
     // under the moon: the old letter strip as a faint backdrop, the clock on the right with its hands turning
     if (ok(IMG.script)) { const k = eo((t - 3.4) / 2.2), sw = W * .98, sh = sw * IMG.script.naturalHeight / IMG.script.naturalWidth; put(IMG.script, W * .01, H * .672 - sh / 2 + (1 - k) * 10, sw, .55 * k); }
     if (ok(IMG.clock)) { const k = eo((t - 4) / 2), cw = W * .27, chh = cw * 536 / 540, ccx = W * .75, ccy = H * .672, sc = cw / 540;
@@ -277,6 +281,7 @@ function runSplash() {
           cx.scale(1, .82 + .18 * Math.abs(Math.sin(t * 5 + j * 1.3))); put(im, -w / 2, -h / 2, w, .95 * k); cx.restore(); });
         cx.restore(); }
     }
+    cx.restore();
     cx.globalCompositeOperation = 'source-over';
     const goal = ready ? 100 : target;
     p += (goal - p) * .14;
