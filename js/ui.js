@@ -183,6 +183,14 @@ export function pickFile(accept) {
   });
 }
 export const pickImage = () => pickFile('image/*');
+export function pickImages(max = 9) {
+  return new Promise(res => {
+    const i = h('input', { type: 'file', accept: 'image/*', multiple: true, style: { position: 'fixed', left: '-9999px', opacity: '0' } });
+    document.body.append(i); let done = false;
+    const finish = f => { if (done) return; done = true; res(f); setTimeout(() => i.remove(), 1000); };
+    i.addEventListener('change', () => finish([...i.files].slice(0, max))); i.addEventListener('cancel', () => finish([])); i.click();
+  });
+}
 export async function shrinkImage(file, max = 640) {
   const im = new Image(); im.src = URL.createObjectURL(file);
   await new Promise((ok, bad) => { if (im.complete && im.naturalWidth) ok(); im.onload = ok; im.onerror = () => bad(new Error('图片读取失败，换一张试试')); });

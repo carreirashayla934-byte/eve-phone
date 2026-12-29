@@ -1,4 +1,4 @@
-import { h, icon, push, toast, sheet, confirmBox, field, input, toggle, banner } from '../ui.js';
+import { h, icon, push, toast, sheet, confirmBox, field, input, toggle, banner, pickImages, shrinkImage } from '../ui.js';
 import { char, saveChar, messages, addMessage, updateMessage, removeMessage, avatarUrl, applyRegex, kvGet, kvSet } from '../store.js';
 import { build, fmtTime } from '../prompt.js';
 import { complete, profileFor } from '../api.js';
@@ -6,6 +6,7 @@ import * as mem from '../memory.js';
 import { CharEdit } from './character.js';
 import MemoryView from './memory.js';
 import { postMoment } from './moments.js';
+import { saveBlob, blobUrl as bUrl, blobSrc as bSrc } from '../db.js';
 
 // replies keep generating after you leave the chat; one generation per character at a time
 const inflight = new Map(); // charId -> Promise
@@ -86,6 +87,7 @@ const Chat = {
       let i = 0; const t = (ic, label, fn) => h('button.pm-row', { style: { '--i': i++ }, onclick: () => { pmClose(); fn(); } }, h('span.pm-ic', {}, icon(ic, 22)), h('span', {}, label));
       tools.querySelector('.pm-list').replaceChildren(
         t('pin', c.mode === 'offline' ? '回线上' : '见面', toggleMode),
+        t('image', '图片', sendPhotos),
         t('mail', '转账', transfer),
         t('orbit', '发动态', async () => { toast('他在想发什么…'); try { await postMoment(c); toast('他发了一条动态'); } catch (e) { toast(e.message); } }),
         t('refresh', '重回', regenAsk),
@@ -190,7 +192,7 @@ const Chat = {
       f.freq = h('select.in.cs-sel', {}, ...[['hi', '高 · 5–15 分钟'], ['mid', '中 · 30–90 分钟'], ['lo', '低 · 5–8 小时']].map(([v, n]) => h('option', { value: v, selected: (c.autoFreq || 'mid') === v }, n)));
       f.sleepS = h('input.in.cs-sel', { type: 'time', value: c.sleepS ?? '00:30' }); f.sleepE = h('input.in.cs-sel', { type: 'time', value: c.sleepE ?? '08:00' });
       f.autoCap = num(c.autoCap || 6, 1, 30);
-      let showTime = c.showTime !== false, timeSense = c.timeSense !== false, innerVoice = c.innerVoice !== false, showNums = c.showNums !== false;
+      let vision = c.vision !== false; let showTime = c.showTime !== false, timeSense = c.timeSense !== false, innerVoice = c.innerVoice !== false, showNums = c.showNums !== false;
       f.city = input(c.city || '', '和你同一座城市');
       const TZ = [['', '和我一样'], ['Asia/Shanghai', '北京'], ['Asia/Tokyo', '东京'], ['Asia/Seoul', '首尔'], ['Europe/London', '伦敦'], ['Europe/Paris', '巴黎'], ['America/New_York', '纽约'], ['America/Los_Angeles', '洛杉矶'], ['Australia/Sydney', '悉尼']];
       f.tz = h('select.in.cs-sel', {}, ...TZ.map(([v, n]) => h('option', { value: v, selected: (c.tz || '') === v }, n)));
@@ -199,13 +201,13 @@ const Chat = {
         sec('Display', field('备注名', f.remark), field('标题小字', f.subtitle), field('他头像旁', f.cap1), field('你头像旁', f.capMe)),
         sec('Reply', row('一次最多回几条', f.maxLines), row('等几秒再回', f.delay), row('上下文条数', f.ctx)),
         sec('Time', row('时间感知', toggle(timeSense, v => timeSense = v)), row('显示消息时间', toggle(showTime, v => showTime = v)), field('他在哪座城市', f.city), row('他的时区', f.tz)),
-        sec('Inner', row('心声与状态', toggle(innerVoice, v => innerVoice = v)), row('显示具体数值', toggle(showNums, v => showNums = v))),
+        sec('Inner', row('让他看图', toggle(vision, v => vision = v)), row('心声与状态', toggle(innerVoice, v => innerVoice = v)), row('显示具体数值', toggle(showNums, v => showNums = v))),
         sec('Auto', row('自主生成', toggle(autoOn, v => autoOn = v)), row('频率', f.freq), row('他几点睡', f.sleepS), row('几点醒', f.sleepE), row('每天最多', f.autoCap)),
         sec('Look', row('聊天字号', f.font))),
         { actions: [h('button.btn.ghost', { onclick: () => s.close() }, '取消'), h('button.btn.dark', { onclick: async () => {
           Object.assign(c, { remark: f.remark.value.trim(), subtitle: f.subtitle.value.trim(), cap1: f.cap1.value.trim(), capMe: f.capMe.value.trim(),
             maxLines: Math.max(1, Math.min(10, +f.maxLines.value || 5)), delaySec: Math.max(0, Math.min(30, +f.delay.value)), ctxN: Math.max(6, Math.min(80, +f.ctx.value || 24)),
-            fontSize: Math.max(12, Math.min(20, +f.font.value || 14)), showTime, timeSense, innerVoice, showNums, autoOn, autoFreq: f.freq.value, sleepS: f.sleepS.value, sleepE: f.sleepE.value, autoCap: Math.max(1, Math.min(30, +f.autoCap.value || 6)), city: f.city.value.trim(), tz: f.tz.value });
+            fontSize: Math.max(12, Math.min(20, +f.font.value || 14)), vision, showTime, timeSense, innerVoice, showNums, autoOn, autoFreq: f.freq.value, sleepS: f.sleepS.value, sleepE: f.sleepE.value, autoCap: Math.max(1, Math.min(30, +f.autoCap.value || 6)), city: f.city.value.trim(), tz: f.tz.value });
           await saveChar(c); s.close(); await load(); ensureKo();
         } }, '保存')] });
     }
@@ -249,7 +251,9 @@ const Chat = {
         h('div.cap1', {}, capLine(isMe)),
         h('div.cap2', {}, capKo(isMe)))));
       row.append(h('div.rail', {}, h('i')));
-      if (m.kind === 'ticket') {
+      if (m.kind === 'photos') {
+        row.append(await photoStack(m));
+      } else if (m.kind === 'ticket') {
         const [amt, note] = (m.content || '').split('|');
         row.append(h('div.ticket', {}, h('div.amt', {}, h('small', {}, '¥'), amt || '0'), h('div.tn', {}, note || (isMe ? '给你的' : '拿去花')), h('div.ts', {}, isMe ? 'TRANSFER · SENT' : 'TRANSFER · FOR YOU')));
       } else {
@@ -332,6 +336,42 @@ const Chat = {
       // wait a beat so several quick messages get one reply, like a real person reading
       clearTimeout(timer); timer = setTimeout(reply, c.mode === 'offline' ? 300 : (c.delaySec ?? 1.4) * 1000);
     }
+    // ---------- photos: several at once land as one fanned stack, like Messages ----------
+    async function sendPhotos() {
+      const files = await pickImages(9); if (!files.length) return; await ready;
+      const imgs = []; for (const f of files) { try { imgs.push(await saveBlob(await shrinkImage(f, 1280))); } catch (e) { toast(e.message); } }
+      if (!imgs.length) return;
+      clearTimeout(anxTimer); anxRound = 0;
+      const m = await addMessage({ charId: c.id, role: 'user', kind: 'photos', imgs, content: imgs.length > 1 ? `[${imgs.length}张图片]` : '[图片]', mode: c.mode || 'online' });
+      window.eveBeep?.('send'); const prev = list[list.length - 1]; list.push(m); msgs.append(live(await node(m, prev))); linkRails(); scrollEnd();
+      clearTimeout(timer); timer = setTimeout(reply, (c.delaySec ?? 1.4) * 1000 + 600);
+    }
+    async function photoStack(m) {
+      const urls = await Promise.all((m.imgs || []).map(id => bUrl(id)));
+      const st = h('div.pstack' + (urls.length > 1 ? '.multi' : ''));
+      let order = urls.map((u, i) => i);
+      const cards = urls.map(u => { const im = h('img', { src: u, alt: '', draggable: false }); return h('div.pcard', {}, im); });
+      const lay = () => order.forEach((idx, k) => { const el = cards[idx]; el.style.zIndex = String(50 - k); const r = k === 0 ? 0 : (k % 2 ? 4 : -4) * Math.min(k, 2) / (k > 1 ? 1.4 : 1);
+        el.style.transform = `translate(${k === 0 ? 0 : (k % 2 ? 7 : -7)}px, ${Math.min(k, 3) * -3}px) rotate(${r}deg) scale(${1 - Math.min(k, 3) * .03})`; el.style.opacity = k > 3 ? '0' : '1'; });
+      cards.forEach(cd => st.append(cd)); lay();
+      // drag the top photo sideways to flick it to the back; a tap opens it
+      let sx = 0, sy = 0, dx = 0, drag = false;
+      st.addEventListener('pointerdown', e => { sx = e.clientX; sy = e.clientY; dx = 0; drag = true; cards[order[0]].style.transition = 'none'; });
+      st.addEventListener('pointermove', e => { if (!drag || urls.length < 2) return; dx = e.clientX - sx; if (Math.abs(dx) > Math.abs(e.clientY - sy)) { e.preventDefault(); cards[order[0]].style.transform = `translate(${dx}px,0) rotate(${dx / 18}deg)`; } });
+      const up = () => { if (!drag) return; drag = false; const top = cards[order[0]]; top.style.transition = '';
+        if (Math.abs(dx) > 50 && urls.length > 1) { top.style.transform = `translate(${dx > 0 ? 140 : -140}%,0) rotate(${dx > 0 ? 14 : -14}deg)`; setTimeout(() => { order.push(order.shift()); lay(); }, 180); }
+        else if (Math.abs(dx) < 6) viewPhoto(urls, order[0]); else lay(); };
+      st.addEventListener('pointerup', up); st.addEventListener('pointercancel', () => { drag = false; lay(); });
+      return st;
+    }
+    function viewPhoto(urls, i) {
+      const im = h('img', { src: urls[i], alt: '' }); const n = h('span', {}, urls.length > 1 ? `${i + 1} / ${urls.length}` : '');
+      const ov = h('div.pview', { onclick: () => { ov.classList.remove('on'); setTimeout(() => ov.remove(), 260); } }, im, n);
+      let sx = 0; ov.addEventListener('pointerdown', e => sx = e.clientX);
+      ov.addEventListener('pointerup', e => { const d = e.clientX - sx; if (Math.abs(d) > 40 && urls.length > 1) { e.stopPropagation(); i = (i + (d < 0 ? 1 : urls.length - 1)) % urls.length; im.src = urls[i]; n.textContent = `${i + 1} / ${urls.length}`; } }, true);
+      ov.addEventListener('click', e => { if (Math.abs(e.clientX - sx) > 40) e.stopPropagation(); }, true);
+      document.body.append(ov); requestAnimationFrame(() => ov.classList.add('on'));
+    }
     async function transfer() {
       const a = input('', '金额', 'number'), n = input('', '备注（可不填）');
       const s = sheet('转账', h('div', {}, field('金额', a), field('备注', n)), { actions: [h('button.btn.ghost', { onclick: () => s.close() }, '取消'), h('button.btn.dark', { onclick: async () => {
@@ -396,6 +436,7 @@ const Chat = {
         if (c.timeSense !== false && prevAt && m.at - prevAt > 30 * 60000) out.push({ role: 'system', content: `（${gapText(m.at - prevAt)}后，${fmtTime(m.at)}${partOfDay(m.at)}）` });
         prevAt = m.at;
         if (m.kind === 'recall') { out.push({ role: m.role === 'user' ? 'user' : 'assistant', content: m.role === 'user' ? '[撤回了一条消息]' : `[你发了又撤回的话：${m.recalled || ''}]`, at: m.at }); continue; }
+        if (m.kind === 'photos') { out.push({ role: 'user', content: `[发了${(m.imgs || []).length}张图片]⟦img:${(m.imgs || []).join(',')}⟧`, at: m.at }); continue; }
         let content = m.kind === 'ticket' ? `[转账 ¥${m.content.split('|')[0]} ${m.content.split('|')[1] || ''}]` : m.content;
         if (m.mode === 'offline' && c.mode !== 'offline') content = '[当时在线下见面] ' + content;
         if (m.quote) content = `「引用 ${m.quote.who}：${m.quote.text}」\n` + content;
@@ -486,6 +527,21 @@ const Chat = {
         }
         abort = new AbortController();
         let done = 0; let queue = Promise.resolve();
+        // photos: the newest few go to the model as real images; older ones stay as words
+        const seen = []; for (let i = prompt.length - 1; i >= 0; i--) { const t = prompt[i].content; if (typeof t === 'string') for (const mm of t.matchAll(/⟦img:([^⟧]*)⟧/g)) seen.push(...mm[1].split(',')); }
+        const keep = new Set(seen.slice(0, 4)); const textOnly = prompt.map(x => typeof x.content === 'string' ? { ...x, content: x.content.replace(/⟦img:[^⟧]*⟧/g, '') } : x);
+        let withImg = textOnly;
+        if (keep.size && c.vision !== false) {
+          withImg = [];
+          for (const x of prompt) {
+            if (typeof x.content !== 'string' || !x.content.includes('⟦img:')) { withImg.push(typeof x.content === 'string' ? x : x); continue; }
+            const parts = []; let rest = x.content;
+            for (const mm of x.content.matchAll(/⟦img:([^⟧]*)⟧/g)) for (const id of mm[1].split(',')) if (keep.has(id)) { const u = await bSrc(id); if (u && typeof u === 'string') parts.push({ type: 'image_url', image_url: { url: u } }); }
+            rest = rest.replace(/⟦img:[^⟧]*⟧/g, '');
+            withImg.push(parts.length ? { ...x, role: x.role === 'system' ? 'user' : x.role, content: [{ type: 'text', text: rest }, ...parts] } : { ...x, content: rest });
+          }
+        }
+        prompt.length = 0; prompt.push(...withImg);
         const full = await complete(p, prompt, { feature: opt.anxious ? '焦虑连发' : (scene === 'offline' ? '线下' : '聊天'), signal: abort.signal, onDelta: (txt) => {
           if (scene === 'offline') return; // offline renders as one block at the end
           const parts = txt.split('\n');
@@ -510,7 +566,8 @@ const Chat = {
         mem.maybeSummarize(c, mask.name || '我', s => toast(s)).catch(() => {});
       } catch (e) {
         if (e.name !== 'AbortError') {
-          const m = await addMessage({ charId: c.id, role: 'system', kind: 'sys', system: true, content: '没有收到回复：' + e.message, retry: true });
+          const hadImg = list.slice(-12).some(x => x.kind === 'photos') && c.vision !== false;
+          const m = await addMessage({ charId: c.id, role: 'system', kind: 'sys', system: true, content: '没有收到回复：' + e.message + (hadImg ? '（模型看不了图的话，在聊天设置里关掉「让他看图」）' : ''), retry: true });
           list.push(m); (scene === 'offline' ? typingScene : typing).before(sysNote(m));
         }
       } finally {
