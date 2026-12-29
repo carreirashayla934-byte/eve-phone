@@ -186,7 +186,10 @@ const Chat = {
         maxLines: num(c.maxLines || 5, 1, 10), delay: num(c.delaySec ?? 1.4, 0, 30, .5),
         font: num(c.fontSize || 14, 12, 20), ctx: num(c.ctxN || 24, 6, 80, 2),
       };
-      let autoOn = !!c.autoOn; f.autoMin = num(c.autoMin || 60, 5, 1440, 5);
+      let autoOn = !!c.autoOn;
+      f.freq = h('select.in.cs-sel', {}, ...[['hi', '高 · 5–15 分钟'], ['mid', '中 · 30–90 分钟'], ['lo', '低 · 5–8 小时']].map(([v, n]) => h('option', { value: v, selected: (c.autoFreq || 'mid') === v }, n)));
+      f.sleepS = h('input.in.cs-sel', { type: 'time', value: c.sleepS ?? '00:30' }); f.sleepE = h('input.in.cs-sel', { type: 'time', value: c.sleepE ?? '08:00' });
+      f.autoCap = num(c.autoCap || 6, 1, 30);
       let showTime = c.showTime !== false, timeSense = c.timeSense !== false, innerVoice = c.innerVoice !== false, showNums = c.showNums !== false;
       f.city = input(c.city || '', '和你同一座城市');
       const TZ = [['', '和我一样'], ['Asia/Shanghai', '北京'], ['Asia/Tokyo', '东京'], ['Asia/Seoul', '首尔'], ['Europe/London', '伦敦'], ['Europe/Paris', '巴黎'], ['America/New_York', '纽约'], ['America/Los_Angeles', '洛杉矶'], ['Australia/Sydney', '悉尼']];
@@ -197,12 +200,12 @@ const Chat = {
         sec('Reply', row('一次最多回几条', f.maxLines), row('等几秒再回', f.delay), row('上下文条数', f.ctx)),
         sec('Time', row('时间感知', toggle(timeSense, v => timeSense = v)), row('显示消息时间', toggle(showTime, v => showTime = v)), field('他在哪座城市', f.city), row('他的时区', f.tz)),
         sec('Inner', row('心声与状态', toggle(innerVoice, v => innerVoice = v)), row('显示具体数值', toggle(showNums, v => showNums = v))),
-        sec('Auto', row('自主生成', toggle(autoOn, v => autoOn = v)), row('多久没聊就主动发 · 分钟', f.autoMin)),
+        sec('Auto', row('自主生成', toggle(autoOn, v => autoOn = v)), row('频率', f.freq), row('他几点睡', f.sleepS), row('几点醒', f.sleepE), row('每天最多', f.autoCap)),
         sec('Look', row('聊天字号', f.font))),
         { actions: [h('button.btn.ghost', { onclick: () => s.close() }, '取消'), h('button.btn.dark', { onclick: async () => {
           Object.assign(c, { remark: f.remark.value.trim(), subtitle: f.subtitle.value.trim(), cap1: f.cap1.value.trim(), capMe: f.capMe.value.trim(),
             maxLines: Math.max(1, Math.min(10, +f.maxLines.value || 5)), delaySec: Math.max(0, Math.min(30, +f.delay.value)), ctxN: Math.max(6, Math.min(80, +f.ctx.value || 24)),
-            fontSize: Math.max(12, Math.min(20, +f.font.value || 14)), showTime, timeSense, innerVoice, showNums, autoOn, autoMin: Math.max(5, Math.min(1440, +f.autoMin.value || 60)), city: f.city.value.trim(), tz: f.tz.value });
+            fontSize: Math.max(12, Math.min(20, +f.font.value || 14)), showTime, timeSense, innerVoice, showNums, autoOn, autoFreq: f.freq.value, sleepS: f.sleepS.value, sleepE: f.sleepE.value, autoCap: Math.max(1, Math.min(30, +f.autoCap.value || 6)), city: f.city.value.trim(), tz: f.tz.value });
           await saveChar(c); s.close(); await load(); ensureKo();
         } }, '保存')] });
     }
@@ -215,7 +218,7 @@ const Chat = {
       let prev = null;
       for (const m of list) { frag.append(await node(m, prev)); prev = m; }
       msgs.replaceChildren(frag);
-      linkRails();
+      linkRails(); verSwitch();
     }
     function av(isMe) {
       const u = isMe ? avatarU : avatarC; const d = h('div.av.sm');
@@ -231,6 +234,7 @@ const Chat = {
       const frag = document.createDocumentFragment();
       if (!prev || m.at - prev.at > GAP_SEP) frag.append(h('div.tsep', {}, fmtTime(m.at)));
       if (m.kind === 'sys') { frag.append(sysNote(m)); return frag; }
+      if (m.kind === 'recall') { frag.append(recallNote(m)); return frag; }
       const isMe = m.role === 'user';
       if (m.mode === 'offline') {
         const paras = (await applyRegex(m.content, 'offline')).split('\n').filter(Boolean);
@@ -260,6 +264,16 @@ const Chat = {
       }
       bindPress(row, m);
       frag.append(row); if (m.state) { const sc = stateCard(m); if (sc) frag.append(sc); } return frag;
+    }
+    function recallNote(m) {
+      const me = m.role === 'user';
+      const n = h('div.sysn', { 'data-id': m.id }, me ? '你撤回了一条消息' : `${c.remark || c.name} 撤回了一条消息`);
+      if (me && m.recalled && Date.now() - m.at < 10 * 60000) n.append(h('span.acts', {}, h('button', { onclick: () => { ta.value = m.recalled; ta.dispatchEvent(new Event('input')); ta.focus(); } }, '重新编辑')));
+      return n;
+    }
+    async function recall(m) {
+      m.recalled = m.content; m.kind = 'recall'; m.content = ''; await updateMessage(m);
+      const old = msgs.querySelector(`[data-id="${m.id}"]`); if (old) { old.replaceWith(recallNote(m)); linkRails(); } else renderAll();
     }
     function sysNote(m) {
       const n = h('div.sysn', { 'data-id': m.id }, m.content);
@@ -293,6 +307,7 @@ const Chat = {
         h('button.row', { onclick: () => { s.close(); setQuote(m); } }, icon('reply', 20), h('div.t', {}, h('b', {}, '引用'))),
         h('button.row', { onclick: () => { navigator.clipboard?.writeText(m.content); toast('已复制'); s.close(); } }, icon('doc'), h('div.t', {}, h('b', {}, '复制'))),
         h('button.row', { onclick: () => { s.close(); edit(m); } }, icon('edit'), h('div.t', {}, h('b', {}, '编辑'))),
+        m.role === 'user' && m.kind !== 'recall' ? h('button.row', { onclick: () => { s.close(); recall(m); } }, icon('refresh'), h('div.t', {}, h('b', {}, '撤回'))) : null,
         m.role === 'assistant' ? h('button.row', { onclick: async () => { s.close(); await mem.add(c.id, 'long', m.content, { from: '手动' }); toast('已存进长期记忆'); } }, icon('spark'), h('div.t', {}, h('b', {}, '记住这句'))) : null,
         h('button.row', { onclick: async () => { s.close(); await removeMessage(m.id); list = list.filter(x => x.id !== m.id); renderAll(); } }, icon('trash'), h('div.t', {}, h('b', {}, '删除')))));
     }
@@ -342,9 +357,37 @@ const Chat = {
         h('button.btn.ghost', { onclick: () => { s.close(); regenerate(); } }, '直接重回'),
         h('button.btn.dark', { onclick: () => { const v = k.value.trim(); s.close(); regenerate(v); } }, '按这个回')] });
     }
+    // 重回 keeps every version of his answer; ‹ 2/3 › under his last bubble flips between them
+    const snap = ms => ms.map(m => ({ content: m.content, kind: m.kind, mode: m.mode, ...(m.state ? { state: m.state } : {}), ...(m.recalled != null ? { recalled: m.recalled } : {}) }));
+    function anchorIdx() { let i = list.length - 1; while (i >= 0 && (list[i].role !== 'user' || list[i].kind === 'sys')) i--; return i; }
+    const tailOf = a => list.slice(list.indexOf(a) + 1).filter(m => m.role === 'assistant');
+    async function dropTail(tail) { for (const m of tail) await removeMessage(m.id); list = list.filter(x => !tail.includes(x)); }
+    async function restore(a, batch) { let k = 0; for (const v of batch) { const m = await addMessage({ charId: c.id, role: 'assistant', ...v, at: Math.max(a.at + 1000 * ++k, Date.now() - 5000 + k) }); list.push(m); } }
     async function regenerate(hint) {
-      while (list.length && list[list.length - 1].role === 'assistant') { const m = list.pop(); await removeMessage(m.id); }
-      await renderAll(); reply(hint ? { hint } : {});
+      if (busy) return;
+      const ai = anchorIdx(), a = ai >= 0 ? list[ai] : null, tail = a ? tailOf(a) : list.filter(m => m.role === 'assistant').slice(-1);
+      if (a && tail.length) { if (!a.vers) { a.vers = [snap(tail)]; a.vi = 0; } else a.vers[a.vi] = snap(tail); a.vers.push(null); a.vi = a.vers.length - 1; await updateMessage(a); }
+      await dropTail(tail); await renderAll();
+      await reply(hint ? { hint } : {});
+      if (a && a.vers) {
+        const nt = tailOf(a);
+        if (nt.length) a.vers[a.vi] = snap(nt); else { a.vers.pop(); a.vi = a.vers.length - 1; if (a.vers[a.vi]) await restore(a, a.vers[a.vi]); }
+        await updateMessage(a); await renderAll(); scrollEnd();
+      }
+    }
+    async function switchVer(a, to) {
+      if (busy || !a.vers || to < 0 || to >= a.vers.length || to === a.vi) return;
+      const tail = tailOf(a); a.vers[a.vi] = snap(tail);
+      await dropTail(tail); await restore(a, a.vers[to]); a.vi = to; await updateMessage(a);
+      await renderAll(); scrollEnd(false);
+    }
+    function verSwitch() {
+      const ai = anchorIdx(), a = list[ai]; if (!a || !a.vers || a.vers.length < 2) return;
+      const last = tailOf(a).slice(-1)[0]; if (!last) return;
+      const row = msgs.querySelector(`[data-id="${last.id}"]`); if (!row) return;
+      row.append(h('div.vsw', {}, h('button', { 'aria-label': '上一个', disabled: a.vi === 0, onclick: e => { e.stopPropagation(); switchVer(a, a.vi - 1); } }, '‹'),
+        h('span', {}, `${a.vi + 1} / ${a.vers.length}`),
+        h('button', { 'aria-label': '下一个', disabled: a.vi === a.vers.length - 1, onclick: e => { e.stopPropagation(); switchVer(a, a.vi + 1); } }, '›')));
     }
     function historyFor() {
       const src = list.filter(m => !m.summarized && m.kind !== 'sys').slice(-(c.ctxN || 24));
@@ -352,6 +395,7 @@ const Chat = {
       for (const m of src) {
         if (c.timeSense !== false && prevAt && m.at - prevAt > 30 * 60000) out.push({ role: 'system', content: `（${gapText(m.at - prevAt)}后，${fmtTime(m.at)}${partOfDay(m.at)}）` });
         prevAt = m.at;
+        if (m.kind === 'recall') { out.push({ role: m.role === 'user' ? 'user' : 'assistant', content: m.role === 'user' ? '[撤回了一条消息]' : `[你发了又撤回的话：${m.recalled || ''}]`, at: m.at }); continue; }
         let content = m.kind === 'ticket' ? `[转账 ¥${m.content.split('|')[0]} ${m.content.split('|')[1] || ''}]` : m.content;
         if (m.mode === 'offline' && c.mode !== 'offline') content = '[当时在线下见面] ' + content;
         if (m.quote) content = `「引用 ${m.quote.who}：${m.quote.text}」\n` + content;
@@ -406,10 +450,11 @@ const Chat = {
           if (close) { inSt = false; await takeState(stBuf.join('\n')); }
           return;
         }
-        if (scene === 'chat' && !/^\[(心情|状态|记住|动态|转账|心声|翻记录)\]/.test(line)) { line = line.replace(/（[^）]*）|\([^)]*\)|\*[^*]+\*|＊[^＊]+＊/g, '').trim(); if (!line) return; }
+        if (scene === 'chat' && !/^\[(心情|状态|记住|动态|转账|心声|翻记录|撤回)\]/.test(line)) { line = line.replace(/（[^）]*）|\([^)]*\)|\*[^*]+\*|＊[^＊]+＊/g, '').trim(); if (!line) return; }
         if (scene === 'chat' && shown.length >= (c.maxLines || 5) && !/^\[/.test(line)) return;
         const r = await handleSpecial(line); if (r === null) return;
         const m = await addMessage({ charId: c.id, role: 'assistant', content: r.content, kind: r.kind, mode: c.mode || 'online', ...(opt.auto ? { auto: true } : {}) });
+        if (r.recallLater) setTimeout(() => recall(m).catch(() => {}), 1600 + Math.random() * 1400);
         list.push(m); shown.push(m);
         const n = await node(m, lastPrev); lastPrev = m;
         (scene === 'offline' ? typingScene : typing).before(live(n)); linkRails(); scrollEnd(); window.eveBeep?.('receive');
@@ -422,7 +467,7 @@ const Chat = {
         if (c.timeSense !== false) prompt.splice(Math.max(0, prompt.length - 1), 0, { role: 'system', content: timeNote() });
         if (c.innerVoice !== false) { const st = c.state || { aff: 30, anx: 10, pos: 10, des: 10 };
           prompt.push({ role: 'system', content: `（每次回复的最后另起一行输出状态块，它不是消息，不要用代码块包裹：\n<状态>\n好感度: 0-100整数\n焦虑值: 0-100整数\n占有欲: 0-100整数\n性欲值: 0-100整数\n表层情绪: 表现出来的情绪，两三个词\n深层情绪: 心里真正的情绪，两三个词\n内心独白: 此刻没说出口的心里话，20-60字，第一人称\n</状态>\n数值在上一轮的基础上变化：普通闲聊 ±1~5；有分量的互动（关心、冷落、吃醋、坦白、冒犯、亲密）±6~15。上一轮：好感${st.aff} 焦虑${st.anx} 占有${st.pos} 性欲${st.des}。）` }); }
-        if (scene === 'chat') prompt.push({ role: 'system', content: '（现在是线上：你们隔着手机在发消息，你看不到对方，对方也看不到你。只输出要发出去的文字消息本身。严禁出现任何括号里的动作、神态、旁白或场景描写，不要写（）、()、【】或*…*，哪怕之前见面时这样写过。）' });
+        if (scene === 'chat') prompt.push({ role: 'system', content: '（现在是线上：你们隔着手机在发消息，你看不到对方，对方也看不到你。只输出要发出去的文字消息本身。严禁出现任何括号里的动作、神态、旁白或场景描写，不要写（）、()、【】或*…*，哪怕之前见面时这样写过。偶尔（很少）发出一句话又后悔，可以单独一行写 [撤回] 那句话，它会发出去几秒后被你撤回。）' });
         const bi = await kvGet('bilingual', { on: false, lang: '英语' });
         if (bi.on && scene === 'chat') prompt.push({ role: 'system', content: `（双语模式：每条消息都写成「${bi.lang}原文 // 中文翻译」，特殊行除外。）` });
         if (opt.hint) prompt.push({ role: 'system', content: `（重新回复这一轮，围绕这个方向/关键词来回：${opt.hint}。保持你的性格和说话方式，不要提到这是重写。）` });
@@ -477,6 +522,7 @@ const Chat = {
     async function handleSpecial(line) {
       const sq = line.match(/^\[翻记录\]\s*(.+)$/);
       if (sq) { if (!searchQ) { searchQ = sq[1].trim().slice(0, 30); const m = await addMessage({ charId: c.id, role: 'system', kind: 'sys', system: true, content: '他翻了翻以前的聊天' }); list.push(m); msgs.lastElementChild.before(sysNote(m)); } return null; }
+      const rc = line.match(/^\[撤回\]\s*(.+)$/); if (rc) return { content: rc[1], recallLater: true };
       const mm = line.match(/^\[(心情|状态|记住|动态|转账|心声)\]\s*(.*)$/);
       if (!mm) return { content: line };
       let [, k, v] = mm;

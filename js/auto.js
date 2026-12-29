@@ -1,6 +1,12 @@
 // 自主生成: characters with autoOn message you on their own after autoMin minutes of quiet, while the app is open
-import { chars, messages } from './store.js';
-let iv = 0;
+import { chars, messages, kvGet, kvSet } from './store.js';
+let iv = 0; const W = new Map();
+const mins = s => { const [h, m] = (s || '').split(':').map(Number); return isNaN(h) ? null : h * 60 + (m || 0); };
+function asleep(c) {
+  const s = mins(c.sleepS ?? '00:30'), e = mins(c.sleepE ?? '08:00'); if (s == null || e == null || s === e) return false;
+  const d = new Date(), n = d.getHours() * 60 + d.getMinutes();
+  return s < e ? n >= s && n < e : n >= s || n < e;
+}
 export function startAuto() {
   if (iv) return;
   const tick = async () => {
@@ -10,12 +16,18 @@ export function startAuto() {
       if (!c.autoOn || c.mode === 'offline' || isBusy(c.id)) continue;
       const list = (await messages(c.id)).filter(m => m.kind !== 'sys');
       const last = list[list.length - 1]; if (!last) continue;
-      // jitter so it doesn't land on the exact minute every time
-      const wait = (c.autoMin || 60) * 60000 * (c._j || (c._j = .85 + Math.random() * .3));
+      // 频率 高/中/低: a fresh random wait each time; quiet while he sleeps; at most autoCap times a day
+      const R = { hi: [5, 15], mid: [30, 90], lo: [300, 480] }[c.autoFreq || 'mid'] || [30, 90];
+      if (!W.has(c.id)) W.set(c.id, (R[0] + Math.random() * (R[1] - R[0])) * 60000);
+      const wait = W.get(c.id);
       if (Date.now() - last.at < wait) continue;
+      if (asleep(c)) continue;
+      const day = new Date().toDateString(), cnt = (await kvGet('autoCnt:' + c.id)) || {};
+      if (cnt.day === day && cnt.n >= (c.autoCap || 6)) continue;
       // don't stack: after his own unanswered auto message, wait twice as long before another
       const tail = list.slice(-3).filter(m => m.role === 'assistant' && m.auto).length;
       if (tail && Date.now() - last.at < wait * 2) continue;
+      W.delete(c.id); await kvSet('autoCnt:' + c.id, { day, n: (cnt.day === day ? cnt.n : 0) + 1 });
       replyHeadless(c.id, { auto: true }).catch(() => {});
       return; // one character per tick
     }

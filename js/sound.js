@@ -27,7 +27,7 @@ async function playUrl(url, key) {
   const C = window.AudioContext || window.webkitAudioContext; const vol = (cfg.vol ?? 70) / 100;
   if (C) {
     try {
-      ctx = ctx || new C(); if (ctx.state === 'suspended') await ctx.resume();
+      ctx = ctx || new C(); if (ctx.state !== 'running') await ctx.resume();
       let buf = cache.get(key);
       if (!buf) { const ab = await (await fetch(url)).arrayBuffer(); buf = await new Promise((r, j) => ctx.decodeAudioData(ab, r, j)); cache.set(key, buf); }
       const s = ctx.createBufferSource(), g = ctx.createGain(); g.gain.value = vol; s.buffer = buf; s.connect(g); g.connect(ctx.destination); s.start(); return;
@@ -43,5 +43,7 @@ export async function playPick(p) {
 export function beep(k) { if (!cfg.on) return; playPick(pickOf(k)); }
 export async function uploadSound(k, file) { const id = await saveBlob(file); cfg.pick = { ...cfg.pick, [k]: 'u:' + id }; await saveSound({}); cache.delete('u:' + id); }
 window.eveBeep = beep;
+// iPhone silent switch mutes web audio unless the page asks for playback
+try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch {}
 // iOS needs a gesture before audio plays: unlock on the first touch
 addEventListener('pointerdown', () => { try { const C = window.AudioContext || window.webkitAudioContext; if (C) { ctx = ctx || new C(); ctx.resume(); } } catch {} }, { once: true, capture: true });
