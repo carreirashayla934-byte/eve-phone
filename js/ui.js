@@ -20,6 +20,7 @@ export const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;',
 
 const P = {
   back: '<path d="M15 4.5L7.5 12 15 19.5"/>', chev: '<path d="M9.5 5.5L16 12l-6.5 6.5"/>', plus: '<path d="M12 5v14M5 12h14"/>',
+  search: '<circle cx="11" cy="11" r="6.5"/><path d="m16 16 4 4"/>',
   menu: '<path d="M4 7h16M4 12h11M4 17h16"/>', close: '<path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/>',
   grid: '<rect x="4" y="4" width="6.5" height="6.5" rx="2"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="2"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="2"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="2"/>',
   image: '<rect x="3" y="5" width="15.5" height="14" rx="3"/><circle cx="8.5" cy="10" r="1.6"/><path d="M3.5 17l4.5-4 3.5 3 2.5-2 4 3.5"/>',
@@ -52,7 +53,7 @@ const P = {
 };
 // little "+" sparkle each larger icon carries (top-right), as in the reference set
 const ACCENT = '<path class="acc" d="M20.5 2.6v3.4M18.8 4.3h3.4"/>';
-const NO_ACCENT = new Set(['back', 'chev', 'plus', 'close', 'check', 'up', 'down', 'more', 'menu']);
+const NO_ACCENT = new Set(['search', 'back', 'chev', 'plus', 'close', 'check', 'up', 'down', 'more', 'menu']);
 let defsReady = false;
 function ensureDefs() {
   if (defsReady) return; defsReady = true;
@@ -81,7 +82,7 @@ export function setIconTint(k, custom) {
   r.setProperty('--nc-gradient-2-color-1', t[3]); r.setProperty('--nc-gradient-2-color-2', t[4]);
 }
 function shade(hex, f) { const n = parseInt(hex.slice(1, 7), 16); const c = [n >> 16, n >> 8 & 255, n & 255].map(v => Math.round(f < 0 ? v * (1 + f) : v + (255 - v) * f)); return '#' + c.map(v => v.toString(16).padStart(2, '0')).join(''); }
-const LINE_ONLY = new Set(['back', 'chev', 'plus', 'close', 'check', 'up', 'down', 'more', 'menu', 'send']);
+const LINE_ONLY = new Set(['search', 'back', 'chev', 'plus', 'close', 'check', 'up', 'down', 'more', 'menu', 'send']);
 export function icon(name, size = 22) {
   const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
   s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('class', 'i'); s.setAttribute('width', size); s.setAttribute('height', size);

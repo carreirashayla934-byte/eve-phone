@@ -27,7 +27,7 @@ export default {
     const title = head.querySelector('.vh-t');
     const right = head.querySelector('.vh-r');
     const star = h('button.vh-star', { 'aria-label': '聊天设置', onclick: () => openSettings(), html:
-      '<svg viewBox="0 0 32 32" width="30" height="30" fill="none"><path d="M16 2.5c.9 6.6 3.6 10.7 13.5 13.5-9.9 2.8-12.6 6.9-13.5 13.5-.9-6.6-3.6-10.7-13.5-13.5C12.4 13.2 15.1 9.1 16 2.5z" fill="rgba(255,255,255,.18)" stroke="#fff" stroke-width="1.2" stroke-linejoin="round"/><path d="M25.5 3.5v4M23.5 5.5h4" stroke="#fff" stroke-width="1.1" stroke-linecap="round"/><circle cx="6.5" cy="26" r="1" fill="#fff"/></svg>' });
+      '<svg viewBox="0 0 24 24" width="28" height="28"><path d="M12 2.6l2.75 6.05 6.6.72-4.93 4.46 1.38 6.5L12 17l-5.8 3.33 1.38-6.5L2.65 9.37l6.6-.72z" fill="#111" stroke="rgba(255,255,255,.55)" stroke-width=".8" stroke-linejoin="round"/></svg>' });
     right.replaceChildren(star);
 
     ta.addEventListener('input', () => { ta.style.height = 'auto'; ta.style.height = Math.min(120, ta.scrollHeight) + 'px'; send.disabled = !ta.value.trim(); });
@@ -68,7 +68,7 @@ export default {
         t('heart', c.mode === 'offline' ? '回线上' : '见面', toggleMode),
         t('mail', '转账', transfer),
         t('orbit', '发动态', async () => { toast('他在想发什么…'); try { await postMoment(c); toast('他发了一条动态'); } catch (e) { toast(e.message); } }),
-        t('refresh', '重回', regenerate),
+        t('refresh', '重回', regenAsk),
         t('phone', '语音通话', () => toast('语音通话还没接上，需要先在设置里配置语音 API'), true),
         t('tool', '工具箱', () => toast('工具箱待接：之后可接天气、搜索、MCP'), true),
         t('trash', '清空', clearAll),
@@ -241,9 +241,15 @@ export default {
       for (const m of list) await removeMessage(m.id);
       list = []; renderAll();
     }
-    async function regenerate() {
+    function regenAsk() {
+      const k = input('', '关键词');
+      const s = sheet('重新回', field('这次往哪个方向回', k), { actions: [
+        h('button.btn.ghost', { onclick: () => { s.close(); regenerate(); } }, '直接重回'),
+        h('button.btn.dark', { onclick: () => { const v = k.value.trim(); s.close(); regenerate(v); } }, '按这个回')] });
+    }
+    async function regenerate(hint) {
       while (list.length && list[list.length - 1].role === 'assistant') { const m = list.pop(); await removeMessage(m.id); }
-      await renderAll(); reply();
+      await renderAll(); reply(hint ? { hint } : {});
     }
     function historyFor() {
       const src = list.filter(m => !m.summarized && m.kind !== 'sys').slice(-(c.ctxN || 24));
@@ -304,6 +310,7 @@ export default {
         if (scene === 'chat') prompt.push({ role: 'system', content: '（现在是线上：你们隔着手机在发消息，你看不到对方，对方也看不到你。只输出要发出去的文字消息本身。严禁出现任何括号里的动作、神态、旁白或场景描写，不要写（）、()、【】或*…*，哪怕之前见面时这样写过。）' });
         const bi = await kvGet('bilingual', { on: false, lang: '英语' });
         if (bi.on && scene === 'chat') prompt.push({ role: 'system', content: `（双语模式：每条消息都写成「${bi.lang}原文 // 中文翻译」，特殊行除外。）` });
+        if (opt.hint) prompt.push({ role: 'system', content: `（重新回复这一轮，围绕这个方向/关键词来回：${opt.hint}。保持你的性格和说话方式，不要提到这是重写。）` });
         if (opt.anxious) {
           const lastAt = list.filter(m => m.role === 'assistant').slice(-1)[0]?.at || Date.now();
           const mins = Math.max(1, Math.round((Date.now() - lastAt) / 60000));

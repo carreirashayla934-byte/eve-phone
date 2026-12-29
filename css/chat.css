@@ -178,7 +178,7 @@ body.chat-full .chat.root-view .composer{position:relative;padding-bottom:calc(v
 body.chat-full.dock-peek .chat.root-view .composer{transform:translateY(-84px)}
 
 /* star = 聊天设置 */
-.chat .vh .vh-star{position:absolute;right:20px;top:calc(var(--safe-t) + 34px);width:44px;height:44px;background:transparent!important;box-shadow:none!important;filter:drop-shadow(0 0 4px rgba(255,255,255,.65));transition:transform .3s var(--ease)}
+.chat .vh .vh-star{position:absolute;right:20px;top:calc(var(--safe-t) + 34px);width:44px;height:44px;background:transparent!important;box-shadow:none!important;filter:drop-shadow(0 0 3px rgba(255,255,255,.45));transition:transform .3s var(--ease)}
 .chat .vh .vh-star:active{transform:scale(.86) rotate(18deg)}
 .chat .vh .vh-star svg{display:block}
 /* a second meteor drawn on the header itself so the right side still has its fall */

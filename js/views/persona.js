@@ -19,6 +19,10 @@ const CATALOG = {
   message: { size: 'wide', name: '最新消息', sub: '最近一条聊天' },
   bubble: { size: 'sq', name: '一句话', sub: '自己写一句挂在桌面' },
   memory: { size: 'sq', name: '记得的事', sub: '随机一条长期记忆' },
+  hero: { size: 'wide', name: '此刻', sub: '时间和问候' },
+  nowis: { size: 'wide', name: 'NOW IS', sub: '他那边现在几点' },
+  date: { size: 'sq', name: '日历', sub: '今天几号' },
+  countdown: { size: 'sq', name: '倒数日', sub: '离那一天还有几天' },
 };
 const APPS = {
   card: { name: '人设卡', icon: 'edit' }, memory: { name: '记忆', icon: 'spark' },
@@ -50,7 +54,7 @@ export default {
       const t = it.t, now = new Date();
       if (t === 'together') return h('div.ph-w.ph-wide.glass', {},
         h('div.ph-top', {}, av('.lg'), h('div.ph-id', {}, h('b', {}, c.remark || c.name), c.enName ? h('em', {}, c.enName) : null), h('small', {}, 'TOGETHER')),
-        h('div.ph-num', {}, h('b', {}, String(data.days)), h('span', {}, '天')),
+        h('div.ph-num', {}, h('b', {}, String(it.since ? Math.max(1, Math.floor((Date.now() - new Date(it.since).getTime()) / 864e5) + 1) : data.days)), h('span', {}, '天')),
         h('div.ph-foot', {}, h('span', {}, data.lastTxt), h('em', {}, c.mode === 'offline' ? '线下' : '线上')));
       if (t === 'online') return h('div.ph-w.ph-sq.ph-on.glass', {}, h('div.ph-onav', {}, av(), h('i.ph-dot')), h('b', {}, c.mood || '——'),
         h('div.ph-pills', {}, h('span.ph-pill', {}, c.doing || '在等你'), data.last ? h('span.ph-pill.dk', {}, fmtTime(data.last.at)) : null));
@@ -59,6 +63,14 @@ export default {
       if (t === 'message') return h('div.ph-w.ph-wide.ph-msg.glass', {}, h('div.ph-top', {}, av(), h('div.ph-id', {}, h('b', {}, c.remark || c.name)), h('small', {}, data.last ? fmtTime(data.last.at) : 'MESSAGE')),
         h('p', {}, data.lastTxt));
       if (t === 'bubble') return h('div.ph-w.ph-sq.ph-bub.glass', {}, h('small', {}, 'NOTE'), h('p', {}, it.text || '写一句话'));
+      if (t === 'hero') { const hr = now.getHours(); const greet = hr < 6 ? '夜深了' : hr < 11 ? '早上好' : hr < 14 ? '中午好' : hr < 18 ? '下午好' : '晚上好';
+        return h('div.ph-w.ph-wide.ph-hero.glass', {}, h('div', {}, h('small', {}, `${now.getMonth() + 1}月${now.getDate()}日 · 周${'日一二三四五六'[now.getDay()]}`), h('b', {}, now.toTimeString().slice(0, 5)), h('span', {}, greet)), h('em', {}, c.mode === 'offline' ? '在你身边' : '在线')); }
+      if (t === 'nowis') return h('div.ph-w.ph-wide.ph-now.glass', {}, av('.xl'), h('div.ph-now-m', {}, h('em', {}, c.remark || c.name), h('b', {}, 'NOW IS：'),
+        h('span', {}, `周${'日一二三四五六'[now.getDay()]} ${now.toTimeString().slice(0, 5)}`), h('small', {}, (c.city || '和你同一个时间') + (c.mood ? ' · ' + c.mood : ''))));
+      if (t === 'date') return h('div.ph-w.ph-sq.ph-cal.glass', {}, h('span.ph-rings', {}, h('i'), h('i')), h('b.ph-cal-t', {}, 'today'), h('b.ph-cal-d', {}, `${now.getMonth() + 1}.${now.getDate()}`));
+      if (t === 'countdown') { const day = 864e5, mid = x => { const d = new Date(x); d.setHours(0, 0, 0, 0); return d.getTime(); };
+        const left = it.date ? Math.round((mid(it.date) - mid(Date.now())) / day) : null;
+        return h('div.ph-w.ph-sq.ph-cd.glass', {}, h('small', {}, 'COUNTDOWN'), h('b', {}, left == null ? '—' : String(Math.abs(left)), h('small', {}, left != null && left < 0 ? '天前' : '天')), h('span', {}, it.label || '点一下设置')); }
       if (t === 'memory') return h('div.ph-w.ph-sq.ph-bub.glass', {}, h('small', {}, 'REMEMBER'), h('p', {}, data.memTxt || '还没有记住什么'));
       return h('div');
     }
@@ -71,8 +83,8 @@ export default {
       const cell = h('div.ph-cell.' + (isApp ? 'app' : meta.size), { 'data-id': it.id }, node,
         h('button.ph-x', { 'aria-label': '移除', onclick: e => { e.stopPropagation(); items = items.filter(x => x.id !== it.id); save(); paint(); } }, icon('close', 12)));
       cell.addEventListener('click', e => {
-        if (editing) { if (it.t === 'bubble') editBubble(it); return; }
-        if (isApp) open(it.app); else if (it.t === 'bubble') editBubble(it); else if (it.t === 'together') open('card'); else if (it.t === 'memory') open('memory');
+        if (editing) { if (EDITABLE[it.t]) editItem(it); return; }
+        if (isApp) open(it.app); else if (EDITABLE[it.t] && (it.t !== 'together' || !it.since)) editItem(it); else if (it.t === 'together') open('card'); else if (it.t === 'memory') open('memory');
         else if (it.t === 'message' || it.t === 'online') window.__eveGo && window.__eveGo('chat');
       });
       bindDrag(cell);
@@ -117,16 +129,53 @@ export default {
     function startEdit() { if (editing) return; editing = true; grid.classList.add('editing'); bar.classList.add('show'); }
     function stopEdit() { editing = false; grid.classList.remove('editing'); bar.classList.remove('show'); }
 
+    // 添加小组件: iOS-style gallery (after lover) — dark sheet, search, live previews, tap to drop it on the home
     function openAdd() {
       const have = new Set(items.filter(x => x.app).map(x => x.app));
-      const row = (title, sub, ic, fn) => h('button.row', { onclick: () => { fn(); s.close(); } }, h('span.ph-addic', {}, icon(ic, 18)), h('div.t', {}, h('b', {}, title), h('span', {}, sub)), icon('plus', 16));
-      const s = sheet('添加小组件', h('div', {},
-        h('div.group-card', { style: { marginTop: 0 } }, ...Object.entries(CATALOG).map(([t, m]) => row(m.name, m.sub, m.size === 'wide' ? 'image' : 'box', () => { items.unshift({ id: uid(), t }); save(); paint(); }))),
-        ...(Object.keys(APPS).some(a => !have.has(a)) ? [h('div.section-t', {}, 'Apps'), h('div.group-card', {}, ...Object.entries(APPS).filter(([a]) => !have.has(a)).map(([a, m]) => row(m.name, '放回桌面', m.icon, () => { items.push({ id: uid(), app: a }); save(); paint(); })))] : [])));
+      const pv = { text: 'miss you', label: '期末考试', date: '' };
+      const cards = Object.entries(CATALOG).map(([t, m], i) => {
+        const b = h('button.gal-item.' + m.size, { style: { '--i': i }, 'data-q': m.name + m.sub },
+          h('div.gal-pv', {}, widget({ id: 'pv', t, ...pv })), h('b', {}, m.name), h('small', {}, m.sub));
+        b.onclick = () => pick(b, () => { const it = { id: uid(), t }; if (t === 'bubble') it.text = 'miss you'; items.unshift(it); return it; });
+        return b;
+      });
+      const apps = Object.entries(APPS).filter(([a]) => !have.has(a)).map(([a, m], i) => {
+        const b = h('button.gal-chip', { style: { '--i': cards.length + i }, 'data-q': m.name }, icon(m.icon, 20), h('b', {}, m.name));
+        b.onclick = () => pick(b, () => { const it = { id: uid(), app: a }; items.push(it); return it; });
+        return b;
+      });
+      const q = h('input', { type: 'search', placeholder: '搜索小组件' });
+      const none = h('p.gal-none', { hidden: true }, '没找到');
+      const sh = h('div.gal-sheet', {}, h('div.gal-top', {}, h('i.gal-grab'), h('label.gal-search', {}, icon('search', 17), q)),
+        h('div.gal-body', {}, h('div.gal-grid', {}, ...cards), apps.length ? h('div.gal-h', {}, 'Apps') : null, apps.length ? h('div.gal-apps', {}, ...apps) : null, none));
+      const mask = h('div.gal-mask', {}, sh); document.body.append(mask);
+      requestAnimationFrame(() => requestAnimationFrame(() => mask.classList.add('in')));
+      let closing = false;
+      const close = after => { if (closing) return; closing = true; sh.style.transition = ''; sh.style.transform = ''; mask.classList.remove('in'); mask.classList.add('out'); setTimeout(() => { mask.remove(); after && after(); }, 320); };
+      mask.addEventListener('click', e => { if (e.target === mask) close(); });
+      q.addEventListener('input', () => { const k = q.value.trim().toLowerCase(); let n = 0; sh.querySelectorAll('[data-q]').forEach(b => { const hit = !k || b.dataset.q.toLowerCase().includes(k); b.hidden = !hit; if (hit) n++; }); none.hidden = n > 0; });
+      function pick(btn, add) {
+        if (closing) return; btn.classList.add('picked'); try { navigator.vibrate?.(8); } catch {}
+        const it = add(); save();
+        setTimeout(() => close(() => { paint(); const el2 = grid.querySelector(`[data-id="${it.id}"]`); el2 && el2.classList.add('fresh'); if (EDITABLE[it.t]) setTimeout(() => editItem(it), 380); }), 260);
+      }
+      // drag the top (or the list when scrolled to top) down to dismiss
+      const top = sh.querySelector('.gal-top'), body = sh.querySelector('.gal-body'); let d = null;
+      const down = e => { if (e.target.closest('input')) return; if (e.currentTarget === body && body.scrollTop > 0) return; d = { y: e.clientY, t: performance.now(), dy: 0, src: e.currentTarget, id: e.pointerId }; };
+      const move = e => { if (!d) return; const dy = e.clientY - d.y; if (d.src === body && !d.on && dy < 4) { if (dy < -4) d = null; return; }
+        if (!d.on) { d.on = true; sh.style.transition = 'none'; try { d.src.setPointerCapture(d.id); } catch {} } d.dy = Math.max(0, dy); sh.style.transform = `translateY(${d.dy}px)`; };
+      const up = () => { if (!d) return; const g = d; d = null; if (!g.on) return; const v = g.dy / Math.max(1, performance.now() - g.t);
+        if (g.dy > sh.offsetHeight / 4 || v > .9) close(); else { sh.style.transition = ''; sh.style.transform = ''; } };
+      for (const el2 of [top, body]) { el2.addEventListener('pointerdown', down); el2.addEventListener('pointermove', move); el2.addEventListener('pointerup', up); el2.addEventListener('pointercancel', up); }
     }
-    function editBubble(it) {
-      const i = input(it.text || '', '想挂在桌面上的一句话');
-      const s = sheet('一句话', field('内容', i), { actions: [h('button.btn.ghost', { onclick: () => s.close() }, '取消'), h('button.btn.dark', { onclick: () => { it.text = i.value.trim(); save(); paint(); s.close(); } }, '保存')] });
+    const EDITABLE = { bubble: 1, countdown: 1, together: 1 };
+    function editItem(it) {
+      const f = {};
+      const body = it.t === 'bubble' ? [field('气泡里写什么', f.text = input(it.text || '', 'miss you'))]
+        : it.t === 'countdown' ? [field('叫什么', f.label = input(it.label || '', '比如：期末考试')), field('哪一天', f.date = input(it.date || '', '', 'date'))]
+        : [field('在一起的日子', f.since = input(it.since || '', '', 'date'))];
+      const s = sheet(CATALOG[it.t].name, h('div', {}, ...body), { actions: [h('button.btn.ghost', { onclick: () => s.close() }, '取消'), h('button.btn.dark', { onclick: () => {
+        for (const k in f) it[k] = f[k].value.trim(); save(); paint(); s.close(); } }, '完成')] });
     }
 
     const draw = async () => {
