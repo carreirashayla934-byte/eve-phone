@@ -8,6 +8,7 @@ import { CharEdit } from './character.js';
 import MemoryView from './memory.js';
 import DiaryView from './diary.js';
 import Moments from './moments.js';
+import CalendarView from './calendar.js';
 
 const WK = ['SUNDAY', 'MONDAY', 'TUESDAY', 'WEDNESDAY', 'THURSDAY', 'FRIDAY', 'SATURDAY'];
 const KEY = 'homeLayout';
@@ -27,9 +28,10 @@ const CATALOG = {
 const APPS = {
   card: { name: '人设卡', icon: 'edit' }, memory: { name: '记忆', icon: 'spark' },
   diary: { name: '日记', icon: 'diary' }, moments: { name: '动态', icon: 'orbit' },
+  calendar: { name: '日历', icon: 'cal' },
 };
 const DEFAULT = [{ id: 'w1', t: 'together' }, { id: 'w2', t: 'online' }, { id: 'w3', t: 'today' },
-  { id: 'a1', app: 'card' }, { id: 'a2', app: 'memory' }, { id: 'a3', app: 'diary' }, { id: 'a4', app: 'moments' }];
+  { id: 'a1', app: 'card' }, { id: 'a2', app: 'memory' }, { id: 'a3', app: 'diary' }, { id: 'a4', app: 'moments' }, { id: 'a5', app: 'calendar' }];
 const uid = () => 'h' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
 
 export default {
@@ -46,6 +48,7 @@ export default {
       if (app === 'card') push(CharEdit, { id: c.id });
       else if (app === 'memory') push(MemoryView, { charId: c.id });
       else if (app === 'diary') push(DiaryView, { charId: c.id });
+      else if (app === 'calendar') push(CalendarView, { charId: c.id });
       else if (app === 'moments') push({ ...Moments, header: undefined, title: '动态', sub: 'moments' });
     };
     const av = (cls = '') => { const d = h('i.ph-av' + cls); if (data.u) d.style.backgroundImage = `url(${data.u})`; else d.textContent = c.name.slice(0, 1); return d; };

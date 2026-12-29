@@ -1,6 +1,7 @@
 // Prompt assembly: one shared pipeline for every app (chat / moments / diary).
 // A preset is an ordered list of entries. Marker entries are placeholders filled at build time.
 import { all, get, kvGet, uid } from './db.js';
+import { upcomingText } from './views/calendar.js';
 import { recall } from './memory.js';
 
 export const MARKERS = {
@@ -56,6 +57,7 @@ export async function build({ scene = 'chat', char, history = [], input = '' }) 
   const scanText = history.slice(-6).map(m => m.content).join('\n') + '\n' + input;
   const wb = (await all('worldbook')).filter(e => wbActive(e, scanText, char.id));
   const mem = await recall(char.id, scanText);
+  const daysTxt = await upcomingText().catch(() => '');
 
   const blocks = {
     user_persona: mask.persona ? `【${ctx.userName}的设定】\n${mask.persona}` : '',
@@ -66,7 +68,7 @@ export async function build({ scene = 'chat', char, history = [], input = '' }) 
     core_memory: mem.core.length ? '【核心记忆】\n' + mem.core.map(m => '· ' + m.text).join('\n') : '',
     long_memory: mem.long.length ? '【你记得的事】\n' + mem.long.map(m => '· ' + m.text).join('\n') : '',
     summary: mem.summary.length ? '【之前的对话回顾】\n' + mem.summary.map(m => m.text).join('\n') : '',
-    event_stream: mem.events.length ? '【最近发生的事】\n' + mem.events.map(m => `· ${fmtTime(m.createdAt)} ${m.text}`).join('\n') : '',
+    event_stream: [mem.events.length ? '【最近发生的事】\n' + mem.events.map(m => `· ${fmtTime(m.createdAt)} ${m.text}`).join('\n') : '', daysTxt].filter(Boolean).join('\n\n'),
   };
 
   const out = [];

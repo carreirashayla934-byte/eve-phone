@@ -54,6 +54,7 @@ const P = {
 };
 // eve duotone line set (user-approved 2026-12-29): ink = currentColor, accent = same colour at 42%
 const DI = {
+  cal: '<rect stroke="currentColor" x="4" y="5.5" width="16" height="14.5" rx="3.5"/><path stroke="currentColor" d="M8.5 3.5v4M15.5 3.5v4"/><path stroke="currentColor" stroke-opacity=".42" d="M4.3 10h15.4M8.5 14h1.5M12 14h1.5M15.5 14h0M8.5 17h1.5"/>',
   mask: '<path stroke="currentColor" d="M12 12.2c-2.6 0-5 2.6-5 4.9 0 1.6 1.2 2.4 2.6 2.1 1-.2 1.6-.6 2.4-.6s1.4.4 2.4.6c1.4.3 2.6-.5 2.6-2.1 0-2.3-2.4-4.9-5-4.9z"/><ellipse stroke="currentColor" stroke-opacity=".42" cx="9.6" cy="7.2" rx="1.5" ry="2"/><ellipse stroke="currentColor" stroke-opacity=".42" cx="14.4" cy="7.2" rx="1.5" ry="2"/><ellipse stroke="currentColor" stroke-opacity=".42" cx="5.6" cy="10.8" rx="1.4" ry="1.8" transform="rotate(-24 5.6 10.8)"/><ellipse stroke="currentColor" stroke-opacity=".42" cx="18.4" cy="10.8" rx="1.4" ry="1.8" transform="rotate(24 18.4 10.8)"/>',
   book: '<path stroke="currentColor" d="M12 7.3C10.2 5.9 7.6 5.3 4.5 5.6v12.3c3.1-.3 5.7.3 7.5 1.7 1.8-1.4 4.4-2 7.5-1.7V5.6c-3.1-.3-5.7.3-7.5 1.7z"/><path stroke="currentColor" stroke-opacity=".42" d="M12 7.3v12.3"/><path stroke="currentColor" stroke-opacity=".42" d="M7.2 10.2h2.3M14.5 10.2h2.3M7.2 13.4h2.3"/>',
   chat: '<path stroke="currentColor" stroke-opacity=".42" d="M10.4 5.6A6.6 6.6 0 0 1 20.4 11c0 1.2-.3 2.3-.9 3.3l.7 2.5-2.4-.7"/><path stroke="currentColor" d="M9.6 8a5.4 5.4 0 1 1-2.8 10l-2.4.7.7-2.3A5.4 5.4 0 0 1 9.6 8z"/><path stroke="currentColor" d="M7.9 13.4h.01M11.3 13.4h.01"/>',
