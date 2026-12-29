@@ -20,7 +20,7 @@ const TABS = [
 ];
 const START = 2;
 
-const VERSION = 'v53';
+const VERSION = 'v54';
 async function boot() {
   const splash = runSplash();
   const upd = watchUpdates(splash);
@@ -198,7 +198,7 @@ function runSplash() {
   // Sweet Nothings — built from the user's own artwork (assets/splash): paper, the silver moon with its planets,
   // a hanging cage that sways, the stave as the loading line; once loaded the dagger crosses the moon and swallows fly in
   const DPR = Math.min(devicePixelRatio, 2);
-  const IMG = {}; for (const k of ['moon', 'dagger', 'stave', 'cage', 'swallows', 'heart', 'phases', 'sky']) { const im = new Image(); im.src = `assets/splash/${k}.png`; IMG[k] = im; }
+  const IMG = {}; for (const k of ['moon', 'dagger', 'stave', 'cage', 'swallows', 'heart', 'phases', 'sky', 'band']) { const im = new Image(); im.src = `assets/splash/${k}.png`; IMG[k] = im; }
   const ok = im => im.complete && im.naturalWidth;
   let readyT = 0;
   const clamp = v => Math.max(0, Math.min(1, v)), eo = v => 1 - Math.pow(1 - clamp(v), 3);
@@ -227,6 +227,10 @@ function runSplash() {
     // moon phases: a column on each side of the heart, revealed from the top down
     if (ok(IMG.phases)) { const pw = W * .15, ph = pw * IMG.phases.naturalHeight / IMG.phases.naturalWidth, py = H * .735 - ph, k = eo((t - .8) / 2.2);
       for (const px of [W * .1, W * .9 - pw]) { cx.save(); cx.beginPath(); cx.rect(px - 4, py - 4, pw + 8, (ph + 8) * k); cx.clip(); put(IMG.phases, px, py + Math.sin(t * .9 + px) * 2, pw, .9); cx.restore(); } }
+    // the black music band runs along the bottom like a reel, fading in from the edges
+    if (ok(IMG.band)) { const bh = Math.min(42, H * .05), bw = bh * IMG.band.naturalWidth / IMG.band.naturalHeight, by = H * .875, off = (t * 22) % bw, k = eo((t - .4) / 1.2);
+      cx.save(); cx.beginPath(); cx.rect(0, by - 4, W, bh + 8); cx.clip(); for (let x = -off; x < W; x += bw) put(IMG.band, x, by, bw, .92 * k); cx.restore();
+      const fl = cx.createLinearGradient(0, 0, W, 0); fl.addColorStop(0, '#f7f7f5'); fl.addColorStop(.08, 'rgba(247,247,245,0)'); fl.addColorStop(.92, 'rgba(247,247,245,0)'); fl.addColorStop(1, '#f7f7f5'); cx.fillStyle = fl; cx.fillRect(0, by - 4, W, bh + 8); }
     // winged heart rests above the stave
     if (ok(IMG.heart)) put(IMG.heart, W / 2 - W * .16, sy - W * .27, W * .32, .85 * eo((t - 1) / 1.2));
     if (readyT) {
