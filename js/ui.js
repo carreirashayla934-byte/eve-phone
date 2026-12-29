@@ -52,6 +52,26 @@ const P = {
   pen: '<path d="M14.5 4l5 5-11 11H3.5v-5z"/>',
   mail: '<rect x="2.5" y="5.5" width="16" height="13" rx="2.5"/><path d="M3.5 7.5l7 5.5 7-5.5"/>',
 };
+// eve duotone line set (user-approved 2026-12-29): ink = currentColor, accent = same colour at 42%
+const DI = {
+  chat: '<path stroke="currentColor" stroke-opacity=".42" d="M10.4 5.6A6.6 6.6 0 0 1 20.4 11c0 1.2-.3 2.3-.9 3.3l.7 2.5-2.4-.7"/><path stroke="currentColor" d="M9.6 8a5.4 5.4 0 1 1-2.8 10l-2.4.7.7-2.3A5.4 5.4 0 0 1 9.6 8z"/><path stroke="currentColor" d="M7.9 13.4h.01M11.3 13.4h.01"/>',
+  user: '<rect stroke="currentColor" x="4" y="3.5" width="16" height="15" rx="4"/><circle stroke="currentColor" stroke-opacity=".42" cx="12" cy="9.5" r="2.6"/><path stroke="currentColor" stroke-opacity=".42" d="M7.8 15.6c.9-1.6 2.4-2.4 4.2-2.4s3.3.8 4.2 2.4"/><path stroke="currentColor" d="M10 18.5l2 2 2-2"/>',
+  spark: '<rect stroke="currentColor" stroke-opacity=".42" x="7.5" y="3.5" width="12" height="14" rx="3.5" transform="rotate(8 13.5 10.5)"/><rect stroke="currentColor" x="4.5" y="6.5" width="12" height="14" rx="3.5"/><path stroke="currentColor" d="M10.5 10.3c.3 1.5.9 2.1 2.4 2.4-1.5.3-2.1.9-2.4 2.4-.3-1.5-.9-2.1-2.4-2.4 1.5-.3 2.1-.9 2.4-2.4z"/>',
+  diary: '<rect stroke="currentColor" x="5" y="3.5" width="14" height="17" rx="3.5"/><path stroke="currentColor" stroke-opacity=".42" d="M9 3.8v16.4"/><path stroke="currentColor" d="M12.5 8.5h3M12.5 11.5h2"/>',
+  orbit: '<path stroke="currentColor" stroke-opacity=".42" d="M16.8 5.6A7.6 7.6 0 1 0 6 17.4l-1.3 3 3.4-1.1A7.6 7.6 0 0 0 19.6 12"/><path stroke="currentColor" d="M8.8 12.5h.01M12.2 12.5h.01"/><circle stroke="currentColor" cx="19" cy="5.5" r="1.9"/>',
+  gear: '<path stroke="currentColor" d="M4.5 8h8.5"/><circle stroke="currentColor" stroke-opacity=".42" cx="17" cy="8" r="2.6"/><path stroke="currentColor" stroke-opacity=".42" d="M11 16h8.5"/><circle stroke="currentColor" cx="7" cy="16" r="2.6"/>',
+  tune: '<path stroke="currentColor" d="M4.5 8h8.5"/><circle stroke="currentColor" stroke-opacity=".42" cx="17" cy="8" r="2.6"/><path stroke="currentColor" stroke-opacity=".42" d="M11 16h8.5"/><circle stroke="currentColor" cx="7" cy="16" r="2.6"/>',
+  heart: '<path stroke="currentColor" d="M11 20s-6.5-4-6.5-9a3.7 3.7 0 0 1 6.5-2.4A3.7 3.7 0 0 1 17.5 11c0 5-6.5 9-6.5 9z"/><circle stroke="currentColor" stroke-opacity=".42" cx="18.6" cy="5.2" r="1.7"/><path stroke="currentColor" stroke-opacity=".42" d="M15.2 3.6h.01"/>',
+  search: '<circle stroke="currentColor" cx="10.5" cy="10.5" r="6.3"/><path stroke="currentColor" d="M15.2 15.2l4.6 4.6"/><path stroke="currentColor" stroke-opacity=".42" d="M8 9.3h5M8 12h3"/>',
+  reply: '<path stroke="currentColor" stroke-opacity=".42" d="M12 4a8 8 0 1 1-4.2 14.8l-3.3.9.9-3.1A8 8 0 0 1 12 4z"/><path stroke="currentColor" d="M10.6 9.2 8.2 11.6l2.4 2.4"/><path stroke="currentColor" d="M8.5 11.6h3.8a2.6 2.6 0 0 1 2.6 2.6v.4"/>',
+  refresh: '<path stroke="currentColor" d="M19.4 12a7.4 7.4 0 1 1-2.3-5.4"/><path stroke="currentColor" d="M18 3.6l-.6 3.4-3.4-.5"/><path stroke="currentColor" stroke-opacity=".42" d="M9 12a3 3 0 0 0 3 3"/>',
+  mail: '<rect stroke="currentColor" x="3.5" y="6" width="17" height="12.5" rx="3.5"/><path stroke="currentColor" stroke-opacity=".42" d="M3.5 10h17"/><path stroke="currentColor" d="M14.5 14.5h2.5"/>',
+  pin: '<path stroke="currentColor" d="M12 20s-6-5.2-6-10a6 6 0 0 1 12 0c0 4.8-6 10-6 10z"/><circle stroke="currentColor" stroke-opacity=".42" cx="12" cy="10" r="2.2"/>',
+  image: '<path stroke="currentColor" stroke-opacity=".42" d="M7.5 4.5H17a3.5 3.5 0 0 1 3.5 3.5v8"/><rect stroke="currentColor" x="3.5" y="7.5" width="14" height="12.5" rx="3.5"/><path stroke="currentColor" d="M4.2 17.4 8 13.8l2.7 2.4 2.2-1.8 4 3.4"/><circle stroke="currentColor" stroke-opacity=".42" cx="13.3" cy="11" r="1.2"/>',
+  emoji: '<path stroke="currentColor" stroke-opacity=".42" d="M7 4.5h10A3.5 3.5 0 0 1 20.5 8v6a3.5 3.5 0 0 1-3.5 3.5h-2.6L12 20l-2.4-2.5H7A3.5 3.5 0 0 1 3.5 14V8A3.5 3.5 0 0 1 7 4.5z"/><path stroke="currentColor" d="M8.6 11.4a4 4 0 0 0 6.8 0"/>',
+  send: '<path fill="currentColor" stroke="currentColor" d="M21.2 3.2 2.8 11.2l5.6 2.4z"/><path fill="currentColor" stroke="currentColor" d="M21.2 3.2 10.6 14.4l7.6 4.4z"/><path fill="currentColor" stroke="currentColor" d="M10.6 14.4v6.2l3.4-4.2z"/>',
+  grid: '<rect stroke="currentColor" x="4" y="4" width="7" height="7" rx="2.2"/><rect stroke="currentColor" stroke-opacity=".42" x="13" y="4" width="7" height="7" rx="2.2"/><rect stroke="currentColor" stroke-opacity=".42" x="4" y="13" width="7" height="7" rx="2.2"/><path stroke="currentColor" d="M16.5 13.5v6M13.5 16.5h6"/>',
+};
 // little "+" sparkle each larger icon carries (top-right), as in the reference set
 const ACCENT = '<path class="acc" d="M20.5 2.6v3.4M18.8 4.3h3.4"/>';
 const NO_ACCENT = new Set(['reply', 'search', 'back', 'chev', 'plus', 'close', 'check', 'up', 'down', 'more', 'menu']);
@@ -87,6 +107,7 @@ const LINE_ONLY = new Set(['reply', 'search', 'back', 'chev', 'plus', 'close', '
 export function icon(name, size = 22) {
   const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
   s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('class', 'i'); s.setAttribute('width', size); s.setAttribute('height', size);
+  if (DI[name]) { s.setAttribute('class', 'i di'); s.innerHTML = DI[name]; return s; }
   if (GI[name] && !LINE_ONLY.has(name)) { s.setAttribute('class', 'i gi'); s.innerHTML = GI[name]; return s; }
   ensureDefs();
   s.innerHTML = (P[name] || '') + (size >= 20 && !NO_ACCENT.has(name) ? ACCENT : ''); return s;
