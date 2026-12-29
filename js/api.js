@@ -48,33 +48,48 @@ export async function complete(p, messages, { onDelta, signal, max_tokens, strea
   if (p.top_p != null && p.top_p !== '') body.top_p = +p.top_p;
   const mt = max_tokens || p.max_tokens; if (mt) body.max_tokens = +mt;
   if (useStream) body.stream_options = { include_usage: true };
-  const r = await fetch(base(p.url) + '/chat/completions', { method: 'POST', headers: headers(p), body: JSON.stringify(body), signal });
-  if (!r.ok) throw new Error(explain(r.status, await r.text()));
+  // own controller: user abort + connect timeout + idle timeout (relays that never close the stream)
+  const ac = new AbortController(); let timedOut = '';
+  if (signal) { if (signal.aborted) ac.abort(); else signal.addEventListener('abort', () => ac.abort(), { once: true }); }
+  let tm = setTimeout(() => { timedOut = '连接超时（90秒没有响应），检查 API 地址或换个模型'; ac.abort(); }, 90000);
+  const bump = (ms) => { clearTimeout(tm); tm = setTimeout(() => { timedOut = '回复中断（' + (ms / 1000) + '秒没有新内容）'; ac.abort(); }, ms); };
+  let r;
+  try { r = await fetch(base(p.url) + '/chat/completions', { method: 'POST', headers: headers(p), body: JSON.stringify(body), signal: ac.signal }); }
+  catch (e) { clearTimeout(tm); if (timedOut) throw new Error(timedOut); throw e; }
+  if (!r.ok) { clearTimeout(tm); throw new Error(explain(r.status, await r.text())); }
   if (!useStream || !r.body) {
-    const j = await r.json();
+    let j; try { j = await r.json(); } catch (e) { clearTimeout(tm); if (timedOut) throw new Error(timedOut); throw e; }
+    clearTimeout(tm);
     const t = j.choices?.[0]?.message?.content ?? '';
     if (j.usage) recordUsage(p.model, j.usage, feature);
     onDelta && onDelta(t);
     return t;
   }
   const reader = r.body.getReader(); const dec = new TextDecoder();
-  let buf = '', full = '', lastUsage = null;
+  let buf = '', full = '', lastUsage = null, end = false;
+  bump(60000);
+  try {
   for (;;) {
-    const { value, done } = await reader.read(); if (done) break;
+    let rd; try { rd = await reader.read(); } catch (e) { if (full && timedOut) break; if (timedOut) throw new Error(timedOut); throw e; }
+    const { value, done } = rd; if (done) break;
+    bump(full ? 30000 : 60000);
     buf += dec.decode(value, { stream: true });
     let i;
     while ((i = buf.indexOf('\n')) >= 0) {
       const line = buf.slice(0, i).trim(); buf = buf.slice(i + 1);
       if (!line.startsWith('data:')) continue;
-      const d = line.slice(5).trim(); if (d === '[DONE]') continue;
+      const d = line.slice(5).trim(); if (d === '[DONE]') { end = true; break; }
       try {
         const j = JSON.parse(d);
         if (j.usage) lastUsage = j.usage;
         const piece = j.choices?.[0]?.delta?.content ?? j.choices?.[0]?.message?.content ?? '';
         if (piece) { full += piece; onDelta && onDelta(full); }
-      } catch { /* partial line */ }
+        if (j.error) { const er = new Error(j.error.message || JSON.stringify(j.error)); er.api = 1; throw er; }
+      } catch (e) { if (e.api) throw e; /* partial line */ }
     }
+    if (end) break;
   }
+  } finally { clearTimeout(tm); if (end) { try { reader.cancel(); } catch {} } }
   if (lastUsage) recordUsage(p.model, lastUsage, feature);
   return full;
 }
