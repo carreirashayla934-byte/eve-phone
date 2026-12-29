@@ -806,4 +806,6 @@ svg.i.di{stroke-width:1.8}
 .gal-item.big{grid-column:1/-1}.gal-item.big .gal-pv{height:230px}
 
 /* special widgets follow the 小组件 style; default transparent */
-:is([data-wg=glass],[data-wg=clear]) :is(.ph-rain,.ph-code){background:transparent;box-shadow:none}
+[data-wg=clear] :is(.ph-rain,.ph-code){background:transparent;box-shadow:none}
+[data-wg=glass] :is(.ph-rain,.ph-code):not(.dark){background:transparent}
+[data-wg=white] .ph-rain{color:#141416}[data-wg=white] .ph-rain :is(.rn-head,.rn-txt){text-shadow:none}

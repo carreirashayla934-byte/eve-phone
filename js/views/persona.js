@@ -83,7 +83,7 @@ export default {
           if (t === 'listen' && data.u) src = src.replace('https://pic.imgdd.cc/item/69c1224b130ccf01302d4be6.jpg', data.u);
           if (!/<body/i.test(src)) src = '<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><body style="margin:0;background:transparent">' + src;
           fr.srcdoc = src; })();
-        const w = h('div.ph-w.ph-code' + (it.plate === 'dark' ? '.dark' : ''), {}, fr, h('div.ph-code-shield'));
+        const w = h('div.ph-w.ph-code.glass' + (it.plate === 'dark' ? '.dark' : ''), {}, fr, h('div.ph-code-shield'));
         return w;
       }
       if (t === 'rain') {
@@ -93,7 +93,7 @@ export default {
         const s1 = h('div.rn-stream', {}, ...b1.map(x => h('div.rn-bub', {}, x))), s2 = h('div.rn-stream', {}, ...b2.map(x => h('div.rn-bub', {}, x)));
         const show = (a, b) => e => { e.stopPropagation(); lead.classList.add('hid'); b.classList.remove('on'); setTimeout(() => a.classList.add('on'), 120); window.eveBeep?.('receive'); };
         const note = (cls, time, fn) => h('div.rn-note.' + cls, { onclick: fn }, h('div.rn-nh', {}, h('span', {}, '訊息'), h('span', {}, time)), h('div.rn-nt', {}, it.note || '您收到了一條簡訊'));
-        const w = h('div.ph-w.ph-rain', { onclick: e => { if (!w.closest('.editing')) { e.stopPropagation(); s1.classList.remove('on'); s2.classList.remove('on'); setTimeout(() => lead.classList.remove('hid'), 120); } } },
+        const w = h('div.ph-w.ph-rain.glass', { onclick: e => { if (!w.closest('.editing')) { e.stopPropagation(); s1.classList.remove('on'); s2.classList.remove('on'); setTimeout(() => lead.classList.remove('hid'), 120); } } },
           h('div.rn-bg', { style: it.bg ? { backgroundImage: `url(${it.bg})` } : {} }), h('div.rn-rain', {}, h('i.l1'), h('i.l2')),
           h('div.rn-left', {}, h('div.rn-phone'), h('div.rn-anchor', {}, note('near', '現在', show(s1, s2)), note('far', '1分鐘前', show(s2, s1)))),
           h('div.rn-right', {}, lead, s1, s2));
