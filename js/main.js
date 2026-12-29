@@ -20,7 +20,7 @@ const TABS = [
 ];
 const START = 2;
 
-const VERSION = 'v51';
+const VERSION = 'v52';
 async function boot() {
   const splash = runSplash();
   const upd = watchUpdates(splash);
@@ -195,108 +195,42 @@ function runSplash() {
   const label = el.querySelector('.sp-bar span');
   kvGet('splashName', '').then(n => { if (n) el.querySelector('.sp-name').textContent = n; }).catch(() => {});
   requestAnimationFrame(() => el.classList.add('in'));
-  // Sweet Nothings: night, a silver crescent over a star chart, planets on their orbit,
-  // a stave of notes and stars that fills as loading goes, then a dagger draws the words across the moon and swallows cross
+  // Sweet Nothings — built from the user's own artwork (assets/splash): paper, the silver moon with its planets,
+  // a hanging cage that sways, the stave as the loading line; once loaded the dagger crosses the moon and swallows fly in
   const DPR = Math.min(devicePixelRatio, 2);
-  const grain = document.createElement('canvas'); grain.width = grain.height = 160;
-  { const g = grain.getContext('2d'), d = g.createImageData(160, 160); for (let i = 0; i < d.data.length; i += 4) { const v = Math.random() * 255; d.data[i] = d.data[i + 1] = d.data[i + 2] = v; d.data[i + 3] = 14; } g.putImageData(d, 0, 0); }
-  let grainPat = null, readyT = 0;
-  const SPECK = Array.from({ length: 520 }, () => ({ a: Math.random() * Math.PI * 2, r: Math.random(), s: Math.random() }));
-  const DUST = Array.from({ length: 90 }, () => ({ x: Math.random(), y: Math.random(), s: Math.random(), p: Math.random() * 6 }));
-  const PLAN = [[-2.5, .07], [-2.1, .05], [-1.75, .085], [-1.2, .06], [-.75, .075], [-.35, .05], [.05, .09], [.45, .06], [.85, .075], [1.25, .05], [1.7, .08], [2.15, .06], [2.6, .07]];
+  const IMG = {}; for (const k of ['moon', 'dagger', 'stave', 'cage', 'swallows', 'heart']) { const im = new Image(); im.src = `assets/splash/${k}.png`; IMG[k] = im; }
+  const ok = im => im.complete && im.naturalWidth;
+  let readyT = 0;
   const clamp = v => Math.max(0, Math.min(1, v)), eo = v => 1 - Math.pow(1 - clamp(v), 3);
-  function swallow(x, y, sc, rot, flap) {
-    cx.save(); cx.translate(x, y); cx.rotate(rot); cx.scale(sc, sc); cx.beginPath();
-    const w = 10 * flap;
-    cx.moveTo(14, 0); cx.quadraticCurveTo(8, -2, 2, -1.5);
-    cx.quadraticCurveTo(-4, -w * 1.6, -14, -w * 2.2); cx.quadraticCurveTo(-6, -w * .6, -3, -1);
-    cx.lineTo(-10, -2); cx.lineTo(-18, -6); cx.lineTo(-11, 0); cx.lineTo(-18, 6); cx.lineTo(-10, 2);
-    cx.lineTo(-3, 1); cx.quadraticCurveTo(-6, w * .5, -12, w * 1.4); cx.quadraticCurveTo(-3, w * .9, 2, 1.5);
-    cx.quadraticCurveTo(8, 2, 14, 0); cx.fill(); cx.restore();
-  }
-  function dagger(x0, y, L, k) {
-    // k: 0..1 how far it has slid in; drawn pointing right
-    const x = x0 - L * (1 - eo(k)) * 1.1; cx.save(); cx.translate(x, y);
-    const silver = cx.createLinearGradient(0, -8, 0, 8); silver.addColorStop(0, '#fdfdfe'); silver.addColorStop(.45, '#b9b9c0'); silver.addColorStop(.55, '#76767e'); silver.addColorStop(1, '#d6d6dc');
-    cx.fillStyle = silver; cx.strokeStyle = 'rgba(255,255,255,.55)'; cx.lineWidth = .6;
-    const g0 = L * .26; // guard position
-    cx.beginPath(); cx.moveTo(g0, -7); cx.quadraticCurveTo(L * .7, -5, L, 0); cx.quadraticCurveTo(L * .7, 5, g0, 7); cx.closePath(); cx.fill();
-    cx.beginPath(); cx.moveTo(g0 + 2, 0); cx.lineTo(L * .97, 0); cx.strokeStyle = 'rgba(255,255,255,.8)'; cx.stroke();
-    cx.fillStyle = silver; cx.beginPath(); cx.ellipse(g0, 0, 4, 20, 0, 0, Math.PI * 2); cx.fill();
-    cx.strokeStyle = 'rgba(230,230,236,.85)'; cx.lineWidth = 1.2;
-    for (const sd of [-1, 1]) { cx.beginPath(); cx.moveTo(g0, sd * 18); cx.bezierCurveTo(g0 - 14, sd * 30, g0 + 16, sd * 40, g0 + 5, sd * 29); cx.stroke(); cx.beginPath(); cx.arc(g0 + 5, sd * 28, 2.8, 0, 7); cx.fillStyle = '#e9e9ee'; cx.fill(); }
-    const gr = cx.createLinearGradient(0, -5, 0, 5); gr.addColorStop(0, '#8a8a92'); gr.addColorStop(.5, '#2a2a2e'); gr.addColorStop(1, '#6c6c74');
-    cx.fillStyle = gr; cx.beginPath(); cx.roundRect ? cx.roundRect(L * .06, -6, g0 - L * .06 - 3, 12, 5) : cx.rect(L * .06, -6, g0 - L * .06 - 3, 12); cx.fill();
-    cx.strokeStyle = 'rgba(220,220,228,.7)'; cx.lineWidth = .8;
-    for (let i = 1; i < 6; i++) { const xx = L * .06 + (g0 - L * .06) * i / 6; cx.beginPath(); cx.moveTo(xx, -6); cx.lineTo(xx - 3, 6); cx.stroke(); }
-    cx.fillStyle = silver; cx.beginPath(); cx.arc(L * .045, 0, 8, 0, 7); cx.fill(); cx.beginPath(); cx.arc(L * .01, 0, 2.6, 0, 7); cx.fill();
-    cx.restore();
-  }
+  const put = (im, x, y, w, a = 1) => { if (!ok(im)) return 0; const h = w * im.naturalHeight / im.naturalWidth; cx.globalAlpha = a; cx.drawImage(im, x, y, w, h); cx.globalAlpha = 1; return h; };
   function draw(now) {
     const W = innerWidth, H = innerHeight;
-    if (cv.width !== W * DPR) { cv.width = W * DPR; cv.height = H * DPR; grainPat = null; }
-    cx.setTransform(DPR, 0, 0, DPR, 0, 0); cx.clearRect(0, 0, W, H);
+    if (cv.width !== W * DPR) { cv.width = W * DPR; cv.height = H * DPR; }
+    cx.setTransform(DPR, 0, 0, DPR, 0, 0);
+    cx.globalCompositeOperation = 'source-over'; cx.fillStyle = '#f7f7f5'; cx.fillRect(0, 0, W, H);
+    // every artwork is a transparent cut-out
     const t = (now - t0) / 1000; if (ready && !readyT) readyT = t; const rt = readyT ? t - readyT : 0;
-    const ox = W / 2, oy = H * .4, R = Math.min(W * .36, H * .2);
-    // drifting dust
-    for (const d of DUST) { cx.globalAlpha = (.15 + .35 * d.s) * (.6 + .4 * Math.sin(t * 1.3 + d.p)); cx.fillStyle = '#fff'; cx.fillRect(d.x * W, (d.y * H - t * 4 * d.s + H) % H, d.s < .85 ? .8 : 1.6, d.s < .85 ? .8 : 1.6); }
-    cx.globalAlpha = 1;
-    // star chart: radial lines and rings draw outward
-    const c1 = eo(t / 1.4);
-    cx.strokeStyle = 'rgba(255,255,255,.12)'; cx.lineWidth = .6;
-    for (let i = 0; i < 16; i++) { const a = i / 16 * Math.PI * 2; cx.beginPath(); cx.moveTo(ox, oy); cx.lineTo(ox + Math.cos(a) * R * 1.55 * c1, oy + Math.sin(a) * R * 1.55 * c1); cx.stroke(); }
-    for (const k of [.35, .62, .9]) { cx.beginPath(); cx.arc(ox, oy, R * k, 0, Math.PI * 2 * c1); cx.stroke(); }
-    cx.setLineDash([1.5, 4]); cx.beginPath(); cx.arc(ox, oy, R * 1.32, 0, Math.PI * 2 * c1); cx.stroke(); cx.setLineDash([]);
-    cx.beginPath(); cx.moveTo(ox, oy - R * 1.9 * c1); cx.lineTo(ox, oy + R * 1.9 * c1); cx.strokeStyle = 'rgba(255,255,255,.18)'; cx.stroke();
-    // crescent: outer disc minus an offset disc, silver with grain specks
-    const m = eo((t - .5) / 1.6);
-    if (m > 0) {
-      cx.save(); cx.globalAlpha = m;
-      cx.beginPath(); cx.arc(ox, oy, R, 0, Math.PI * 2); cx.clip(); cx.beginPath(); cx.rect(ox - R, oy - R, R * 2, R * 2); cx.arc(ox + R * .42, oy - R * .12, R * .9, 0, Math.PI * 2); cx.clip('evenodd');
-      const sg = cx.createLinearGradient(ox - R, oy - R, ox + R * .3, oy + R); sg.addColorStop(0, '#f7f7f9'); sg.addColorStop(.45, '#a9a9b0'); sg.addColorStop(.7, '#e4e4e8'); sg.addColorStop(1, '#6f6f76');
-      cx.fillStyle = sg; cx.fillRect(ox - R, oy - R, R * 2, R * 2);
-      for (const q of SPECK) { const rr = R * (.55 + .45 * Math.sqrt(q.r)); cx.globalAlpha = m * (.25 + .5 * q.s); cx.fillStyle = q.s > .5 ? '#fff' : '#55555c'; cx.fillRect(ox + Math.cos(q.a) * rr, oy + Math.sin(q.a) * rr, q.s > .9 ? 1.6 : .9, q.s > .9 ? 1.6 : .9); }
-      cx.restore();
-      // a soft glow at the rim
-      cx.save(); cx.globalAlpha = .25 * m; cx.shadowColor = '#fff'; cx.shadowBlur = 24; cx.strokeStyle = 'rgba(255,255,255,.35)'; cx.lineWidth = 1;
-      cx.beginPath(); cx.arc(ox, oy, R, Math.PI * .35, Math.PI * 1.75); cx.stroke(); cx.restore();
+    // moon: opens with a radial wipe, then breathes
+    const mw = Math.min(W * .94, H * .5), mx = W / 2 - mw / 2, my = H * .4 - mw * .467, mk = eo((t - .2) / 1.8);
+    if (ok(IMG.moon) && mk > 0) {
+      cx.save(); cx.beginPath(); cx.moveTo(W / 2, my + mw * .48); cx.arc(W / 2, my + mw * .48, mw, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * mk); cx.closePath(); cx.clip();
+      const f = 1 + Math.sin(t * .8) * .006; cx.translate(W / 2, my + mw * .48); cx.scale(f, f); cx.rotate(t * .004); cx.translate(-W / 2, -(my + mw * .48));
+      put(IMG.moon, mx, my, mw, mk); cx.restore();
     }
-    // planets on their orbit, appearing one by one
-    PLAN.forEach(([a, r], i) => {
-      const k = eo((t - 1.2 - i * .12) / .5); if (!k) return;
-      const aa = a + t * .015, x = ox + Math.cos(aa) * R * 1.32, y = oy + Math.sin(aa) * R * 1.32, rad = R * r * k;
-      const pg = cx.createRadialGradient(x - rad * .35, y - rad * .35, rad * .1, x, y, rad); pg.addColorStop(0, '#ffffff'); pg.addColorStop(.6, '#9d9da4'); pg.addColorStop(1, '#3c3c42');
-      cx.fillStyle = pg; cx.beginPath(); cx.arc(x, y, rad, 0, 7); cx.fill();
-      cx.strokeStyle = 'rgba(255,255,255,.14)'; cx.beginPath(); cx.moveTo(ox + Math.cos(aa) * R * 1.02, oy + Math.sin(aa) * R * 1.02); cx.lineTo(x - Math.cos(aa) * rad, y - Math.sin(aa) * rad); cx.stroke();
-    });
-    // the stave: dotted wave, solid where loading has reached, notes and stars light up as it passes
-    const sy = H * .78, sx0 = W * .1, sx1 = W * .9, wav = x => sy + Math.sin((x - sx0) / (sx1 - sx0) * Math.PI * 2.2 + .6) * 12;
-    cx.fillStyle = 'rgba(255,255,255,.35)'; for (let x = sx0; x <= sx1; x += 5) cx.fillRect(x, wav(x) - 9, 1, 1);
-    const px = sx0 + (sx1 - sx0) * (p / 100);
-    cx.strokeStyle = 'rgba(255,255,255,.85)'; cx.lineWidth = 1; cx.beginPath(); for (let x = sx0; x <= px; x += 2) x === sx0 ? cx.moveTo(x, wav(x)) : cx.lineTo(x, wav(x)); cx.stroke();
-    const GL = [['♪', .12], ['★', .22], ['♫', .34], ['★', .45], ['♭', .55], ['♩', .66], ['★', .76], ['♬', .88]];
-    cx.textAlign = 'center';
-    for (const [g, f] of GL) { const x = sx0 + (sx1 - sx0) * f, on = px >= x; cx.globalAlpha = on ? .95 : .22; cx.fillStyle = '#fff'; cx.font = (g === '★' ? '9px' : '17px') + ' serif'; cx.fillText(g, x, wav(x) - (g === '★' ? 2 : 4) + (on ? 0 : 3)); }
-    cx.globalAlpha = 1;
-    // when everything is loaded: the dagger slides across the moon and writes the words; swallows cross
+    // the cage hangs from the top-left edge and sways
+    if (ok(IMG.cage)) { const cw = W * .2, sw = Math.sin(t * 1.1) * .045, k = eo((t - .6) / 1.2); cx.save(); cx.translate(W * .14, -cw * .55 + cw * .55 * k); cx.rotate(sw); put(IMG.cage, -cw / 2, 0, cw, .9 * k); cx.restore(); }
+    // stave = loading line: revealed left to right with progress
+    const sw2 = W * .9, sx = W * .05, sy = H * .79;
+    if (ok(IMG.stave)) { cx.save(); cx.beginPath(); cx.rect(sx, 0, sw2 * Math.max(.02, p / 100), H); cx.clip(); put(IMG.stave, sx, sy, sw2, .9); cx.restore(); put(IMG.stave, sx, sy, sw2, .12); }
+    // winged heart rests above the stave
+    if (ok(IMG.heart)) put(IMG.heart, W / 2 - W * .16, sy - W * .27, W * .32, .85 * eo((t - 1) / 1.2));
     if (readyT) {
-      const k = clamp(rt / 1.3);
-      dagger(W * .06, oy + R * .05, W * .88, k);
-      const wk = eo((rt - .5) / 1.6);
-      if (wk > 0) {
-        cx.save(); cx.beginPath(); cx.rect(0, 0, W * .08 + W * .86 * wk, H); cx.clip();
-        cx.font = `${Math.round(W * .15)}px Italianno, serif`; cx.textAlign = 'center'; cx.fillStyle = '#f4f4f6';
-        cx.shadowColor = 'rgba(0,0,0,.95)'; cx.shadowBlur = 10; cx.lineWidth = 2.2; cx.strokeStyle = 'rgba(20,20,24,.55)'; cx.strokeText('Sweet Nothings', ox, oy + R * .05 + W * .035); cx.fillText('Sweet Nothings', ox, oy + R * .05 + W * .035); cx.restore();
-      }
-      cx.fillStyle = '#f2f2f4';
-      [[0, 1.7], [.35, 1.3], [.7, 1.0]].forEach(([d, sc], i) => {
-        const u = (rt - .8 - d) / 2.6; if (u < 0 || u > 1.2) return;
-        const x = -40 + (W + 80) * u, y = oy - R * (1.25 - i * .35) - Math.sin(u * Math.PI) * 40 + i * 30;
-        swallow(x, y, sc, -.18 + Math.cos(u * 6) * .08, .5 + .5 * Math.abs(Math.sin(t * 9 + i)));
-      });
+      // the dagger slides in across the moon, its words revealed with it
+      if (ok(IMG.dagger)) { const dw = W * .98, k = eo(rt / 1.4), dx = W * .01 - dw * (1 - k) * .6; cx.save(); cx.beginPath(); cx.rect(0, 0, dx + dw, H); cx.clip(); put(IMG.dagger, dx, H * .4 - dw * .128, dw, k); cx.restore(); }
+      // swallows drift in from the right and settle
+      if (ok(IMG.swallows)) { const k = eo((rt - .5) / 1.8), ww = W * .36; put(IMG.swallows, W * .6 + (1 - k) * W * .5, H * .08 + (1 - k) * 30 + Math.sin(t * 1.4) * 3, ww, k * .95); }
     }
-    if (!grainPat) grainPat = cx.createPattern(grain, 'repeat');
-    cx.fillStyle = grainPat; cx.fillRect(0, 0, W, H);
+    cx.globalCompositeOperation = 'source-over';
     const goal = ready ? 100 : target;
     p += (goal - p) * .14;
     pct.textContent = Math.round(p) + '%'; bar.style.width = p + '%';
