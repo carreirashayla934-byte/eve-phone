@@ -1,5 +1,5 @@
-// 人设 tab: the active character as a dossier card + live status panel.
-import { h, icon, push, toast } from '../ui.js';
+// 人设 tab as a little phone home screen (layout after the user's lover desktop): widgets on top, a 4-column app grid below.
+import { h, icon, push } from '../ui.js';
 import { activeChar, avatarUrl, messages } from '../store.js';
 import { counts } from '../memory.js';
 import { fmtTime } from '../prompt.js';
@@ -8,45 +8,42 @@ import MemoryView from './memory.js';
 import DiaryView from './diary.js';
 import Moments from './moments.js';
 
+const WK = ['SUNDAY', 'MONDAY', 'TUESDAY', 'WEDNESDAY', 'THURSDAY', 'FRIDAY', 'SATURDAY'];
+
 export default {
-  id: 'persona', title: '人设', sub: 'dossier',
+  id: 'persona', title: '人设', sub: 'home',
   render(el, p, { head, entry }) {
-    const box = h('div.wrap'); el.append(box);
+    const box = h('div.ph'); el.append(box);
     const draw = async () => {
+      head.querySelector('.vh-r').replaceChildren();
       const c = await activeChar();
-      head.querySelector('.vh-r').replaceChildren(c ? h('button.glass', { 'aria-label': '编辑', onclick: () => push(CharEdit, { id: c.id }) }, icon('edit')) : '');
-      if (!c) {
-        box.replaceChildren(h('div.empty', {}, h('b', {}, '还没有人住进来')));
-        return;
-      }
+      if (!c) { box.replaceChildren(h('div.empty', {}, h('b', {}, '还没有人住进来'))); return; }
       const u = await avatarUrl(c);
-      const photo = h('div.photo'); if (u) photo.style.backgroundImage = `url(${u})`; else photo.textContent = c.name.slice(0, 1);
-      const msgs = await messages(c.id); const mc = await counts(c.id);
-      const last = msgs.filter(m => m.kind !== 'sys').slice(-1)[0];
+      const av = (cls) => { const d = h('i.ph-av' + cls); if (u) d.style.backgroundImage = `url(${u})`; else d.textContent = c.name.slice(0, 1); return d; };
+      const msgs = (await messages(c.id)).filter(m => m.kind !== 'sys'); const mc = await counts(c.id);
+      const last = msgs[msgs.length - 1];
       const days = Math.max(1, Math.ceil((Date.now() - (c.createdAt || Date.now())) / 86400000));
-      const fr = (k, v) => v ? h('div.fieldrow', {}, h('span', {}, k), h('div', {}, v)) : null;
+      const now = new Date();
+      const lastTxt = last ? (last.role === 'user' ? '你：' : '') + (last.kind === 'ticket' ? '[转账]' : String(last.content).split(/\s*\/\/\s*/)[0]) : '还没说过话';
+      const app = (ic, name, fn) => h('button.ph-app', { onclick: fn }, h('span.ph-box.glass', {}, icon(ic, 28)), h('span.ph-name', {}, name));
       box.replaceChildren(
-        h('article.dossier.glass', {},
-          h('div.top', {}, photo, h('div', { style: { minWidth: 0 } },
-            h('div.no', {}, `No.${String(c.createdAt || 0).slice(-6)}`), h('h2', {}, c.name), c.enName ? h('div.en', {}, c.enName) : null)),
-          h('div.rule'),
-          fr('PROFILE', c.persona ? c.persona.slice(0, 120) + (c.persona.length > 120 ? '…' : '') : '——'),
-          fr('VOICE', c.personality ? c.personality.slice(0, 80) + (c.personality.length > 80 ? '…' : '') : ''),
-          fr('MODE', c.mode === 'offline' ? '线下 · 在你身边' : '线上 · 隔着屏幕')),
-        h('div.section-t', {}, 'Status', h('span', { style: { fontFamily: 'var(--script)', fontSize: '18px', letterSpacing: 0 } }, last ? '最近 ' + fmtTime(last.at) : 'not yet')),
-        h('div.statgrid', {},
-          stat('Mood', c.mood || '——'),
-          stat('Doing', c.doing || '——'),
-          stat('Days', `第 ${days} 天`),
-          stat('Memory', `${mc.total} 条${mc.candidate ? ` · 待确认 ${mc.candidate}` : ''}`),
-          h('div.stat.wide.glass', {}, h('small', {}, 'Last Words'), h('b', { style: { fontSize: '15px', fontFamily: 'var(--sans)', fontWeight: 400, marginTop: '8px' } }, last ? (last.role === 'user' ? '你：' : '') + last.content.split('|')[0].slice(0, 60) : '你们还没说过话'))),
-        h('div.quick', {},
-          h('button.btn', { onclick: () => push(MemoryView, { charId: c.id }) }, icon('spark', 18), '记忆'),
-          h('button.btn', { onclick: () => push(DiaryView, { charId: c.id }) }, icon('diary', 18), '日记'),
-          h('button.btn', { onclick: () => push({ ...Moments, header: undefined, title: '动态', sub: 'moments' }) }, icon('orbit', 18), '动态'),
-          ),
-      );
-      function stat(k, v, fn) { return h(fn ? 'button.stat.glass' : 'div.stat.glass', { onclick: fn, style: { textAlign: 'left', alignItems: 'flex-start' } }, h('small', {}, k), h('b', {}, v)); }
+        // wide: who lives here + days together
+        h('button.ph-w.ph-wide.glass', { onclick: () => push(CharEdit, { id: c.id }) },
+          h('div.ph-top', {}, av('.lg'), h('div.ph-id', {}, h('b', {}, c.name), c.enName ? h('em', {}, c.enName) : null), h('small', {}, 'TOGETHER')),
+          h('div.ph-num', {}, h('b', {}, String(days)), h('span', {}, '天')),
+          h('div.ph-foot', {}, h('span', {}, lastTxt), h('em', {}, c.mode === 'offline' ? '线下' : '线上'))),
+        h('div.ph-row', {},
+          // small: status
+          h('div.ph-w.ph-sq.ph-on.glass', {}, h('div.ph-onav', {}, av(''), h('i.ph-dot')), h('b', {}, c.mood || '——'),
+            h('div.ph-pills', {}, h('span.ph-pill', {}, c.doing || '在等你'), last ? h('span.ph-pill.dk', {}, fmtTime(last.at)) : null)),
+          // small: today
+          h('div.ph-w.ph-sq.ph-today.glass', {}, h('div.ph-d', {}, h('b', {}, String(now.getDate())), h('span', {}, WK[now.getDay()])),
+            h('p', {}, `记忆 ${mc.total} 条` + (mc.candidate ? ` · 待确认 ${mc.candidate}` : '')))),
+        h('div.ph-grid', {},
+          app('edit', '人设卡', () => push(CharEdit, { id: c.id })),
+          app('spark', '记忆', () => push(MemoryView, { charId: c.id })),
+          app('diary', '日记', () => push(DiaryView, { charId: c.id })),
+          app('orbit', '动态', () => push({ ...Moments, header: undefined, title: '动态', sub: 'moments' }))));
     };
     entry.reload = draw; draw();
   },

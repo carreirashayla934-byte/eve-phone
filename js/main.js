@@ -37,20 +37,37 @@ async function boot() {
 
 let activeTab = START, dockApi;
 
-// left half drawer: new character + your own settings
+// left drawer (layout after the user's ref IMG_2683): you · current character card + all chats · part list · footer bar
 async function openDrawer() {
+  const st = await import('./store.js');
   const m = await kvGet('mask', {});
-  const av = hh('div.av'); const u = m.avatar ? await blobUrl(m.avatar) : ''; if (u) av.style.backgroundImage = `url(${u})`; else av.textContent = (m.name || '我').slice(0, 1);
+  const meAv = hh('div.dw-me-av'); const u = m.avatar ? await blobUrl(m.avatar) : ''; if (u) meAv.style.backgroundImage = `url(${u})`; else meAv.textContent = (m.name || '我').slice(0, 1);
+  const cs = await st.chars(); const cur = await st.activeChar();
   const mask = hh('div.mask');
-  const item = (ic, t, fn) => hh('button', { onclick: () => { close(); setTimeout(fn, 200); } }, icon(ic, 20), t);
+  const later = fn => () => { close(); setTimeout(fn, 200); };
+  const rb = (ic, label, fn) => hh('button.dw-rb', { 'aria-label': label, onclick: later(fn) }, icon(ic, 20));
+  const when = t => { if (!t) return ''; const d = new Date(t), n = new Date(); const hm = d.toTimeString().slice(0, 5);
+    if (d.toDateString() === n.toDateString()) return hm; const y = new Date(n - 864e5); if (d.toDateString() === y.toDateString()) return 'Yesterday ' + hm;
+    return (d.getMonth() + 1) + '/' + d.getDate(); };
+  const rows = await Promise.all(cs.map(async c => {
+    const ms = (await st.messages(c.id)).filter(x => x.kind !== 'sys'); const last = ms[ms.length - 1];
+    const av = hh('div.dw-av'); const au = await st.avatarUrl(c); if (au) av.style.backgroundImage = `url(${au})`; else av.textContent = (c.name || '·').slice(0, 1);
+    const prev = last ? (last.kind === 'ticket' ? '[转账]' : String(last.content).split(/\s*\/\/\s*/)[0].replace(/\n/g, ' ')) : '';
+    return hh('button.dw-row' + (cur && cur.id === c.id ? '.on' : ''), { onclick: later(async () => { await st.setActive(c.id); go(2); }) },
+      av, hh('div.dw-t', {}, hh('div.dw-l1', {}, hh('b', {}, c.name || '未命名'), hh('time', {}, when(last?.at))), prev ? hh('span', {}, prev) : null));
+  }));
+  const coverU = cur ? (cur.cover ? await blobUrl(cur.cover) : await st.avatarUrl(cur)) : '';
+  const cover = hh('div.dw-cover', {}, hh('span.dw-pill', {}, '当前'), hh('b', {}, cur?.enName || cur?.name || 'eve'), cur ? hh('small', {}, cur.subtitle || cur.name) : null);
+  if (coverU) cover.style.backgroundImage = `linear-gradient(180deg,rgba(0,0,0,0) 30%,rgba(0,0,0,.55)),url(${coverU})`;
+  const part = (ic, t, fn) => hh('button.dw-part', { onclick: later(fn) }, hh('span.dw-pi', {}, icon(ic, 20)), t);
   const d = hh('aside.drawer.glass', {},
-    hh('div.me', {}, av, hh('div', {}, hh('b', {}, m.name || '还没有名字'), hh('small', {}, m.cap2 || ''))),
-    hh('div.dl', {},
-      item('plus', '新建角色', () => push(CharEdit, {})),
-      hh('div.lab', {}, 'Mine'),
-      item('image', '壁纸与玻璃', () => push(GlassTuner)),
-      item('box', '备份与存储', () => push(BackupView))),
-    hh('div.foot', {}, 'eve, always here'));
+    hh('div.dw-head', {}, meAv, hh('div.dw-who', {}, hh('b', {}, m.name || '还没有名字'), m.cap2 ? hh('small', {}, m.cap2) : null),
+      rb('image', '壁纸与玻璃', () => push(GlassTuner)), rb('box', '备份与存储', () => push(BackupView))),
+    hh('div.dw-scroll', {},
+      hh('div.dw-card', {}, cover, ...rows),
+      hh('div.dw-lab', {}, hh('span', {}, '· PART'), hh('span', {}, String(cs.length))),
+      hh('div.dw-card.dw-parts', {}, part('plus', '新建角色', () => push(CharEdit, {})))),
+    hh('div.dw-foot', {}, hh('span', {}, '· eve'), hh('i', {}, 'always here')));
   const wrap = hh('div.drawer-wrap', {}, mask, d);
   document.body.append(wrap);
   requestAnimationFrame(() => wrap.classList.add('show'));
@@ -120,7 +137,7 @@ function buildDock() {
     const hh = (restH + (62 + 14 - restH) * u) * (1 - 1.4 * stretch * u);
     sel.style.width = restW + 'px'; const tt = Math.max(-1, Math.min(1, (x - g.d.left - g.d.width / 2) / (g.d.width / 2))); const dy = BEND * tt * tt; const ang = Math.atan(2 * BEND * tt / (g.d.width / 2));
     sel.style.transform = `translate(${x - g.d.left - 4 - restW / 2}px,${dy}px) rotate(${ang}rad)`; sel.style.opacity = u > .25 ? 0 : 1;
-    const away = dock.classList.contains('away');
+    const away = dock.classList.contains('away') || dock.classList.contains('hid');
     if (u > .02 && !away) { cap.classList.remove('off'); cap.style.width = w + 'px'; cap.style.height = hh + 'px'; cap.style.transform = `translate(${x - w / 2}px,${g.d.top + 35 + dy - hh / 2}px) rotate(${ang}rad)`; cap.dataset.rot = ang.toFixed(4); }
     else cap.classList.add('off');
     tabs.forEach((t, i) => t.classList.toggle('mag', u > .4 && Math.abs(g.centers[i] - x) < g.slot * .5));

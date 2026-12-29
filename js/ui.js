@@ -204,7 +204,7 @@ export function setLumSource(fn) { lumFn = fn; scheduleAdapt(); }
 export function scheduleAdapt() { clearTimeout(adaptT); adaptT = setTimeout(adaptIcons, 90); }
 function adaptIcons() {
   if (!lumFn) return;
-  for (const e of document.querySelectorAll('.glass:not(.dock):not(.drawer):not(.sheet), .section-t, .vh-t, .fd .lb, .empty, .stat')) {
+  for (const e of document.querySelectorAll('.glass:not(.dock):not(.drawer):not(.sheet), .section-t, .vh-t, .fd .lb, .empty, .stat, .ph-name')) {
     const r = e.getBoundingClientRect(); if (!r.width || r.bottom < 0 || r.top > innerHeight) continue;
     e.classList.toggle('ink-light', lumFn(r.left + r.width / 2, r.top + Math.min(r.height / 2, 40)) < 0.48);
   }

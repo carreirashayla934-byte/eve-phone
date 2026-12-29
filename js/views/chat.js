@@ -21,8 +21,9 @@ export default {
     const plus = h('button', { 'aria-label': '更多' }, icon('plus'));
     const tools = h('div.tools');
     const vbtn = h('button.vbtn', { 'aria-label': '语音', onclick: () => toast('语音待接') }, icon('wave', 20));
-    const composer = h('div.composer', {}, h('div.bar', {}, plus, ta, vbtn, send), tools);
+    const composer = h('div.composer', {}, h('div.bar', {}, plus, h('div.fld', {}, ta), vbtn, send), tools);
     page.append(composer);
+    head.querySelectorAll('.glass').forEach(x => x.classList.remove('glass'));
     const title = head.querySelector('.vh-t');
     const right = head.querySelector('.vh-r');
 
@@ -39,6 +40,7 @@ export default {
       page.classList.toggle('offline', c.mode === 'offline');
       title.replaceChildren(...[h('b', {}, c.name), h('small', {}, c.subtitle || (c.mode === 'offline' ? 'face to face' : 'always online')),
         c.mood ? h('span.modechip', {}, c.mood) : null].filter(Boolean));
+      title.dataset.sub = c.subtitle || 'Weep with me, mourn with me';
       buildTools();
       list = await messages(c.id);
       if (!list.length && c.greeting && !c.greeted) {
@@ -56,7 +58,7 @@ export default {
     }
 
     function buildTools() {
-      const t = (ic, label, fn, pending) => h('button', { onclick: () => { tools.classList.remove('show'); fn(); } }, h('span.ic.cglass', {}, icon(ic)), label);
+      const t = (ic, label, fn, pending) => h('button', { onclick: () => { tools.classList.remove('show'); fn(); } }, h('span.ic', {}, icon(ic)), label);
       tools.replaceChildren(
         t('heart', c.mode === 'offline' ? '回线上' : '见面', toggleMode),
         t('mail', '转账', transfer),
@@ -95,7 +97,7 @@ export default {
       const isMe = m.role === 'user';
       if (m.mode === 'offline') {
         const paras = (await applyRegex(m.content, 'offline')).split('\n').filter(Boolean);
-        const box = h('div.scene' + (isMe ? '.me' : '.cglass'), { 'data-id': m.id });
+        const box = h('div.scene' + (isMe ? '.me' : ''), { 'data-id': m.id });
         if (!prev || prev.role !== m.role || prev.mode !== 'offline') box.append(h('span.nm', {}, isMe ? (mask.name || 'you') : (c.enName || c.name)));
         for (const p of paras) box.append(h('p', { html: actsHtml(p) }));
         bindPress(box, m); frag.append(box); return frag;
@@ -110,7 +112,7 @@ export default {
         const [amt, note] = (m.content || '').split('|');
         row.append(h('div.ticket', {}, h('div.amt', {}, h('small', {}, '¥'), amt || '0'), h('div.tn', {}, note || (isMe ? '给你的' : '拿去花')), h('div.ts', {}, isMe ? 'TRANSFER · SENT' : 'TRANSFER · FOR YOU')));
       } else {
-        const b = h('div.b' + (isMe ? '' : '.cglass'));
+        const b = h('div.b');
         const [main, tr] = m.content.split(/\s*\/\/\s*/);
         const shown = await applyRegex(tr != null && !isMe ? main : m.content, 'chat');
         if (/<[a-z][\s\S]*>/i.test(shown)) b.innerHTML = shown; else b.textContent = shown;
@@ -301,6 +303,17 @@ export const ChatTab = {
   id: 'chat-tab', cls: 'chat', title: '',
   render(el, p, ctx) {
     let cleanup = null, alive = true;
+    // full-screen chat: dock hides; swipe up from the bottom edge to bring it back
+    const dock = document.getElementById('dock'); let hideT = 0, y0 = null;
+    const hide = () => { dock && dock.classList.add('hid'); document.body.classList.remove('dock-peek'); };
+    const peek = () => { if (!dock) return; dock.classList.remove('hid'); document.body.classList.add('dock-peek'); clearTimeout(hideT); hideT = setTimeout(hide, 4000); };
+    const ts = e => { const t = e.touches[0]; y0 = t.clientY > innerHeight - 70 ? t.clientY : null; };
+    const te = e => { if (y0 == null) return; if (y0 - e.changedTouches[0].clientY > 30) peek(); y0 = null; };
+    const tap = e => { if (document.body.classList.contains('dock-peek') && !e.target.closest('#dock')) hide(); };
+    document.body.classList.add('chat-full'); hide();
+    addEventListener('touchstart', ts, { passive: true }); addEventListener('touchend', te, { passive: true }); addEventListener('pointerdown', tap, true);
+    const offFull = () => { clearTimeout(hideT); document.body.classList.remove('chat-full', 'dock-peek'); dock && dock.classList.remove('hid');
+      removeEventListener('touchstart', ts); removeEventListener('touchend', te); removeEventListener('pointerdown', tap, true); };
     (async () => {
       const { activeChar } = await import('../store.js');
       const c = await activeChar(); if (!alive) return;
@@ -313,7 +326,7 @@ export const ChatTab = {
       const Chat = (await import('./chat.js')).default;
       cleanup = Chat.render(el, { charId: c.id }, ctx);
     })();
-    return () => { alive = false; cleanup && cleanup(); };
+    return () => { alive = false; offFull(); cleanup && cleanup(); };
   },
   onResume(b, p, e) { e.reload && e.reload(); },
 };
