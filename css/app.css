@@ -764,6 +764,9 @@ svg.i.di{stroke-width:1.8}
 [data-tg=tint][data-tint-light="1"] .tg.on i{background:#141416}
 /* black capsules: 全黑 = solid black; 磨砂 = frosted smoke */
 [data-btn=black] :is(.btn.dark,.wbt-filters button.on,.lt-seg button.on,.lt-durs button.on,.cal-d.sel,.wbt-lamp.const,.wbt-stat.dark,.ph-foot em,.ph-on .tm){background:#000;background-image:none;box-shadow:none}
-[data-btn=frost] :is(.btn.dark,.wbt-filters button.on,.lt-seg button.on,.lt-durs button.on,.cal-d.sel,.wbt-lamp.const,.wbt-stat.dark,.ph-foot em){background:rgba(24,24,28,.42);background-image:radial-gradient(ellipse at 30% 0%,rgba(255,255,255,.22),transparent 60%);-webkit-backdrop-filter:blur(18px) saturate(1.4);backdrop-filter:blur(18px) saturate(1.4);box-shadow:inset 0 0 0 1px rgba(255,255,255,.28),inset 0 1px 0 rgba(255,255,255,.3),0 6px 18px rgba(0,0,0,.12);color:#fff}
+[data-btn=frost] :is(.btn.dark,.wbt-filters button.on,.lt-seg button.on,.lt-durs button.on,.cal-d.sel,.wbt-lamp.const,.wbt-stat.dark,.ph-foot em){background-color:rgba(48,54,62,.10);background-image:linear-gradient(#ffffff1c,#ffffff06 48%,#ffffff0e);-webkit-backdrop-filter:blur(6px) saturate(120%);backdrop-filter:blur(6px) saturate(120%);border:1px solid rgba(214,225,235,.20);box-shadow:0 2px 7px rgba(0,0,0,.10),inset 0 .5px 0 rgba(255,255,255,.25),inset 0 -.5px 0 rgba(0,0,0,.10);color:#050505}
+[data-btn=frost] :is(.btn.dark,.wbt-lamp.const) svg.i{stroke:#050505}
+[data-btn=frost] .wbt-lamp.const i{background:#050505;border-color:#050505}
+[data-btn=frost] .wbt-stat.dark small{color:rgba(5,5,5,.5)}
 .bt-tint{width:44px;height:30px;border:0;padding:0;border-radius:10px;background:none;overflow:hidden}
 .bt-tint::-webkit-color-swatch-wrapper{padding:0}.bt-tint::-webkit-color-swatch{border:0;border-radius:10px}
