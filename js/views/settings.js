@@ -397,10 +397,10 @@ export const GlassTuner = {
       const rows = snd.KINDS.map(([k, n]) => { const r = h('button.row', { onclick: () => pickSound(k, n, r) }, h('div.t', {}, h('b', {}, n)), h('span.bt-v', {}, snd.pickName(k)), icon('chev', 16)); return r; });
       function pickSound(k, n, r) {
         const cur = snd.pickOf(k);
-        const item = (p, label) => h('button.row' + (cur === p ? '.on' : ''), { onclick: async e => { const pk = { ...(snd.soundCfg().pick || {}), [k]: p }; await snd.saveSound({ pick: pk }); snd.playPick(p); r.querySelector('.bt-v').textContent = snd.pickName(k); e.currentTarget.parentNode.querySelectorAll('.row.on').forEach(x => x.classList.remove('on')); e.currentTarget.classList.add('on'); } },
+        const item = (p, label) => h('button.row' + (cur === p ? '.on' : ''), { onclick: async e => { const pk = { ...(snd.soundCfg().pick || {}), [k]: p }; await snd.saveSound({ pick: pk }); snd.playPick(p); r.querySelector('.bt-v').textContent = snd.pickName(k); e.currentTarget.closest('.bt-snd').querySelectorAll('.row.on').forEach(x => x.classList.remove('on')); e.currentTarget.classList.add('on'); } },
           h('div.t', {}, h('b', {}, label)), cur === p ? icon('check', 16) : null);
         const s = sheet(n, h('div.bt-snd', {},
-          h('div.group-card', {}, item('off', '无'), ...snd.LIBRARY.map(([id, nm2]) => { const b = item('b:' + id, nm2); b.addEventListener('pointerenter', () => {}); return b; })),
+          h('div.group-card', {}, item('off', '无')), ...[...new Set(snd.LIBRARY.map(x => x[2]))].flatMap(g => [h('div.section-t', {}, g), h('div.group-card', {}, ...snd.LIBRARY.filter(x => x[2] === g).map(([id, nm2]) => item('b:' + id, nm2)))]),
           h('div.btns', {}, h('button.btn', { onclick: async () => { const f = await pickFile('audio/*'); if (!f) return; await snd.uploadSound(k, f); r.querySelector('.bt-v').textContent = '自定义'; snd.playPick(snd.pickOf(k)); s.close(); } }, '用自己的音频'))));
       }
       box.append(...sec('Sound', kv('提示音', toggle(!!sc.on, v => snd.saveSound({ on: v }))), h('div.sl', {}, h('span', {}, '音量'), vol, volo), h('div.group-card.bt-rows', {}, ...rows)));

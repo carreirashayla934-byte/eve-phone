@@ -171,11 +171,13 @@ const Chat = {
     });
     function findSheet() {
       const q = input('', '搜索聊天记录', 'search'); const out = h('div.find-l');
-      const run = () => { const k = q.value.trim(); out.replaceChildren(...(k ? list.filter(m => m.kind !== 'sys' && String(m.content).includes(k)).slice(-40).reverse().map(m =>
+      let favOnly = false;
+      const run = () => { const k = q.value.trim(); out.replaceChildren(...(k || favOnly ? list.filter(m => m.kind !== 'sys' && (!favOnly || m.fav) && (!k || String(m.content).includes(k))).slice(-60).reverse().map(m =>
         h('button.find-r', { onclick: () => { s.close(); const n = msgs.querySelector(`[data-id="${m.id}"]`); if (n) { n.scrollIntoView({ block: 'center', behavior: 'smooth' }); n.classList.add('flash'); setTimeout(() => n.classList.remove('flash'), 1600); } } },
           h('time', {}, (m.role === 'user' ? (mask.name || '我') : (c.remark || c.name)) + ' · ' + fmtTime(m.at)), h('p', {}, String(m.content).split('|')[0]))) : [])); };
       q.addEventListener('input', run);
-      const s = sheet('查找聊天记录', h('div', {}, q, out)); setTimeout(() => q.focus(), 300);
+      const seg = h('div.seg', { style: { marginBottom: '10px' } }); const draw = () => seg.replaceChildren(...[[false, '全部'], [true, '收藏']].map(([v, n]) => h('button' + (favOnly === v ? '.on' : ''), { onclick: () => { favOnly = v; draw(); run(); } }, n))); draw();
+      const s = sheet('查找聊天记录', h('div', {}, seg, q, out)); setTimeout(() => q.focus(), 300);
     }
 
     // ---------- 聊天设置 (star, top-right) ----------
@@ -246,7 +248,7 @@ const Chat = {
         bindPress(box, m); frag.append(box); if (m.state) { const sc = stateCard(m); if (sc) frag.append(sc); } return frag;
       }
       const run = prev && prev.role === m.role && prev.kind !== 'sys' && prev.mode !== 'offline' && m.at - prev.at < GAP_RUN;
-      const row = h('div.m' + (isMe ? '.me' : ''), { 'data-id': m.id, 'data-role': m.role });
+      const row = h('div.m' + (isMe ? '.me' : '') + (m.fav ? '.fav' : ''), { 'data-id': m.id, 'data-role': m.role });
       if (!run) row.append(h('div.who', {}, isMe ? av(true) : h('button.who-av', { onclick: e => { e.stopPropagation(); innerCard(); } }, av(false)), h('div.caps', {},
         h('div.cap1', {}, capLine(isMe)),
         h('div.cap2', {}, capKo(isMe)))));
@@ -265,6 +267,7 @@ const Chat = {
         if (m.failed) b.classList.add('fail');
         if (m.quote) row.append(h('div.qref', {}, m.quote.who + '：' + m.quote.text));
         row.append(b);
+        if (m.edited) row.append(h('div.edited', {}, '已编辑'));
       }
       bindPress(row, m);
       frag.append(row); if (m.state) { const sc = stateCard(m); if (sc) frag.append(sc); } return frag;
@@ -310,6 +313,7 @@ const Chat = {
       const s = sheet(null, h('div.group-card', { style: { marginTop: 0 } },
         h('button.row', { onclick: () => { s.close(); setQuote(m); } }, icon('reply', 20), h('div.t', {}, h('b', {}, '引用'))),
         h('button.row', { onclick: () => { navigator.clipboard?.writeText(m.content); toast('已复制'); s.close(); } }, icon('doc'), h('div.t', {}, h('b', {}, '复制'))),
+        h('button.row', { onclick: async () => { s.close(); m.fav = !m.fav; await updateMessage(m); msgs.querySelector(`[data-id="${m.id}"]`)?.classList.toggle('fav', !!m.fav); toast(m.fav ? '收藏了' : '取消收藏'); } }, icon('heart'), h('div.t', {}, h('b', {}, m.fav ? '取消收藏' : '收藏'))),
         h('button.row', { onclick: () => { s.close(); edit(m); } }, icon('edit'), h('div.t', {}, h('b', {}, '编辑'))),
         m.role === 'user' && m.kind !== 'recall' ? h('button.row', { onclick: () => { s.close(); recall(m); } }, icon('refresh'), h('div.t', {}, h('b', {}, '撤回'))) : null,
         m.role === 'assistant' ? h('button.row', { onclick: async () => { s.close(); await mem.add(c.id, 'long', m.content, { from: '手动' }); toast('已存进长期记忆'); } }, icon('spark'), h('div.t', {}, h('b', {}, '记住这句'))) : null,
@@ -317,7 +321,7 @@ const Chat = {
     }
     function edit(m) {
       const i = h('textarea.in', { value: m.content, rows: 4 });
-      const s = sheet('编辑消息', i, { actions: [h('button.btn.ghost', { onclick: () => s.close() }, '取消'), h('button.btn.dark', { onclick: async () => { m.content = i.value; await updateMessage(m); s.close(); renderAll(); } }, '保存')] });
+      const s = sheet('编辑消息', i, { actions: [h('button.btn.ghost', { onclick: () => s.close() }, '取消'), h('button.btn.dark', { onclick: async () => { if (m.content !== i.value) m.edited = true; m.content = i.value; await updateMessage(m); s.close(); renderAll(); } }, '保存')] });
     }
 
     // ---------- sending ----------
@@ -334,8 +338,12 @@ const Chat = {
       }
       linkRails(); scrollEnd();
       // wait a beat so several quick messages get one reply, like a real person reading
-      clearTimeout(timer); timer = setTimeout(reply, c.mode === 'offline' ? 300 : (c.delaySec ?? 1.4) * 1000);
+      clearTimeout(timer); const wait = c.mode === 'offline' ? 300 : (c.delaySec ?? 1.4) * 1000; timer = setTimeout(reply, wait);
+      // he reads first, then starts typing while you wait
+      clearTimeout(preT); preTyping?.remove();
+      if (c.mode !== 'offline' && wait > 1200) preT = setTimeout(() => { if (busy) return; preTyping = h('div.m', { 'data-role': 'assistant' }, h('div.rail', {}, h('i')), h('div.b.typing', {}, h('span'), h('span'), h('span'))); msgs.append(live(preTyping)); scrollEnd(); }, Math.min(wait * .4, 4000));
     }
+    let preT = 0, preTyping = null;
     // ---------- photos: several at once land as one fanned stack, like Messages ----------
     async function sendPhotos() {
       const files = await pickImages(9); if (!files.length) return; await ready;
@@ -471,7 +479,7 @@ const Chat = {
       return run.then(q => q && !opt.found ? new Promise(r => setTimeout(r, 400)).then(() => reply({ ...opt, found: q })) : undefined);
     }
     async function replyRun(opt = {}) {
-      busy = true; searchQ = '';
+      busy = true; searchQ = ''; clearTimeout(preT); preTyping?.remove(); preTyping = null;
       const scene = c.mode === 'offline' ? 'offline' : 'chat';
       const hist = historyFor();
       // the newest user turns become `input`, the rest stays as history
