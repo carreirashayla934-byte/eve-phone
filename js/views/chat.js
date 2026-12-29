@@ -19,10 +19,10 @@ export default {
     const ta = h('textarea', { rows: 1, placeholder: '说点什么…', enterkeyhint: 'send' });
     const send = h('button.send', { 'aria-label': '发送', disabled: true }, icon('send', 20));
     const plus = h('button', { 'aria-label': '更多' }, icon('plus'));
-    const tools = h('div.tools');
+    const tools = h('div.pmenu', {}, h('div.pm-bg'), h('div.pm-list'));
     const vbtn = h('button.vbtn', { 'aria-label': '语音', onclick: () => toast('语音待接') }, icon('wave', 20));
-    const composer = h('div.composer', {}, h('div.bar', {}, plus, h('div.fld', {}, ta), vbtn, send), tools);
-    page.append(composer);
+    const composer = h('div.composer', {}, h('div.bar', {}, plus, h('div.fld', {}, ta), vbtn, send));
+    page.append(tools, composer);
     head.querySelectorAll('.glass').forEach(x => x.classList.remove('glass'));
     const title = head.querySelector('.vh-t');
     const right = head.querySelector('.vh-r');
@@ -34,7 +34,10 @@ export default {
     ta.addEventListener('input', () => { ta.style.height = 'auto'; ta.style.height = Math.min(120, ta.scrollHeight) + 'px'; send.disabled = !ta.value.trim(); });
     ta.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && matchMedia('(pointer:fine)').matches) { e.preventDefault(); doSend(); } });
     send.onclick = doSend;
-    plus.onclick = () => tools.classList.toggle('show');
+    // + opens an iOS-style app list: glass rows rise from the bottom with a staggered spring; scroll up for the rest
+    const pmClose = () => { if (!tools.classList.contains('show')) return; tools.classList.remove('show'); plus.classList.remove('x'); window.eveBeep?.('sheetClose'); };
+    plus.onclick = () => { if (tools.classList.contains('show')) return pmClose(); buildTools(); tools.classList.add('show'); plus.classList.add('x'); ta.blur(); window.eveBeep?.('sheetOpen'); const L = tools.querySelector('.pm-list'); L.scrollTop = L.scrollHeight; };
+    tools.querySelector('.pm-bg').onclick = pmClose;
 
     let ready = Promise.resolve();
     function load() { ready = doLoad(); return ready; }
@@ -64,9 +67,9 @@ export default {
     }
 
     function buildTools() {
-      const t = (ic, label, fn, pending) => h('button', { onclick: () => { tools.classList.remove('show'); fn(); } }, h('span.ic', {}, icon(ic)), label);
-      tools.replaceChildren(
-        t('heart', c.mode === 'offline' ? '回线上' : '见面', toggleMode),
+      let i = 0; const t = (ic, label, fn) => h('button.pm-row', { style: { '--i': i++ }, onclick: () => { pmClose(); fn(); } }, h('span.pm-ic', {}, icon(ic, 22)), h('span', {}, label));
+      tools.querySelector('.pm-list').replaceChildren(
+        t('pin', c.mode === 'offline' ? '回线上' : '见面', toggleMode),
         t('mail', '转账', transfer),
         t('orbit', '发动态', async () => { toast('他在想发什么…'); try { await postMoment(c); toast('他发了一条动态'); } catch (e) { toast(e.message); } }),
         t('refresh', '重回', regenAsk),

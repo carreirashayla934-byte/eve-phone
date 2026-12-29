@@ -266,3 +266,26 @@ body.chat-full.dock-peek .chat.root-view .composer{transform:translateY(-84px)}
 .st-card{display:none}
 .st-card.shown{display:block;animation:bub-in .45s cubic-bezier(.22,1.1,.36,1) both;transform-origin:20% 0}
 .m:not(.me) .who ~ .rail, .m:not(.me) .rail{cursor:pointer}
+/* + menu, after iOS Messages: frosted backdrop, glass rows rising from the bottom, scroll up for more */
+.pmenu{position:fixed;inset:0;z-index:30;pointer-events:none}
+.pmenu.show{pointer-events:auto}
+.pm-bg{position:absolute;inset:0;background:rgba(10,12,16,0);-webkit-backdrop-filter:blur(0);backdrop-filter:blur(0);transition:background .35s,backdrop-filter .35s,-webkit-backdrop-filter .35s}
+.pmenu.show .pm-bg{background:rgba(10,12,16,.34);-webkit-backdrop-filter:blur(22px) saturate(140%);backdrop-filter:blur(22px) saturate(140%)}
+.pm-list{position:absolute;left:14px;right:30%;bottom:calc(var(--safe-b) + 84px);max-height:min(62vh,520px);overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;display:flex;flex-direction:column;gap:4px;padding:10px 0;scrollbar-width:none;
+  -webkit-mask-image:linear-gradient(to bottom,transparent 0,#000 34px);mask-image:linear-gradient(to bottom,transparent 0,#000 34px)}
+.pm-list::-webkit-scrollbar{display:none}
+.pm-row{display:flex;align-items:center;gap:14px;height:54px;padding:0 6px;color:#fff;font-size:17px;letter-spacing:.3px;text-align:left;opacity:0;transform:translateY(26px) scale(.92);transform-origin:left center;transition:opacity .2s,transform .25s}
+.pmenu.show .pm-row{animation:pm-in .52s cubic-bezier(.2,1.3,.32,1) both;animation-delay:calc((8 - var(--i)) * 28ms)}
+@keyframes pm-in{from{opacity:0;transform:translateY(26px) scale(.92)}to{opacity:1;transform:none}}
+.pm-row:active .pm-ic{transform:scale(.9)}
+.pm-ic{position:relative;flex:none;width:46px;height:46px;border-radius:50%;display:grid;place-items:center;color:#fff;transition:transform .2s;
+  background-color:rgba(255,255,255,.12);background-image:radial-gradient(ellipse at top left,rgba(255,255,255,.22),transparent 60%);
+  -webkit-backdrop-filter:blur(10px) saturate(140%);backdrop-filter:blur(10px) saturate(140%);box-shadow:inset 0 0 0 1px rgba(255,255,255,.14),0 6px 16px rgba(0,0,0,.18)}
+.pm-ic::after{content:"";position:absolute;inset:-1px;border-radius:inherit;padding:1.2px;pointer-events:none;
+  background:linear-gradient(135deg,rgba(255,255,255,.95),rgba(255,255,255,.3) 14%,transparent 30%,transparent 70%,rgba(255,255,255,.28) 86%,rgba(255,255,255,.75));
+  -webkit-mask:linear-gradient(#fff 0 0) content-box,linear-gradient(#fff 0 0);-webkit-mask-composite:xor;mask:linear-gradient(#fff 0 0) content-box,linear-gradient(#fff 0 0);mask-composite:exclude}
+.chat .composer{position:relative;z-index:31}
+.composer .bar>button:first-child svg{transition:transform .4s cubic-bezier(.2,1.3,.3,1)}
+.composer .bar>button.x:first-child svg{transform:rotate(45deg)}
+.pm-list{align-items:flex-start}
+.pm-row{justify-content:flex-start;width:auto}
