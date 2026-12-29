@@ -20,7 +20,7 @@ const TABS = [
 ];
 const START = 2;
 
-const VERSION = 'v70';
+const VERSION = 'v71';
 async function boot() {
   const splash = runSplash();
   const upd = watchUpdates(splash);
@@ -202,7 +202,7 @@ function runSplash() {
   const ok = im => im.complete && im.naturalWidth;
   let readyT = 0;
   // particles: the crescent gathers out of silver dust; the dagger leaves a trail of sparks
-  let DUSTP = null; const SPARKS = []; let BURST = null, burstT = 0;
+  let DUSTP = null, dustT = 0; const SPARKS = []; let BURST = null, burstT = 0;
   // on entering, the whole picture breaks into dust and blows apart
   function burst() {
     const W = innerWidth, H = innerHeight, img = cx.getImageData(0, 0, cv.width, cv.height).data, pts = [], st = 3;
@@ -259,15 +259,15 @@ function runSplash() {
     const mw = Math.min(W * .94, H * .5), mx = W / 2 - mw / 2, my = H * .4 - mw * .467, ms = mw / 900;
     if (ok(IMG.ring)) { const k = eo((t - 1.6) / 2.4); if (k > 0) { const rx = mx + 445 * ms, ry = my + 424 * ms, sc = .86 + .14 * k;
       cx.save(); cx.translate(rx, ry); cx.rotate(t * .05 + (1 - k) * -.9); cx.scale(sc, sc); cx.translate(-rx, -ry); put(IMG.ring, mx, my, mw, k); cx.restore(); } }
-    if (ok(IMG.crescent) && !DUSTP) { try { sampleCrescent(); } catch { DUSTP = []; } }
-    if (DUSTP && DUSTP.length) { const ck = eo((t - 3.2) / 1.6);
+    if (ok(IMG.crescent) && !DUSTP) { dustT = Math.max(0, t - 1); try { sampleCrescent(); } catch { DUSTP = []; } }
+    if (DUSTP && DUSTP.length) { const ck = eo((t - dustT - 3.2) / 1.6);
       if (ck < 1) { cx.fillStyle = '#8a8a92';
-        for (const q of DUSTP) { const u = eo((t - 1 - q.dl) / 2.2), tx = mx + q.x * ms, ty = my + q.y * ms;
+        for (const q of DUSTP) { const u = eo((t - dustT - 1 - q.dl) / 2.2), tx = mx + q.x * ms, ty = my + q.y * ms;
           const sx = W / 2 + Math.cos(q.a0 + t * .3) * W * q.r0, sy = H * .4 + Math.sin(q.a0 + t * .3) * H * .5 * q.r0;
-          const x = sx + (tx - sx) * u, y = sy + (ty - sy) * u; cx.globalAlpha = (.25 + .6 * u) * (1 - ck) * clamp((t - .2) / .8);
+          const x = sx + (tx - sx) * u, y = sy + (ty - sy) * u; cx.globalAlpha = (.25 + .6 * u) * (1 - ck) * clamp((t - dustT - .2) / .8);
           const z = q.s > .9 ? 2.4 : 1.5; cx.fillRect(x - z / 2, y - z / 2, z, z); }
         cx.globalAlpha = 1; } }
-    if (ok(IMG.crescent)) { const k = eo((t - 3) / 1.8); if (k > 0) { const ccx = mx + 419 * ms, ccy = my + 424 * ms, sc = (.94 + .06 * k) * (1 + Math.sin(t * .8) * .006);
+    if (ok(IMG.crescent) && DUSTP) { const k = eo((t - dustT - 3) / 1.8); if (k > 0) { const ccx = mx + 419 * ms, ccy = my + 424 * ms, sc = (.94 + .06 * k) * (1 + Math.sin(t * .8) * .006);
       cx.save(); cx.translate(ccx, ccy); cx.scale(sc, sc); cx.translate(-ccx, -ccy); put(IMG.crescent, mx, my, mw, k); cx.restore(); } }
     // butterflies: a hanging moon with butterflies top-right, a stem of them under the band; both sway
     if (ok(IMG['bfly-moon'])) { const k = eo((t - 2.2) / 2), h = H * .2, w = h * IMG['bfly-moon'].naturalWidth / IMG['bfly-moon'].naturalHeight;
