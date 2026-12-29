@@ -400,3 +400,5 @@ body.chat-full.dock-peek .chat.root-view .composer{padding-bottom:calc(var(--saf
 .m .rail{z-index:2;cursor:pointer}
 .m .rail i::after{content:"";position:absolute;inset:-14px}
 .m .rail i{pointer-events:auto}
+
+.more-up{text-align:center;font-size:11px;letter-spacing:4px;color:var(--ink-3);padding:6px 0 10px;opacity:.6}

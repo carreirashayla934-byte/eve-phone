@@ -177,7 +177,7 @@ const Chat = {
       const q = input('', '搜索聊天记录', 'search'); const out = h('div.find-l');
       let favOnly = false;
       const run = () => { const k = q.value.trim(); out.replaceChildren(...(k || favOnly ? list.filter(m => m.kind !== 'sys' && (!favOnly || m.fav) && (!k || String(m.content).includes(k))).slice(-60).reverse().map(m =>
-        h('button.find-r', { onclick: () => { s.close(); const n = msgs.querySelector(`[data-id="${m.id}"]`); if (n) { n.scrollIntoView({ block: 'center', behavior: 'smooth' }); n.classList.add('flash'); setTimeout(() => n.classList.remove('flash'), 1600); } } },
+        h('button.find-r', { onclick: async () => { s.close(); const n = await showMsg(m.id); if (n) { n.scrollIntoView({ block: 'center', behavior: 'smooth' }); n.classList.add('flash'); setTimeout(() => n.classList.remove('flash'), 1600); } } },
           h('time', {}, (m.role === 'user' ? (mask.name || '我') : (c.remark || c.name)) + ' · ' + fmtTime(m.at)), h('p', {}, String(m.content).split('|')[0]))) : [])); };
       q.addEventListener('input', run);
       const seg = h('div.seg', { style: { marginBottom: '10px' } }); const draw = () => seg.replaceChildren(...[[false, '全部'], [true, '收藏']].map(([v, n]) => h('button' + (favOnly === v ? '.on' : ''), { onclick: () => { favOnly = v; draw(); run(); } }, n))); draw();
@@ -220,11 +220,19 @@ const Chat = {
 
     // ---------- rendering ----------
     let avatarC = '', avatarU = '';
+    let win = 80, growing = false;
+    el.addEventListener('scroll', async () => {
+      if (growing || el.scrollTop > 120 || win >= list.length) return;
+      growing = true; const h0 = el.scrollHeight; win += 80; await renderAll(); el.scrollTop += el.scrollHeight - h0; growing = false;
+    }, { passive: true });
+    async function showMsg(id) { const i = list.findIndex(x => x.id === id); if (i >= 0 && i < list.length - win) { win = list.length - i + 10; await renderAll(); } return msgs.querySelector(`[data-id="${id}"]`); }
     async function renderAll() {
       avatarC = await avatarUrl(c); avatarU = mask.avatar ? await (await import('../db.js')).blobUrl(mask.avatar) : '';
       const frag = document.createDocumentFragment();
-      let prev = null;
-      for (const m of list) { frag.append(await node(m, prev)); prev = m; }
+      // long histories: only the newest WIN messages are drawn; scrolling to the top draws earlier ones
+      const from = Math.max(0, list.length - win); let prev = list[from - 1] || null;
+      if (from > 0) frag.append(h('div.more-up', {}, '· · ·'));
+      for (const m of list.slice(from)) { frag.append(await node(m, prev)); prev = m; }
       msgs.replaceChildren(frag);
       linkRails(); verSwitch();
     }
@@ -532,17 +540,20 @@ const Chat = {
     }
     function historyFor() {
       const src = list.filter(m => !m.summarized && m.kind !== 'sys').slice(-(c.ctxN || 24));
-      const out = []; let prevAt = 0;
-      for (const m of src) {
+      const out = []; let prevAt = 0; const cut = src.length - 10;   // saves tokens: older lines are trimmed, old photos become text
+      for (const [i, m] of src.entries()) {
         if (c.timeSense !== false && prevAt && m.at - prevAt > 30 * 60000) out.push({ role: 'system', content: `（${gapText(m.at - prevAt)}后，${fmtTime(m.at)}${partOfDay(m.at)}）` });
         prevAt = m.at;
         if (m.kind === 'recall') { out.push({ role: m.role === 'user' ? 'user' : 'assistant', content: m.role === 'user' ? '[撤回了一条消息]' : `[你发了又撤回的话：${m.recalled || ''}]`, at: m.at }); continue; }
         if (CARDS[m.kind]) { out.push({ role: m.role === 'user' ? 'user' : 'assistant', content: cardText(m), at: m.at }); continue; }
-        if (m.kind === 'photos') { out.push({ role: 'user', content: `[发了${(m.imgs || []).length}张图片]⟦img:${(m.imgs || []).join(',')}⟧`, at: m.at }); continue; }
+        if (m.kind === 'photos') { out.push({ role: 'user', content: `[发了${(m.imgs || []).length}张图片]` + (i >= src.length - 8 ? `⟦img:${(m.imgs || []).join(',')}⟧` : ''), at: m.at }); continue; }
         let content = m.kind === 'ticket' ? `[转账 ¥${m.content.split('|')[0]} ${m.content.split('|')[1] || ''}]` : m.content;
         if (m.mode === 'offline' && c.mode !== 'offline') content = '[当时在线下见面] ' + content;
-        if (m.quote) content = `「引用 ${m.quote.who}：${m.quote.text}」\n` + content;
-        out.push({ role: m.role === 'user' ? 'user' : 'assistant', content, at: m.at });
+        if (m.quote) content = `「引用 ${m.quote.who}：${i < cut ? String(m.quote.text).slice(0, 30) : m.quote.text}」\n` + content;
+        if (i < cut && content.length > 160) content = content.slice(0, 150) + '…';
+        const role = m.role === 'user' ? 'user' : 'assistant', last = out[out.length - 1];
+        if (last && last.role === role && !String(content).includes('⟦img:') && !String(last.content).includes('⟦img:')) { last.content += '\n' + content; last.at = m.at; continue; }
+        out.push({ role, content, at: m.at });
       }
       return out;
     }
