@@ -20,7 +20,7 @@ const TABS = [
 ];
 const START = 2;
 
-const VERSION = 'v64';
+const VERSION = 'v65';
 async function boot() {
   const splash = runSplash();
   const upd = watchUpdates(splash);
@@ -198,9 +198,10 @@ function runSplash() {
   // Sweet Nothings — built from the user's own artwork (assets/splash): paper, the silver moon with its planets,
   // a hanging cage that sways, the stave as the loading line; once loaded the dagger crosses the moon and swallows fly in
   const DPR = Math.min(devicePixelRatio, 2);
-  const IMG = {}; for (const k of ['ring', 'crescent', 'dagger', 'stave', 'cage', 'swallows', 'script', 'clock', 'hands', 'sky', 'band']) { const im = new Image(); im.src = `assets/splash/${k}.png`; IMG[k] = im; }
+  const IMG = {}; for (const k of ['ring', 'crescent', 'dagger', 'stave', 'cage', 'arrow', 'bird0', 'bird1', 'bird2', 'bird3', 'script', 'clock', 'hands', 'bfly-moon', 'bfly-stem', 'sky', 'band']) { const im = new Image(); im.src = `assets/splash/${k}.png`; IMG[k] = im; }
   const ok = im => im.complete && im.naturalWidth;
   let readyT = 0;
+  const BIRDS = [[247, 17, 99, 213], [61, 33, 78, 53], [10, 134, 98, 180], [208, 241, 73, 57]];
   const clamp = v => Math.max(0, Math.min(1, v)), eo = v => 1 - Math.pow(1 - clamp(v), 3);
   const put = (im, x, y, w, a = 1) => { if (!ok(im)) return 0; const h = w * im.naturalHeight / im.naturalWidth; cx.globalAlpha = a; cx.drawImage(im, x, y, w, h); cx.globalAlpha = 1; return h; };
   const SPK = Array.from({ length: 14 }, (_, i) => ({ x: Math.random(), y: .05 + Math.random() * .75, s: 3 + Math.random() * 5, p: Math.random() * 6, d: 1 + i * .25 }));
@@ -239,6 +240,11 @@ function runSplash() {
       cx.save(); cx.translate(rx, ry); cx.rotate(t * .05 + (1 - k) * -.9); cx.scale(sc, sc); cx.translate(-rx, -ry); put(IMG.ring, mx, my, mw, k); cx.restore(); } }
     if (ok(IMG.crescent)) { const k = eo((t - 2.2) / 2.2); if (k > 0) { const ccx = mx + 419 * ms, ccy = my + 424 * ms, sc = (.94 + .06 * k) * (1 + Math.sin(t * .8) * .006);
       cx.save(); cx.translate(ccx, ccy); cx.scale(sc, sc); cx.translate(-ccx, -ccy); put(IMG.crescent, mx, my, mw, k); cx.restore(); } }
+    // butterflies: a hanging moon with butterflies top-right, a stem of them under the band; both sway
+    if (ok(IMG['bfly-moon'])) { const k = eo((t - 2.2) / 2), h = H * .2, w = h * IMG['bfly-moon'].naturalWidth / IMG['bfly-moon'].naturalHeight;
+      cx.save(); cx.translate(W * .88, H * .015); cx.rotate(Math.sin(t * .9) * .04); put(IMG['bfly-moon'], -w / 2, (1 - k) * -20, w, .9 * k); cx.restore(); }
+    if (ok(IMG['bfly-stem'])) { const k = eo((t - 5) / 2), h = H * .095, w = h * IMG['bfly-stem'].naturalWidth / IMG['bfly-stem'].naturalHeight;
+      cx.save(); cx.translate(W / 2, H * .985); cx.rotate(Math.sin(t * 1.1) * .06); put(IMG['bfly-stem'], -w / 2, -h, w, .85 * k); cx.restore(); }
     // the cage hangs from the top-left edge and sways
     if (ok(IMG.cage)) { const cw = W * .2, k = eo((t - 2.6) / 1.6), sw = Math.sin(t * 1.1) * .045 + (k < 1 && k > 0 ? Math.sin((t - 2.6) * 6) * .25 * (1 - k) : 0); cx.save(); cx.translate(W * .14, -cw * .55 + cw * .55 * k); cx.rotate(sw); if (k > 0) put(IMG.cage, -cw / 2, 0, cw, .9 * k); cx.restore(); }
     // under the moon: the old letter strip as a faint backdrop, the clock on the right with its hands turning
@@ -264,9 +270,14 @@ function runSplash() {
     if (readyT) {
       // the dagger slides in across the moon, its words revealed with it
       if (ok(IMG.dagger)) { const dw = W * .98, k = eo(rt / 2), dx = W * .01 - dw * (1 - k) * .6; cx.save(); cx.beginPath(); cx.rect(0, 0, dx + dw, H); cx.clip(); put(IMG.dagger, dx, H * .4 - dw * .128, dw, k); cx.restore(); }
-      // swallows settle under the moon, left, and keep circling
-      if (ok(IMG.swallows)) { const k = eo((rt - 1.2) / 2.4), ww = W * .25, hh = ww * IMG.swallows.naturalHeight / IMG.swallows.naturalWidth, cxp = W * .26, cyp = H * .672 + (1 - k) * 30;
-        cx.save(); cx.translate(cxp, cyp); cx.rotate(-(rt * .45) - (1 - k) * 2.5); const f = (.7 + .3 * k) * (1 + Math.sin(t * 2) * .03); cx.scale(f, f); put(IMG.swallows, -ww / 2, -hh / 2, ww, k * .95); cx.restore(); }
+      // swallows: the arrow and roses stay still; the four birds circle it, wings beating
+      if (ok(IMG.arrow)) { const k = eo((rt - 1.2) / 2.4), sc = W * .25 / 360, px = W * .26, py = H * .672, PX = 187, PY = 134;
+        cx.save(); cx.translate(px, py); cx.scale(sc, sc); put(IMG.arrow, -PX, -PY, 360, .95 * k);
+        BIRDS.forEach(([x0, y0, w, h], j) => { const im = IMG['bird' + j]; if (!ok(im)) return;
+          const vx = x0 + w / 2 - PX, vy = y0 + h / 2 - PY, th = rt * .42 + (1 - k) * -1.6, far = 1 + (1 - k) * 1.2;
+          cx.save(); cx.rotate(th); cx.translate(vx * far, vy * far + Math.sin(t * 2.2 + j * 1.7) * 4); cx.rotate(Math.sin(t * 1.6 + j) * .08);
+          cx.scale(1, .82 + .18 * Math.abs(Math.sin(t * 5 + j * 1.3))); put(im, -w / 2, -h / 2, w, .95 * k); cx.restore(); });
+        cx.restore(); }
     }
     cx.globalCompositeOperation = 'source-over';
     const goal = ready ? 100 : target;
