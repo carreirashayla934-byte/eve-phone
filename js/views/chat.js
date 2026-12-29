@@ -673,7 +673,7 @@ const Chat = {
           list.push(m); (scene === 'offline' ? typingScene : typing).before(sysNote(m));
         }
       } finally {
-        typing.remove(); typingScene.remove(); busy = false; abort = null; scrollEnd();
+        typing.remove(); typingScene.remove(); linkRails(); busy = false; abort = null; scrollEnd();
       }
     }
     // special lines: [心情] [记住] [动态] [转账]
