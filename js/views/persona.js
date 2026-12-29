@@ -1,7 +1,9 @@
 // 人设 tab = a little phone home (after the user's lover desktop):
 // widgets + app icons on one 4-column grid; long-press to wiggle, drag to rearrange, × to remove, + to add widgets back.
 import { h, icon, push, sheet, toast, input, field, area } from '../ui.js';
-import { activeChar, avatarUrl, messages, kvGet, kvSet } from '../store.js';
+import { activeChar, avatarUrl, messages, kvGet, kvSet, chars } from '../store.js';
+import { saveBlob, blobUrl as bUrl } from '../db.js';
+import { pickImage, shrinkImage } from '../ui.js';
 import { counts } from '../memory.js';
 import { fmtTime } from '../prompt.js';
 import { CharEdit } from './character.js';
@@ -92,10 +94,10 @@ export default {
         const lead = h('div.rn-lead', {}, h('div.rn-head', {}, it.head || 'NEED YOU'), h('div.rn-txt', {}, it.txt || 'We spend so much of our lives staring at the big picture, trying to piece together how everything is supposed to fit. We want to know the plan, the ending, the reason behind every step we take. But the truth is, forever is far too heavy to hold all at once.'));
         const s1 = h('div.rn-stream', {}, ...b1.map(x => h('div.rn-bub', {}, x))), s2 = h('div.rn-stream', {}, ...b2.map(x => h('div.rn-bub', {}, x)));
         const show = (a, b) => e => { e.stopPropagation(); lead.classList.add('hid'); b.classList.remove('on'); setTimeout(() => a.classList.add('on'), 120); window.eveBeep?.('receive'); };
-        const note = (cls, time, fn) => h('div.rn-note.' + cls, { onclick: fn }, h('div.rn-nh', {}, h('span', {}, '訊息'), h('span', {}, time)), h('div.rn-nt', {}, it.note || '您收到了一條簡訊'));
+        const note = (cls, time, fn) => h('div.rn-note.' + cls, { onclick: fn }, h('div.rn-nh', {}, h('span', {}, it._who || '訊息'), h('span', {}, time)), h('div.rn-nt', {}, it.note || '您收到了一條簡訊'));
         const w = h('div.ph-w.ph-rain.glass', { onclick: e => { if (!w.closest('.editing')) { e.stopPropagation(); s1.classList.remove('on'); s2.classList.remove('on'); setTimeout(() => lead.classList.remove('hid'), 120); } } },
-          h('div.rn-bg', { style: it.bg ? { backgroundImage: `url(${it.bg})` } : {} }), h('div.rn-rain', {}, h('i.l1'), h('i.l2')),
-          h('div.rn-left', {}, h('div.rn-phone'), h('div.rn-anchor', {}, note('near', '現在', show(s1, s2)), note('far', '1分鐘前', show(s2, s1)))),
+          h('div.rn-bg', { style: it._bg ? { backgroundImage: `url(${it._bg})` } : {} }), h('div.rn-rain', {}, h('i.l1'), h('i.l2')),
+          h('div.rn-left', {}, h('div.rn-phone', { style: it._ph ? { backgroundImage: `url(${it._ph})` } : {} }), h('div.rn-anchor', {}, note('near', '現在', show(s1, s2)), note('far', '1分鐘前', show(s2, s1)))),
           h('div.rn-right', {}, lead, s1, s2));
         return w;
       }
@@ -116,7 +118,7 @@ export default {
       const cell = h('div.ph-cell.' + (isApp ? 'app' : (it.sz || meta.size)), { 'data-id': it.id, style: { gridColumn: `${it.x + 1} / span ${cw}`, gridRow: `${it.y + 1} / span ${chh}` } }, node,
         h('button.ph-x', { 'aria-label': '移除', onclick: e => { e.stopPropagation(); items = items.filter(x => x.id !== it.id); save(); paint(); window.eveBeep?.('widgetDel'); } }, icon('close', 12)));
       cell.addEventListener('click', e => {
-        if (editing) { if (EDITABLE[it.t]) editItem(it); return; }
+        if (editing) { if (EDITABLE[it.t]) editItem0(it); return; }
         if (isApp) open(it.app); else if (EDITABLE[it.t] && !['rain', 'code', 'listen'].includes(it.t) && (it.t !== 'together' || !it.since)) editItem(it); else if (it.t === 'together') open('card'); else if (it.t === 'memory') open('memory');
         else if (it.t === 'message' || it.t === 'online') window.__eveGo && window.__eveGo('chat');
       });
@@ -136,7 +138,7 @@ export default {
       grid.replaceChildren(...items.map(tile).filter(Boolean)); grid.classList.toggle('editing', editing);
     }
     new ResizeObserver(() => grid.style.setProperty('--cell', Math.floor((grid.clientWidth - 12 - 3 * 10) / 4) + 'px')).observe(grid);
-    const save = () => kvSet(KEY, items);
+    const save = () => kvSet(KEY, items.map(({ _bg, _ph, _who, ...r }) => r));
 
     // long-press → wiggle + pick up; drag follows the finger; drop onto another tile = take its place
     let dragEl = null;
@@ -205,7 +207,7 @@ export default {
       function pick(btn, add) {
         if (closing) return; btn.classList.add('picked'); try { navigator.vibrate?.(8); } catch {}
         const it = add(); save(); window.eveBeep?.('widgetAdd');
-        setTimeout(() => close(() => { paint(); const el2 = grid.querySelector(`[data-id="${it.id}"]`); el2 && el2.classList.add('fresh'); if (EDITABLE[it.t]) setTimeout(() => editItem(it), 380); }), 260);
+        setTimeout(() => close(() => { paint(); const el2 = grid.querySelector(`[data-id="${it.id}"]`); el2 && el2.classList.add('fresh'); if (EDITABLE[it.t]) setTimeout(() => editItem0(it), 380); }), 260);
       }
       // drag the top (or the list when scrolled to top) down to dismiss
       const top = sh.querySelector('.gal-top'), body = sh.querySelector('.gal-body'); let d = null;
@@ -219,6 +221,13 @@ export default {
     const EDITABLE = { bubble: 1, countdown: 1, together: 1, rain: 1, code: 1, listen: 1 };
     function choose(opts, cur) { const seg = h('div.seg'); seg.value = cur;
       const d = v => { seg.value = v; seg.replaceChildren(...opts.map(([k, n]) => h('button' + (k === v ? '.on' : ''), { type: 'button', onclick: e => { e.preventDefault(); d(k); } }, n))); }; d(cur); return seg; }
+    let charList = [];
+    function rainPics(it) {
+      const pick = (key, max, label) => h('button.btn.sm', { type: 'button', onclick: async e => { const f = await pickImage(); if (!f) return; const b = await shrinkImage(f, max); it[key] = await saveBlob(b); it[key === 'bgId' ? '_bg' : '_ph'] = await bUrl(it[key]); save(); paint(); e.target.textContent = label + ' ✓'; } }, label);
+      const reset = h('button.btn.sm.ghost', { type: 'button', onclick: e => { delete it.bgId; delete it.phId; it._bg = it._ph = ''; save(); paint(); e.target.textContent = '已还原'; } }, '还原图片');
+      return h('div.rn-pics', {}, pick('bgId', 1200, '换背景'), pick('phId', 700, '换手机图'), reset);
+    }
+    async function editItem0(it) { charList = await chars(); editItem(it); }
     function editItem(it) {
       const f = {};
       const body = it.t === 'bubble' ? [field('气泡里写什么', f.text = input(it.text || '', 'miss you'))]
@@ -226,12 +235,13 @@ export default {
             ...(it.t === 'code' ? [field('HTML', f.html = area(it.html || '', '<style>…</style><div>…</div>', 6))] : []),
             field('大小', f.sz = choose([['wide', '宽'], ['big', '大'], ['sq', '方']], it.sz || 'big')),
             field('底板', f.plate = choose([['dark', '深色'], ['none', '无']], it.plate || 'none'))]
-        : it.t === 'rain' ? [field('大字', f.head = input(it.head || '', 'NEED YOU')), field('英文段落', f.txt = area(it.txt || '', '', 3)), field('简讯标题', f.note = input(it.note || '', '您收到了一條簡訊')),
+        : it.t === 'rain' ? [rainPics(it), field('是谁发来的', f.charId = choose([['', '不显示'], ...charList.map(x => [x.id, x.remark || x.name])], it.charId || '')), field('大字', f.head = input(it.head || '', 'NEED YOU')), field('英文段落', f.txt = area(it.txt || '', '', 3)), field('简讯标题', f.note = input(it.note || '', '您收到了一條簡訊')),
             field('第一条简讯点开（一行一句）', f.b1 = area(it.b1 || '我们之间并不是你想象的那种关系\n真是抱歉呀宝宝\n让你有了这样的感觉', '', 3)), field('第二条简讯点开（一行一句）', f.b2 = area(it.b2 || '在哭吗？\n下楼。我抱抱你。', '', 2))]
         : it.t === 'countdown' ? [field('叫什么', f.label = input(it.label || '', '比如：期末考试')), field('哪一天', f.date = input(it.date || '', '', 'date'))]
         : [field('在一起的日子', f.since = input(it.since || '', '', 'date'))];
       const s = sheet(CATALOG[it.t].name, h('div', {}, ...body), { actions: [h('button.btn.ghost', { onclick: () => s.close() }, '取消'), h('button.btn.dark', { onclick: () => {
         for (const k in f) it[k] = k === 'html' ? f[k].value : f[k].value.trim();
+        if (it.t === 'rain') { const cc = charList.find(x => x.id === it.charId); it._who = cc ? (cc.remark || cc.name) : ''; }
         if ('sz' in f) { items = items.filter(x => x !== it); it.x = it.y = null; place(it); items.push(it); }
         save(); paint(); s.close(); } }, '完成')] });
     }
@@ -241,6 +251,7 @@ export default {
       c = await activeChar();
       if (!c) { grid.replaceChildren(h('div.empty', {}, h('b', {}, '还没有人住进来'))); return; }
       items = (await kvGet(KEY)) || DEFAULT.map(x => ({ ...x }));
+      for (const it of items) if (it.t === 'rain') { it._bg = it.bgId ? await bUrl(it.bgId).catch(() => '') : ''; it._ph = it.phId ? await bUrl(it.phId).catch(() => '') : ''; const cc = it.charId && (await chars()).find(x => x.id === it.charId); it._who = cc ? (cc.remark || cc.name) : ''; }
       { const map = (await kvGet('appIcons', {})) || {}; const { blobUrl } = await import('../db.js'); customIc = {}; for (const k in map) { try { customIc[k] = await blobUrl(map[k]); } catch {} } }
       const msgs = (await messages(c.id)).filter(m => m.kind !== 'sys'); const last = msgs[msgs.length - 1];
       const mc = await counts(c.id);
