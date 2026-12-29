@@ -80,7 +80,8 @@ export default {
       const node = isApp
         ? h('button.ph-app', {}, h('span.ph-box.glass', {}, icon(meta.icon, 28)), h('span.ph-name', {}, meta.name))
         : widget(it);
-      const cell = h('div.ph-cell.' + (isApp ? 'app' : meta.size), { 'data-id': it.id }, node,
+      const [cw, chh] = dim(it);
+      const cell = h('div.ph-cell.' + (isApp ? 'app' : meta.size), { 'data-id': it.id, style: { gridColumn: `${it.x + 1} / span ${cw}`, gridRow: `${it.y + 1} / span ${chh}` } }, node,
         h('button.ph-x', { 'aria-label': '移除', onclick: e => { e.stopPropagation(); items = items.filter(x => x.id !== it.id); save(); paint(); window.eveBeep?.('widgetDel'); } }, icon('close', 12)));
       cell.addEventListener('click', e => {
         if (editing) { if (EDITABLE[it.t]) editItem(it); return; }
@@ -90,7 +91,19 @@ export default {
       bindDrag(cell);
       return cell;
     }
-    function paint() { grid.replaceChildren(...items.map(tile).filter(Boolean)); grid.classList.toggle('editing', editing); }
+    // free placement on a 4-column grid: app 1×1, square 2×2, wide 4×2; empty cells allowed
+    const dim = it => it.app ? [1, 1] : (CATALOG[it.t]?.size === 'wide' ? [4, 2] : [2, 2]);
+    const hits = (a, ax, ay, b) => { const [aw, ah] = dim(a), [bw, bh] = dim(b); return ax < b.x + bw && ax + aw > b.x && ay < b.y + bh && ay + ah > b.y; };
+    const fits = (it, x, y, skip) => { const [w] = dim(it); return x >= 0 && y >= 0 && x + w <= 4 && !items.some(o => o !== it && o !== skip && o.x != null && hits(it, x, y, o)); };
+    function place(it) { for (let y = 0; y < 200; y++) for (let x = 0; x < 4; x++) if (fits(it, x, y)) { it.x = x; it.y = y; return; } }
+    function layout() { const need = items.filter(o => o.x == null); need.forEach(o => { delete o.x; }); for (const o of items) if (o.x == null) place(o); }
+    function paint() {
+      layout();
+      const rows = Math.max(0, ...items.map(o => o.y + dim(o)[1]));
+      grid.style.gridTemplateRows = `repeat(${rows + (editing ? 3 : 0)}, var(--cell))`;
+      grid.replaceChildren(...items.map(tile).filter(Boolean)); grid.classList.toggle('editing', editing);
+    }
+    new ResizeObserver(() => grid.style.setProperty('--cell', Math.floor((grid.clientWidth - 12 - 3 * 10) / 4) + 'px')).observe(grid);
     const save = () => kvSet(KEY, items);
 
     // long-press → wiggle + pick up; drag follows the finger; drop onto another tile = take its place
@@ -114,12 +127,15 @@ export default {
         cancel(); if (dragEl !== cell) return;
         dragEl = null; cell.classList.remove('drag'); cell.style.transform = '';
         if (!moved) return;
-        cell.style.visibility = 'hidden'; const under = document.elementFromPoint(e.clientX, e.clientY)?.closest('.ph-cell'); cell.style.visibility = '';
-        if (!under || under === cell) return;
-        const from = items.findIndex(x => x.id === cell.dataset.id); const it = items.splice(from, 1)[0];
-        let to = items.findIndex(x => x.id === under.dataset.id); const ur = under.getBoundingClientRect();
-        if (e.clientX > ur.left + ur.width / 2 || e.clientY > ur.top + ur.height * .75) to++;
-        items.splice(to, 0, it); save(); paint();
+        const it = items.find(x => x.id === cell.dataset.id); const g = grid.getBoundingClientRect(); const step = (g.width - 12) / 4 + 2.5;
+        const [w, hh2] = dim(it); const left = e.clientX - gx - g.left - 6, top = e.clientY - gy - g.top;
+        const nx = Math.max(0, Math.min(4 - w, Math.round(left / step))), ny = Math.max(0, Math.round(top / step));
+        if (fits(it, nx, ny)) { it.x = nx; it.y = ny; }
+        else { // swap with one same-size item sitting exactly there
+          const o = items.find(o => o !== it && o.x === nx && o.y === ny && dim(o)[0] === w && dim(o)[1] === hh2);
+          if (o) { o.x = it.x; o.y = it.y; it.x = nx; it.y = ny; }
+        }
+        save(); paint();
       };
       cell.addEventListener('pointerup', up); cell.addEventListener('pointercancel', up);
       cell.addEventListener('touchmove', e => { if (dragEl === cell) e.preventDefault(); }, { passive: false });
@@ -136,12 +152,12 @@ export default {
       const cards = Object.entries(CATALOG).map(([t, m], i) => {
         const b = h('button.gal-item.' + m.size, { style: { '--i': i }, 'data-q': m.name + m.sub },
           h('div.gal-pv', {}, widget({ id: 'pv', t, ...pv })), h('b', {}, m.name), h('small', {}, m.sub));
-        b.onclick = () => pick(b, () => { const it = { id: uid(), t }; if (t === 'bubble') it.text = 'miss you'; items.unshift(it); return it; });
+        b.onclick = () => pick(b, () => { const it = { id: uid(), t }; if (t === 'bubble') it.text = 'miss you'; items.push(it); place(it); return it; });
         return b;
       });
       const apps = Object.entries(APPS).filter(([a]) => !have.has(a)).map(([a, m], i) => {
         const b = h('button.gal-chip', { style: { '--i': cards.length + i }, 'data-q': m.name }, icon(m.icon, 20), h('b', {}, m.name));
-        b.onclick = () => pick(b, () => { const it = { id: uid(), app: a }; items.push(it); return it; });
+        b.onclick = () => pick(b, () => { const it = { id: uid(), app: a }; items.push(it); place(it); return it; });
         return b;
       });
       const q = h('input', { type: 'search', placeholder: '搜索小组件' });

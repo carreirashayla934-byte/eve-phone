@@ -19,12 +19,17 @@ const TABS = [
 ];
 const START = 2;
 
+const VERSION = 'v25';
 async function boot() {
   const splash = runSplash();
+  const upd = watchUpdates(splash);
+  splash.set(8, '点亮玻璃');
   initGlass(document.getElementById('bgc'), document.getElementById('glc'));
-  await ensureDefaults();
-  setParams(await kvGet('glass', {}));
-  const wp = await kvGet('wallpaper'); if (wp) { const b = await get('blobs', wp); if (b) await setWallpaper(b.url || b.blob); }
+  splash.set(18, '打开本机数据'); await ensureDefaults();
+  splash.set(30, '读取设置'); setParams(await kvGet('glass', {}));
+  splash.set(42, '铺壁纸'); const wp = await kvGet('wallpaper'); if (wp) { const b = await get('blobs', wp); if (b) await setWallpaper(b.url || b.blob); }
+  splash.set(55, '加载字体'); try { await Promise.race([document.fonts.ready, new Promise(r => setTimeout(r, 2500))]); } catch {}
+  splash.set(68, '准备界面');
   initRouter(document.getElementById('root'), openDrawer);
   { const B = (await kvGet('beauty')) || {}; const st = await import('./views/settings.js'); if (B.look) st.applyLook(B.look); if (B.icon) st.applyIconSize(B.icon);
     import('./sound.js').then(m => m.loadSound()).catch(() => {});
@@ -32,10 +37,34 @@ async function boot() {
   { const ui = await import('./ui.js'); ui.setLumSource(lumAt);
     new MutationObserver(ui.scheduleAdapt).observe(document.body, { childList: true, subtree: true });
     addEventListener('scroll', ui.scheduleAdapt, true); addEventListener('eve-bg', ui.scheduleAdapt); addEventListener('resize', ui.scheduleAdapt); }
-  buildDock();
-  go(START);
+  splash.set(82, '摆好桌面'); buildDock();
+  splash.set(92, '打开聊天'); go(START);
+  await upd.settle();
   splash.done();
-  if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' }).then(r => r.update()).catch(() => {});
+}
+
+// real update progress: the service worker precaches every file of a new version and reports each one;
+// shown on the splash while it is up, otherwise as a small glass pill at the top
+function watchUpdates(splash) {
+  let busy = false, finish = null; const settled = new Promise(r => { finish = r; });
+  let pill = null;
+  const showPill = (txt, pct) => {
+    if (!pill) { pill = h('div.upd-pill.glass', {}, h('span'), h('i', {}, h('b'))); document.body.append(pill); requestAnimationFrame(() => pill.classList.add('show')); }
+    pill.firstChild.textContent = txt; pill.querySelector('b').style.width = pct + '%';
+  };
+  const hidePill = () => { if (!pill) return; const p = pill; pill = null; setTimeout(() => { p.classList.remove('show'); setTimeout(() => p.remove(), 400); }, 1400); };
+  if ('serviceWorker' in navigator && location.protocol === 'https:') {
+    navigator.serviceWorker.addEventListener('message', e => {
+      const d = e.data || {};
+      if (d.type === 'upd') {
+        busy = d.done < d.total; const pct = Math.round(d.done / Math.max(1, d.total) * 100);
+        if (splash.alive()) splash.update(pct, `更新到 ${d.v} · ${d.done}/${d.total}`); else showPill(`正在更新 ${d.v} · ${pct}%`, pct);
+        if (!busy) { if (!splash.alive()) showPill(`已更新到 ${d.v}`, 100), hidePill(); finish(); }
+      } else if (d.type === 'ready') { busy = false; finish(); }
+    });
+    navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' }).then(r => r.update()).then(() => { setTimeout(() => { if (!busy) finish(); }, 600); }).catch(() => finish());
+  } else finish();
+  return { settle: () => Promise.race([settled, new Promise(r => setTimeout(r, 9000))]) };
 }
 
 let activeTab = START, dockApi;
@@ -153,7 +182,8 @@ function runSplash() {
   if (localStorage.getItem('eveSplash') === 'dark') el.classList.add('dark');
   const cv = el.querySelector('canvas'), cx = cv.getContext('2d');
   const pct = el.querySelector('.sp-pct'), bar = el.querySelector('.sp-line i');
-  let p = 0, ready = false, raf; const t0 = performance.now();
+  let p = 0, target = 0, ready = false, raf, alive = true, upd = null; const t0 = performance.now();
+  const label = el.querySelector('.sp-bar span');
   kvGet('splashName', '').then(n => { if (n) el.querySelector('.sp-name').textContent = n; }).catch(() => {});
   requestAnimationFrame(() => el.classList.add('in'));
   function draw(now) {
@@ -173,15 +203,17 @@ function runSplash() {
     const sx = ox + Math.cos(t * .6) * R, sy = oy + Math.sin(t * .6) * R;
     cx.save(); cx.translate(sx, sy); cx.fillStyle = '#1c1c1e'; cx.globalAlpha = .7; cx.beginPath();
     for (let i = 0; i < 8; i++) { const rr = i % 2 ? 1.4 : 6, an = i * Math.PI / 4; cx.lineTo(Math.cos(an) * rr, Math.sin(an) * rr); } cx.fill(); cx.restore();
-    const goal = ready ? 100 : Math.min(92, (now - t0) / 18);
-    p += (goal - p) * (ready ? .18 : .06);
+    const goal = ready ? 100 : target;
+    p += (goal - p) * .14;
     pct.textContent = Math.round(p) + '%'; bar.style.width = p + '%';
     raf = requestAnimationFrame(draw);
   }
   raf = requestAnimationFrame(draw);
-  return { done() {
-    const wait = Math.max(0, 1400 - (performance.now() - t0));
-    setTimeout(() => { ready = true; setTimeout(() => { pct.textContent = '100%'; bar.style.width = '100%'; el.classList.add('out'); setTimeout(() => { cancelAnimationFrame(raf); el.remove(); }, 800); }, 450); }, wait);
+  return { alive: () => alive, set(v, txt) { target = Math.max(target, v); if (txt && !upd) label.textContent = '// ' + txt; },
+    update(pct, txt) { upd = true; target = Math.max(target, pct); label.textContent = '// ' + txt; },
+    done() {
+    const wait = Math.max(0, 900 - (performance.now() - t0)); if (!upd) label.textContent = '// ready · ' + VERSION;
+    setTimeout(() => { ready = true; setTimeout(() => { pct.textContent = '100%'; bar.style.width = '100%'; el.classList.add('out'); setTimeout(() => { alive = false; cancelAnimationFrame(raf); el.remove(); }, 800); }, 450); }, wait);
   } };
 }
 
