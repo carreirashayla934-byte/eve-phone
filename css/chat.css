@@ -302,13 +302,13 @@ body.chat-full.dock-peek .chat.root-view .composer{padding-bottom:calc(var(--saf
 
 /* 重回 versions */
 .vsw{grid-column:2;display:flex;align-items:center;gap:10px;margin:6px 0 0 4px;font:11px/1 EveSerif,serif;letter-spacing:.12em;color:var(--ink-3)}
-.m.me .vsw{justify-content:flex-end}
+.m.me .vsw{grid-column:1;justify-content:flex-end}
 .vsw button{width:24px;height:24px;border-radius:50%;font-size:15px;line-height:1;color:var(--ink-2);background:rgba(255,255,255,.45);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
 .vsw button:disabled{opacity:.3}
 
 /* photos: a fanned stack like Messages; flick the top one to see the next */
-.pstack{grid-column:2;position:relative;width:min(50vw,196px);aspect-ratio:3/4;margin:2px 0;touch-action:pan-y;-webkit-user-select:none;user-select:none}
-.m.me .pstack{justify-self:end;margin-right:4px}
+.pstack{grid-row:2;grid-column:2;position:relative;width:min(50vw,196px);aspect-ratio:3/4;margin:2px 0;touch-action:pan-y;-webkit-user-select:none;user-select:none}
+.m.me .pstack{grid-column:1;justify-self:end;margin-right:4px}
 .pstack:not(.multi){aspect-ratio:auto}
 .pcard{position:absolute;inset:0;border-radius:18px;overflow:hidden;background:#ddd;box-shadow:0 6px 18px rgba(0,0,0,.18),0 0 0 .5px rgba(255,255,255,.5) inset;transition:transform .32s cubic-bezier(.2,.8,.2,1),opacity .3s;will-change:transform}
 .pstack:not(.multi) .pcard{position:relative}
@@ -320,6 +320,42 @@ body.chat-full.dock-peek .chat.root-view .composer{padding-bottom:calc(var(--saf
 .pview span{position:absolute;bottom:calc(env(safe-area-inset-bottom) + 18px);left:0;right:0;text-align:center;color:rgba(255,255,255,.7);font:12px/1 EveSerif,serif;letter-spacing:.14em}
 
 .edited{grid-column:2;font:10px/1 EveSerif,serif;letter-spacing:.12em;color:var(--ink-3);margin:4px 0 0 6px;opacity:.75}
-.m.me .edited{justify-self:end;margin-right:6px}
+.m.me .edited{grid-column:1;justify-self:end;margin-right:6px}
 .m.fav .b{position:relative}
 .m.fav .b::after{content:'';position:absolute;top:-4px;right:-4px;width:10px;height:10px;background:currentColor;opacity:.75;clip-path:polygon(50% 0,61% 39%,100% 50%,61% 61%,50% 100%,39% 61%,0 50%,39% 39%)}
+
+/* cards: 红包 / 亲属卡 / 位置 / 音乐 — silver & ink */
+.cardx{grid-row:2;grid-column:2;justify-self:start;width:224px;margin-bottom:10px;border-radius:18px;position:relative;overflow:hidden;color:inherit;text-decoration:none;display:block;-webkit-tap-highlight-color:transparent}
+.m.me .cardx{grid-column:1;justify-self:end}
+.cardx:active{transform:scale(.97);transition:transform .15s}
+.hb{height:132px;padding:18px 18px 12px;background:linear-gradient(160deg,#3a3a3f,#1c1c1f 70%);color:#eee;box-shadow:0 10px 26px rgba(0,0,0,.16),inset 0 0 0 .5px rgba(255,255,255,.18)}
+.hb::before{content:'';position:absolute;left:-10%;right:-10%;top:58%;height:120px;border-radius:50% 50% 0 0;background:linear-gradient(#2a2a2e,#151517);box-shadow:0 -1px 0 rgba(255,255,255,.12)}
+.hb-seal{position:absolute;left:50%;top:58%;transform:translate(-50%,-50%);width:38px;height:38px;border-radius:50%;z-index:2;display:grid;place-items:center;font-size:14px;color:#333;background:radial-gradient(circle at 30% 25%,#fff,#bfbfc4 70%);box-shadow:0 2px 8px rgba(0,0,0,.4)}
+.hb b{position:relative;z-index:1;display:block;font:15px/1.4 var(--serif);letter-spacing:1px}
+.hb small{position:absolute;left:18px;bottom:10px;z-index:2;font-size:10px;letter-spacing:2px;color:rgba(255,255,255,.55)}
+.hb.done{filter:saturate(0) brightness(1.35)}
+.hb.done .hb-seal{opacity:.5}
+.kin{padding:16px 18px 14px;background:linear-gradient(135deg,#f9f9fa,#e4e4e8);box-shadow:0 10px 26px rgba(0,0,0,.08),inset 0 0 0 .5px rgba(0,0,0,.1)}
+.kin-t{display:flex;justify-content:space-between;align-items:baseline;font-size:12px;letter-spacing:2px;color:var(--ink-2)}
+.kin-t i{font:10px/1 var(--york,serif);font-style:normal;letter-spacing:3px;color:var(--ink-3)}
+.kin-a{font:28px/1.3 var(--serif);margin:12px 0 2px}.kin-a small{font-size:12px;letter-spacing:1px;color:var(--ink-3)}
+.kin-n{font-size:12px;color:var(--ink-3)}
+.kin-s{position:absolute;right:16px;bottom:12px;font-size:10px;letter-spacing:2px;color:var(--ink-2)}
+.kin.done{opacity:.72}
+.loc{background:rgba(255,255,255,.7);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);box-shadow:0 8px 22px rgba(0,0,0,.08),inset 0 0 0 .5px rgba(0,0,0,.08)}
+.loc-map{height:96px;position:relative;background:#eeeef0;background-image:linear-gradient(rgba(0,0,0,.06) 1px,transparent 1px),linear-gradient(90deg,rgba(0,0,0,.06) 1px,transparent 1px),linear-gradient(28deg,transparent 46%,rgba(255,255,255,.9) 46% 54%,transparent 54%);background-size:22px 22px,22px 22px,100% 100%}
+.loc-map i{position:absolute;left:50%;top:46%;width:16px;height:16px;margin:-16px 0 0 -8px;background:#1d1d20;border-radius:50% 50% 50% 0;transform:rotate(-45deg);box-shadow:0 3px 6px rgba(0,0,0,.25)}
+.loc b{display:block;padding:10px 14px 0;font-size:14px}.loc small{display:block;padding:2px 14px 12px;font-size:11px;color:var(--ink-3)}
+.loc b:last-child{padding-bottom:12px}
+.mu{display:flex;align-items:center;gap:12px;padding:12px 14px;background:rgba(20,20,22,.86);color:#eee;box-shadow:0 10px 24px rgba(0,0,0,.14)}
+.mu-disc{width:46px;height:46px;flex:none;border-radius:50%;background:repeating-radial-gradient(circle,#111 0 2px,#222 2px 3px);display:grid;place-items:center;animation:spin 6s linear infinite;box-shadow:0 0 0 .5px rgba(255,255,255,.2)}
+.mu-disc i{width:14px;height:14px;border-radius:50%;background:radial-gradient(circle,#111 0 2px,#cfcfd4 2px)}
+@keyframes spin{to{transform:rotate(360deg)}}
+.mu-t{min-width:0}.mu-t b{display:block;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.mu-t small{font-size:11px;color:rgba(255,255,255,.55)}
+.hb-open{position:fixed;inset:0;z-index:9000;display:grid;place-items:center;background:rgba(0,0,0,.35);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);opacity:0;transition:opacity .3s}
+.hb-open.on{opacity:1}
+.hb-card{width:260px;padding:34px 24px 30px;border-radius:24px;text-align:center;color:#eee;background:linear-gradient(160deg,#3a3a3f,#1a1a1d);box-shadow:0 30px 60px rgba(0,0,0,.4);transform:scale(.7) rotate(-4deg);transition:transform .5s cubic-bezier(.3,1.5,.5,1)}
+.hb-open.on .hb-card{transform:none}
+.hb-card small{font-size:11px;letter-spacing:3px;color:rgba(255,255,255,.5)}
+.hb-card p{font:15px/1.5 var(--serif);margin:10px 0 18px}
+.hb-card b{font:44px/1 var(--serif)}.hb-card b small{font-size:18px;margin-right:4px;letter-spacing:0;color:inherit}

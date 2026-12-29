@@ -89,6 +89,10 @@ const Chat = {
         t('pin', c.mode === 'offline' ? '回线上' : '见面', toggleMode),
         t('image', '图片', sendPhotos),
         t('mail', '转账', transfer),
+        t('box', '红包', () => cardSheet('hongbao')),
+        t('heart', '亲属卡', () => cardSheet('kin')),
+        t('pin', '位置', () => cardSheet('loc')),
+        t('wave', '分享音乐', () => cardSheet('music')),
         t('orbit', '发动态', async () => { toast('他在想发什么…'); try { await postMoment(c); toast('他发了一条动态'); } catch (e) { toast(e.message); } }),
         t('refresh', '重回', regenAsk),
         t('phone', '语音通话', () => toast('语音通话还没接上，需要先在设置里配置语音 API'), true),
@@ -255,6 +259,8 @@ const Chat = {
       row.append(h('div.rail', {}, h('i')));
       if (m.kind === 'photos') {
         row.append(await photoStack(m));
+      } else if (CARDS[m.kind]) {
+        row.append(cardEl(m));
       } else if (m.kind === 'ticket') {
         const [amt, note] = (m.content || '').split('|');
         row.append(h('div.ticket', {}, h('div.amt', {}, h('small', {}, '¥'), amt || '0'), h('div.tn', {}, note || (isMe ? '给你的' : '拿去花')), h('div.ts', {}, isMe ? 'TRANSFER · SENT' : 'TRANSFER · FOR YOU')));
@@ -380,6 +386,48 @@ const Chat = {
       ov.addEventListener('click', e => { if (Math.abs(e.clientX - sx) > 40) e.stopPropagation(); }, true);
       document.body.append(ov); requestAnimationFrame(() => ov.classList.add('on'));
     }
+    // ---------- cards: 红包 / 亲属卡 / 位置 / 分享音乐, both ways ----------
+    const CARDS = { hongbao: ['红包', '金额', '祝福语', '塞进红包'], kin: ['亲属卡', '每月额度', '备注', '送给他'], loc: ['位置', '地点', '详细地址', '发送'], music: ['分享音乐', '歌名', '歌手', '分享'] };
+    const CARD_TAG = { 红包: 'hongbao', 亲属卡: 'kin', 位置: 'loc', 分享音乐: 'music' };
+    function cardSheet(kind) {
+      const [title, l1, l2, go] = CARDS[kind];
+      const a = input('', l1, kind === 'hongbao' || kind === 'kin' ? 'number' : 'text'), n = input('', l2);
+      const s = sheet(title, h('div', {}, field(l1, a), field(l2, n)), { actions: [h('button.btn.ghost', { onclick: () => s.close() }, '取消'), h('button.btn.dark', { onclick: async () => {
+        if (!a.value.trim()) return; s.close();
+        const m = await addMessage({ charId: c.id, role: 'user', kind, content: `${a.value.trim()}|${n.value.trim()}`, mode: c.mode || 'online' });
+        window.eveBeep?.('send'); const prev = list[list.length - 1]; list.push(m); msgs.append(live(await node(m, prev))); linkRails(); scrollEnd();
+        clearTimeout(timer); timer = setTimeout(reply, 1400);
+      } }, go)] });
+    }
+    const cardText = m => { const [x, y] = (m.content || '').split('|'); const who = m.role === 'user' ? '' : '';
+      return m.kind === 'hongbao' ? `[红包 ¥${x}${y ? ' ' + y : ''}${m.opened ? '（已领取）' : '（还没领）'}]`
+        : m.kind === 'kin' ? `[亲属卡 每月¥${x}${y ? ' ' + y : ''}${m.opened ? '（已收下）' : '（还没收下）'}]`
+        : m.kind === 'loc' ? `[位置 ${x}${y ? '，' + y : ''}]` : `[分享音乐《${x}》${y ? ' - ' + y : ''}]`; };
+    function cardEl(m) {
+      const isMe = m.role === 'user'; const [x, y] = (m.content || '').split('|');
+      const who = isMe ? (c.remark || c.name) : '你';
+      if (m.kind === 'hongbao') {
+        const el = h('div.cardx.hb' + (m.opened ? '.done' : ''), {}, h('div.hb-seal', {}, '✦'), h('b', {}, y || '一点心意'), h('small', {}, m.opened ? (isMe ? '对方已领取' : '已领取 ¥' + x) : '红包'));
+        if (!isMe && !m.opened) el.onclick = async () => { await openCard(m, `你领取了${c.remark || c.name}的红包`); revealAmt(x, y); };
+        return el;
+      }
+      if (m.kind === 'kin') {
+        const el = h('div.cardx.kin' + (m.opened ? '.done' : ''), {}, h('div.kin-t', {}, h('span', {}, '亲属卡'), h('i', {}, 'FAMILY')), h('div.kin-a', {}, h('small', {}, '每月 ¥'), x), h('div.kin-n', {}, y || (isMe ? '给' + who + '的' : '给你的')), h('small.kin-s', {}, m.opened ? '已收下' : (isMe ? '等对方收下' : '收下')));
+        if (!isMe && !m.opened) el.onclick = () => openCard(m, `你收下了${c.remark || c.name}的亲属卡`);
+        return el;
+      }
+      if (m.kind === 'loc') return h('a.cardx.loc', { href: 'https://maps.apple.com/search?query=' + encodeURIComponent((y ? y + ' ' : '') + x), target: '_blank', rel: 'noopener' }, h('div.loc-map', {}, h('i')), h('b', {}, x), y ? h('small', {}, y) : null);
+      return h('a.cardx.mu', { href: 'https://music.163.com/#/search/m/?s=' + encodeURIComponent(x + (y ? ' ' + y : '')) + '&type=1', target: '_blank', rel: 'noopener' }, h('div.mu-disc', {}, h('i')), h('div.mu-t', {}, h('b', {}, x), h('small', {}, y || '分享音乐')));
+    }
+    async function openCard(m, note) {
+      m.opened = true; await updateMessage(m); window.eveBeep?.('receive');
+      const n = await addMessage({ charId: c.id, role: 'system', kind: 'sys', system: true, content: note }); list.push(n);
+      await renderAll(); scrollEnd();
+    }
+    function revealAmt(x, y) {
+      const ov = h('div.hb-open', { onclick: () => { ov.classList.remove('on'); setTimeout(() => ov.remove(), 300); } }, h('div.hb-card', {}, h('small', {}, c.remark || c.name), h('p', {}, y || '一点心意'), h('b', {}, h('small', {}, '¥'), x)));
+      document.body.append(ov); requestAnimationFrame(() => ov.classList.add('on'));
+    }
     async function transfer() {
       const a = input('', '金额', 'number'), n = input('', '备注（可不填）');
       const s = sheet('转账', h('div', {}, field('金额', a), field('备注', n)), { actions: [h('button.btn.ghost', { onclick: () => s.close() }, '取消'), h('button.btn.dark', { onclick: async () => {
@@ -444,6 +492,7 @@ const Chat = {
         if (c.timeSense !== false && prevAt && m.at - prevAt > 30 * 60000) out.push({ role: 'system', content: `（${gapText(m.at - prevAt)}后，${fmtTime(m.at)}${partOfDay(m.at)}）` });
         prevAt = m.at;
         if (m.kind === 'recall') { out.push({ role: m.role === 'user' ? 'user' : 'assistant', content: m.role === 'user' ? '[撤回了一条消息]' : `[你发了又撤回的话：${m.recalled || ''}]`, at: m.at }); continue; }
+        if (CARDS[m.kind]) { out.push({ role: m.role === 'user' ? 'user' : 'assistant', content: cardText(m), at: m.at }); continue; }
         if (m.kind === 'photos') { out.push({ role: 'user', content: `[发了${(m.imgs || []).length}张图片]⟦img:${(m.imgs || []).join(',')}⟧`, at: m.at }); continue; }
         let content = m.kind === 'ticket' ? `[转账 ¥${m.content.split('|')[0]} ${m.content.split('|')[1] || ''}]` : m.content;
         if (m.mode === 'offline' && c.mode !== 'offline') content = '[当时在线下见面] ' + content;
@@ -499,7 +548,7 @@ const Chat = {
           if (close) { inSt = false; await takeState(stBuf.join('\n')); }
           return;
         }
-        if (scene === 'chat' && !/^\[(心情|状态|记住|动态|转账|心声|翻记录|撤回)\]/.test(line)) { line = line.replace(/（[^）]*）|\([^)]*\)|\*[^*]+\*|＊[^＊]+＊/g, '').trim(); if (!line) return; }
+        if (scene === 'chat' && !/^\[(心情|状态|记住|动态|转账|心声|翻记录|撤回|红包|亲属卡|位置|分享音乐|收下)\]/.test(line)) { line = line.replace(/（[^）]*）|\([^)]*\)|\*[^*]+\*|＊[^＊]+＊/g, '').trim(); if (!line) return; }
         if (scene === 'chat' && shown.length >= (c.maxLines || 5) && !/^\[/.test(line)) return;
         const r = await handleSpecial(line); if (r === null) return;
         const m = await addMessage({ charId: c.id, role: 'assistant', content: r.content, kind: r.kind, mode: c.mode || 'online', ...(opt.auto ? { auto: true } : {}) });
@@ -516,7 +565,7 @@ const Chat = {
         if (c.timeSense !== false) prompt.splice(Math.max(0, prompt.length - 1), 0, { role: 'system', content: timeNote() });
         if (c.innerVoice !== false) { const st = c.state || { aff: 30, anx: 10, pos: 10, des: 10 };
           prompt.push({ role: 'system', content: `（每次回复的最后另起一行输出状态块，它不是消息，不要用代码块包裹：\n<状态>\n好感度: 0-100整数\n焦虑值: 0-100整数\n占有欲: 0-100整数\n性欲值: 0-100整数\n表层情绪: 表现出来的情绪，两三个词\n深层情绪: 心里真正的情绪，两三个词\n内心独白: 此刻没说出口的心里话，20-60字，第一人称\n</状态>\n数值在上一轮的基础上变化：普通闲聊 ±1~5；有分量的互动（关心、冷落、吃醋、坦白、冒犯、亲密）±6~15。上一轮：好感${st.aff} 焦虑${st.anx} 占有${st.pos} 性欲${st.des}。）` }); }
-        if (scene === 'chat') prompt.push({ role: 'system', content: '（现在是线上：你们隔着手机在发消息，你看不到对方，对方也看不到你。只输出要发出去的文字消息本身。严禁出现任何括号里的动作、神态、旁白或场景描写，不要写（）、()、【】或*…*，哪怕之前见面时这样写过。偶尔（很少）发出一句话又后悔，可以单独一行写 [撤回] 那句话，它会发出去几秒后被你撤回。）' });
+        if (scene === 'chat') prompt.push({ role: 'system', content: '（现在是线上：你们隔着手机在发消息，你看不到对方，对方也看不到你。只输出要发出去的文字消息本身。严禁出现任何括号里的动作、神态、旁白或场景描写，不要写（）、()、【】或*…*，哪怕之前见面时这样写过。偶尔（很少）发出一句话又后悔，可以单独一行写 [撤回] 那句话，它会发出去几秒后被你撤回。想的时候也可以单独一行发：[红包] 金额|祝福、[亲属卡] 每月额度|备注、[位置] 地点|详细地址、[分享音乐] 歌名|歌手；对方给你的红包或亲属卡你想收，就单独一行写 [收下]。都按需、很少用。）' });
         const bi = await kvGet('bilingual', { on: false, lang: '英语' });
         if (bi.on && scene === 'chat') prompt.push({ role: 'system', content: `（双语模式：每条消息都写成「${bi.lang}原文 // 中文翻译」，特殊行除外。）` });
         if (opt.hint) prompt.push({ role: 'system', content: `（重新回复这一轮，围绕这个方向/关键词来回：${opt.hint}。保持你的性格和说话方式，不要提到这是重写。）` });
@@ -588,6 +637,10 @@ const Chat = {
       const sq = line.match(/^\[翻记录\]\s*(.+)$/);
       if (sq) { if (!searchQ) { searchQ = sq[1].trim().slice(0, 30); const m = await addMessage({ charId: c.id, role: 'system', kind: 'sys', system: true, content: '他翻了翻以前的聊天' }); list.push(m); msgs.lastElementChild.before(sysNote(m)); } return null; }
       const rc = line.match(/^\[撤回\]\s*(.+)$/); if (rc) return { content: rc[1], recallLater: true };
+      const cd = line.match(/^\[(红包|亲属卡|位置|分享音乐)\]\s*(.+)$/); if (cd) return { content: cd[2].includes('|') ? cd[2] : cd[2] + '|', kind: CARD_TAG[cd[1]] };
+      if (/^\[收下\]/.test(line)) { const t = [...list].reverse().find(x => x.role === 'user' && (x.kind === 'hongbao' || x.kind === 'kin') && !x.opened);
+        if (t) { t.opened = true; await updateMessage(t); const n = await addMessage({ charId: c.id, role: 'system', kind: 'sys', system: true, content: `${c.remark || c.name}${t.kind === 'hongbao' ? '领取了你的红包' : '收下了你的亲属卡'}` }); list.push(n); const old = msgs.querySelector(`[data-id="${t.id}"]`); if (old) { const nn = await node(t, null); old.replaceWith(...[...nn.childNodes].filter(x => x.classList?.contains('m'))); } msgs.lastElementChild.before(sysNote(n)); }
+        return null; }
       const mm = line.match(/^\[(心情|状态|记住|动态|转账|心声)\]\s*(.*)$/);
       if (!mm) return { content: line };
       let [, k, v] = mm;

@@ -60,7 +60,7 @@ let seq = 0;
 export async function addMessage(m) {
   const row = { id: uid('t_'), at: Date.now(), seq: seq++, ...m };
   await put('messages', row);
-  const c = await char(m.charId); if (c) { c.lastAt = row.at; c.lastText = m.kind === 'ticket' ? '[转账]' : (m.content || '').slice(0, 40); await put('characters', c); }
+  const c = await char(m.charId); if (c) { c.lastAt = row.at; c.lastText = ({ ticket: '[转账]', hongbao: '[红包]', kin: '[亲属卡]', loc: '[位置]', music: '[分享音乐]', photos: '[图片]' })[m.kind] || (m.content || '').slice(0, 40); await put('characters', c); }
   return row;
 }
 export const updateMessage = (m) => put('messages', m);
