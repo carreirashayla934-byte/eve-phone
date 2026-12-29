@@ -7,6 +7,7 @@ import { ChatTab } from './views/chat.js';
 import Masks from './views/masks.js';
 import { WorldbookList, SettingsHome, MaskEdit, GlassTuner, BackupView } from './views/settings.js';
 import { CharEdit } from './views/character.js';
+import { startLetters } from './views/letters.js';
 import { h as hh, sheet } from './ui.js';
 import { blobUrl } from './db.js';
 
@@ -19,13 +20,13 @@ const TABS = [
 ];
 const START = 2;
 
-const VERSION = 'v29';
+const VERSION = 'v30';
 async function boot() {
   const splash = runSplash();
   const upd = watchUpdates(splash);
   splash.set(8, '点亮玻璃');
   initGlass(document.getElementById('bgc'), document.getElementById('glc'));
-  splash.set(18, '打开本机数据'); await ensureDefaults();
+  splash.set(18, '打开本机数据'); await ensureDefaults(); startLetters();
   splash.set(30, '读取设置'); setParams(await kvGet('glass', {}));
   splash.set(42, '铺壁纸'); const wp = await kvGet('wallpaper'); if (wp) { const b = await get('blobs', wp); if (b) await setWallpaper(b.url || b.blob); }
   splash.set(55, '加载字体'); try { await Promise.race([document.fonts.ready, new Promise(r => setTimeout(r, 2500))]); } catch {}
