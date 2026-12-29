@@ -20,7 +20,7 @@ const TABS = [
 ];
 const START = 2;
 
-const VERSION = 'v71';
+const VERSION = 'v72';
 async function boot() {
   const splash = runSplash();
   const upd = watchUpdates(splash);
@@ -285,7 +285,7 @@ function runSplash() {
     const sw2 = W * .9, sx = W * .05, sy = H * .755;
     if (ok(IMG.stave)) { cx.save(); cx.beginPath(); cx.rect(sx, 0, sw2 * Math.max(.02, Math.min(p / 100, clamp((t - .6) / 4.4))), H); cx.clip(); put(IMG.stave, sx, sy, sw2, .9); cx.restore(); put(IMG.stave, sx, sy, sw2, .12 * eo((t - .3) / 1.5)); }
     // the black music band runs along the bottom like a reel, fading in from the edges
-    if (ok(IMG.band)) { const bh = Math.min(42, H * .05), bw = bh * IMG.band.naturalWidth / IMG.band.naturalHeight, by = H * .838, off = (t * 22) % bw, k = eo((t - .8) / 2);
+    if (ok(IMG.band)) { const bh = Math.min(42, H * .05), bw = bh * IMG.band.naturalWidth / IMG.band.naturalHeight, by = H * .83, off = (t * 22) % bw, k = eo((t - .8) / 2);
       cx.save(); cx.beginPath(); cx.rect(0, by - 4, W, bh + 8); cx.clip(); for (let x = -off; x < W; x += bw) put(IMG.band, x, by, bw, .92 * k); cx.restore();
       const fl = cx.createLinearGradient(0, 0, W, 0); fl.addColorStop(0, '#f7f7f5'); fl.addColorStop(.08, 'rgba(247,247,245,0)'); fl.addColorStop(.92, 'rgba(247,247,245,0)'); fl.addColorStop(1, '#f7f7f5'); cx.fillStyle = fl; cx.fillRect(0, by - 4, W, bh + 8); }
     // winged heart rests above the stave
@@ -295,7 +295,7 @@ function runSplash() {
     // two lines take turns: each types in, rests, then fades for the other
     { const LINES = ['：我们还能以这样稀薄的羁绊  联系多少日夜', '：知道你  了解你  很幸福  很幸运  很爱你'], P = 8, u = t - 4.6;
       if (u > 0) { const n = Math.floor(u / P), lt = u - n * P, fade = lt > P - 1.2 ? clamp((P - lt) / 1.2) : 1;
-        words(LINES[n % 2], W / 2, H * .812, { size: 11, font: 'EveSerif', track: .28, start: 0, per: .1, color: '#4a4a50', align: 'center', alpha: fade }, lt); } }
+        words(LINES[n % 2], W / 2, H * .83 + Math.min(42, H * .05) + 15, { size: 11, font: 'EveSerif', track: .28, start: 0, per: .1, color: '#4a4a50', align: 'center', alpha: fade }, lt); } }
     if (readyT) {
       // the dagger slides in across the moon, its words revealed with it
       if (ok(IMG.dagger)) { const dw = W * .98, k = eo(rt / 2), dx = W * .01 - dw * (1 - k) * .6; cx.save(); cx.beginPath(); cx.rect(0, 0, dx + dw, H); cx.clip(); put(IMG.dagger, dx, H * .4 - dw * .128, dw, k); cx.restore();

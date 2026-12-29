@@ -828,6 +828,6 @@ svg.i.di{stroke-width:1.8}
 /* Sweet Nothings splash */
 .splash{background:#f7f7f5!important}.splash canvas{filter:none!important}
 .splash .sp-c,.splash .sp-line{display:none}
-.splash .sp-bar{color:rgba(0,0,0,.35)!important;bottom:calc(var(--safe-b) + 34px)}
+.splash .sp-bar{color:rgba(0,0,0,.35)!important;bottom:calc(var(--safe-b) + 6px)!important}
 
 .splash .sp-bar{font-family:'EveSerif',serif!important;letter-spacing:.2em;font-size:11px!important;color:rgba(60,60,66,.6)!important}
