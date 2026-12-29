@@ -165,22 +165,34 @@ function frame() {
   }
   requestAnimationFrame(frame);
 }
+function setupGL() {
+  gl = glc.getContext('webgl', { premultipliedAlpha: false, antialias: false, alpha: false });
+  if (!gl) throw new Error('no webgl');
+  prog = gl.createProgram(); gl.attachShader(prog, sh(gl.VERTEX_SHADER, VS)); gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, FS)); gl.linkProgram(prog); gl.useProgram(prog);
+  const buf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, buf); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
+  const a = gl.getAttribLocation(prog, 'a'); gl.enableVertexAttribArray(a); gl.vertexAttribPointer(a, 2, gl.FLOAT, false, 0, 0);
+  ['uBg', 'uRes', 'uDpr', 'uT', 'uRect', 'uRad', 'uBend', 'uRot', 'uN', 'uRefract', 'uTint', 'uBlur', 'uEdge', 'uShine', 'uWobble'].forEach(k => U[k] = gl.getUniformLocation(prog, k));
+  tex = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, tex);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+  const me = glc;
+  me.addEventListener('webglcontextlost', e => { e.preventDefault(); if (me !== glc) return; ok = false; me.style.visibility = 'hidden'; document.documentElement.classList.add('no-gl'); setTimeout(() => { if (me === glc && !document.hidden) revive(); }, 300); });
+  me.addEventListener('webglcontextrestored', () => { if (me === glc) revive(); });
+  ok = true; dirty = true; glc.style.visibility = ''; document.documentElement.classList.remove('no-gl');
+}
+// iOS drops canvas memory when the app goes to the background: repaint the wallpaper and,
+// if WebGL was lost, swap in a fresh canvas so a stale frame (old capsule, old glass) never stays on screen
+function revive() {
+  drawBg();
+  if (ok && gl && !gl.isContextLost()) { dirty = true; return; }
+  try { const n = glc.cloneNode(false); glc.replaceWith(n); glc = n; resize(); setupGL(); }
+  catch (e) { ok = false; glc.style.display = 'none'; document.documentElement.classList.add('no-gl'); }
+}
 export function initGlass(bgCanvas, glCanvas) {
   bgc = bgCanvas; bx = bgc.getContext('2d'); glc = glCanvas;
-  try {
-    gl = glc.getContext('webgl', { premultipliedAlpha: false, antialias: false, alpha: false });
-    if (!gl) throw new Error('no webgl');
-    prog = gl.createProgram(); gl.attachShader(prog, sh(gl.VERTEX_SHADER, VS)); gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, FS)); gl.linkProgram(prog); gl.useProgram(prog);
-    const buf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, buf); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
-    const a = gl.getAttribLocation(prog, 'a'); gl.enableVertexAttribArray(a); gl.vertexAttribPointer(a, 2, gl.FLOAT, false, 0, 0);
-    ['uBg', 'uRes', 'uDpr', 'uT', 'uRect', 'uRad', 'uBend', 'uRot', 'uN', 'uRefract', 'uTint', 'uBlur', 'uEdge', 'uShine', 'uWobble'].forEach(k => U[k] = gl.getUniformLocation(prog, k));
-    tex = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, tex);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-    glc.addEventListener('webglcontextlost', e => { e.preventDefault(); ok = false; document.documentElement.classList.add('no-gl'); });
-    ok = true;
-  } catch (e) { console.warn('glass fallback', e); document.documentElement.classList.add('no-gl'); glc.style.display = 'none'; }
+  try { setupGL(); } catch (e) { console.warn('glass fallback', e); document.documentElement.classList.add('no-gl'); glc.style.display = 'none'; }
   addEventListener('resize', resize); resize();
-  document.addEventListener('visibilitychange', () => { if (!document.hidden) dirty = true; });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) revive(); });
+  addEventListener('pageshow', () => revive());
   requestAnimationFrame(frame);
 }

@@ -20,7 +20,7 @@ const TABS = [
 ];
 const START = 2;
 
-const VERSION = 'v45';
+const VERSION = 'v46';
 async function boot() {
   const splash = runSplash();
   const upd = watchUpdates(splash);
@@ -161,6 +161,9 @@ function buildDock() {
     const held = performance.now() - downAt; landTimer = setTimeout(() => { liftT = 0; }, Math.max(0, 120 - held) + 160);
   };
   dock.addEventListener('pointerup', up); dock.addEventListener('pointercancel', up);
+  // backgrounding mid-press never sends pointerup: drop the lifted capsule back into place
+  const settle = () => { dragging = false; liftT = 0; lift = 0; liftV = 0; stretch = 0; vx = 0; target = x = geo().centers[active]; };
+  document.addEventListener('visibilitychange', settle); addEventListener('pageshow', settle); addEventListener('blur', settle);
   document.addEventListener('route', e => dock.classList.toggle('away', e.detail.depth > 1));
   let prev = performance.now();
   (function step(now) {
@@ -195,16 +198,21 @@ function runSplash() {
   // 记忆星图: paper + grain, a star-chart dial with annotations, and an ink butterfly that gathers from scattered dust as loading rises
   const DPR = Math.min(devicePixelRatio, 2);
   const grain = document.createElement('canvas'); grain.width = grain.height = 180;
-  { const g = grain.getContext('2d'), d = g.createImageData(180, 180); for (let i = 0; i < d.data.length; i += 4) { const v = Math.random() * 255; d.data[i] = d.data[i + 1] = d.data[i + 2] = v; d.data[i + 3] = 22; } g.putImageData(d, 0, 0); }
+  { const g = grain.getContext('2d'), d = g.createImageData(180, 180); for (let i = 0; i < d.data.length; i += 4) { const v = Math.random() * 255; d.data[i] = d.data[i + 1] = d.data[i + 2] = v; d.data[i + 3] = 9; } g.putImageData(d, 0, 0); }
   let grainPat = null;
-  // Temple Fay's butterfly curve, filled by scaling each point toward the body
+  // ink butterfly: two wing ellipses per side (outline dense, interior sparse), a body line and antennae
   const N = 1100, P = [];
-  for (let i = 0; i < N; i++) {
-    const th = Math.random() * Math.PI * 24, r = Math.exp(Math.sin(th)) - 2 * Math.cos(4 * th) + Math.pow(Math.sin((2 * th - Math.PI) / 24), 5);
-    const k = i % 3 ? 1 : .35 + Math.random() * .65;
-    P.push({ x: Math.sin(th) * r * k, y: -Math.cos(th) * r * k + 1.2, sx: Math.random(), sy: Math.random(), d: Math.random(), s: Math.random() < .12 ? 1.6 : .9, bit: Math.random() < .5 });
+  const WING = [[.95, -.6, 1.05, .72, -.55], [.62, .5, .62, .48, .55]];
+  const dot = (x, y) => P.push({ x, y, sx: Math.random(), sy: Math.random(), d: Math.random(), s: Math.random() < .12 ? 1.6 : .9, bit: Math.random() < .5 });
+  for (let i = 0; i < N - 90; i++) {
+    const [cx0, cy0, rx, ry, rot] = WING[Math.random() < .6 ? 0 : 1], side = i % 2 ? 1 : -1, a = Math.random() * Math.PI * 2;
+    const k = Math.random() < .55 ? .96 + Math.random() * .06 : Math.sqrt(Math.random()) * .92;
+    const ex = Math.cos(a) * rx * k, ey = Math.sin(a) * ry * k;
+    dot(side * (cx0 + ex * Math.cos(rot) - ey * Math.sin(rot)), cy0 + ex * Math.sin(rot) + ey * Math.cos(rot));
   }
-  const LAB = [['记忆', 'MEMORY', -2.2], ['心声', 'INNER VOICE', -1.85], ['世界', 'WORLD', -.95], ['面具', 'MASK', 1.0], ['日记', 'DIARY', 2.15], ['梦境', 'DREAM', 2.7]];
+  for (let i = 0; i < 50; i++) dot((Math.random() - .5) * .06, -.75 + i / 50 * 1.6);
+  for (let i = 0; i < 40; i++) { const u = (i % 20) / 20, sd = i < 20 ? 1 : -1; dot(sd * (.05 + u * .45), -.8 - u * .7 + u * u * .25); }
+  const LAB = [['记忆', 'MEMORY', -2.2], ['心声', 'INNER VOICE', -1.85], ['世界', 'WORLD', -.95], ['面具', 'MASK', 1.0], ['日记', 'DIARY', 2.15], ['梦境', 'DREAM', 2.5]];
   const ease = v => v < .5 ? 4 * v * v * v : 1 - Math.pow(-2 * v + 2, 3) / 2;
   let gather = 0;
   function draw(now) {
@@ -239,20 +247,20 @@ function runSplash() {
       cx.fillStyle = ink(.85); cx.beginPath(); cx.arc(x1, y1, 1.6, 0, 7); cx.fill();
       cx.textAlign = right ? 'left' : 'right'; const tx = x2 + (right ? 18 : -18);
       cx.font = '500 12px EveSerif, serif'; cx.fillStyle = ink(.82); cx.fillText(cn, tx, y2 + 1);
-      cx.font = '7px York, serif'; cx.fillStyle = ink(.45); cx.fillText(en, tx, y2 + 11); cx.globalAlpha = 1;
+      cx.font = '9px York, serif'; cx.fillStyle = ink(.5); cx.fillText(en, tx, y2 + 13); cx.globalAlpha = 1;
     });
     // header
     cx.textAlign = 'center'; cx.font = '9px York, serif'; cx.fillStyle = ink(.6); cx.fillText('M E M O R Y   A T L A S', ox, oy - R * 1.95 - 16);
     cx.font = '500 11px EveSerif, serif'; cx.fillStyle = ink(.5); cx.fillText('记 忆 星 图', ox, oy - R * 1.95);
     // butterfly: scattered binary dust gathers into wings; wings breathe once whole
-    gather += (Math.min(1, p / 92) - gather) * .06; const gE = ease(gather), flap = .78 + .22 * Math.cos(t * 2.4) * gE;
-    const S = R * .27;
+    gather += ((ready ? 1 : Math.min(.55, p / 160 + t / 12)) - gather) * .035; const gE = ease(gather), flap = .78 + .22 * Math.cos(t * 2.4) * gE;
+    const S = R * .42;
     for (const q of P) {
       const lag = Math.max(0, Math.min(1, gE * 1.25 - q.d * .25));
       const tx = ox + q.x * S * flap, ty = oy + q.y * S;
       const fx = q.sx * W + Math.sin(t * .7 + q.d * 9) * 12, fy = q.sy * H + Math.cos(t * .6 + q.d * 7) * 12;
       const x = fx + (tx - fx) * lag, y = fy + (ty - fy) * lag;
-      if (lag < .6) { cx.globalAlpha = .18 + .2 * lag; cx.fillStyle = ink(1); cx.font = '7px ' + 'ui-monospace, monospace'; cx.fillText(q.bit ? '1' : '0', x, y); }
+      if (lag < .6) { cx.globalAlpha = .08 + .25 * lag; cx.fillStyle = ink(1); cx.font = '6px ui-monospace, monospace'; cx.fillText(q.bit ? '1' : '0', x, y); }
       else { cx.globalAlpha = .35 + .5 * lag; cx.fillStyle = ink(1); cx.fillRect(x, y, q.s, q.s); }
     }
     cx.globalAlpha = 1;
@@ -271,7 +279,10 @@ function runSplash() {
     update(pct, txt) { upd = true; target = Math.max(target, pct); label.textContent = '// ' + txt; },
     done() {
     const wait = Math.max(0, 900 - (performance.now() - t0)); if (!upd) label.textContent = '// ready · ' + VERSION;
-    setTimeout(() => { ready = true; setTimeout(() => { pct.textContent = '100%'; bar.style.width = '100%'; el.classList.add('out'); setTimeout(() => { alive = false; cancelAnimationFrame(raf); el.remove(); }, 800); }, 450); }, wait);
+    // stays after loading; any tap enters (no prompt shown)
+    setTimeout(() => { ready = true; setTimeout(() => { pct.textContent = '100%'; bar.style.width = '100%'; el.classList.add('done');
+      const enter = () => { el.removeEventListener('pointerdown', enter); el.classList.add('out'); setTimeout(() => { alive = false; cancelAnimationFrame(raf); el.remove(); }, 800); };
+      el.addEventListener('pointerdown', enter); }, 450); }, wait);
   } };
 }
 
