@@ -20,7 +20,7 @@ const TABS = [
 ];
 const START = 2;
 
-const VERSION = 'v68';
+const VERSION = 'v69';
 async function boot() {
   const splash = runSplash();
   const upd = watchUpdates(splash);
@@ -201,6 +201,14 @@ function runSplash() {
   const IMG = {}; for (const k of ['ring', 'crescent', 'dagger', 'stave', 'cage', 'arrow', 'bird0', 'bird1', 'bird2', 'bird3', 'script', 'clock', 'hands', 'bfly-moon', 'bfly-stem', 'sky', 'band']) { const im = new Image(); im.src = `assets/splash/${k}.png`; IMG[k] = im; }
   const ok = im => im.complete && im.naturalWidth;
   let readyT = 0;
+  // particles: the crescent gathers out of silver dust; the dagger leaves a trail of sparks
+  let DUSTP = null; const SPARKS = [];
+  function sampleCrescent() {
+    const im = IMG.crescent, c = document.createElement('canvas'); c.width = 225; c.height = 210; const g = c.getContext('2d'); g.drawImage(im, 0, 0, 225, 210);
+    const d = g.getImageData(0, 0, 225, 210).data, pts = [];
+    for (let y = 0; y < 210; y += 2) for (let x = 0; x < 225; x += 2) { const a = d[(y * 225 + x) * 4 + 3]; if (a > 90 && Math.random() < .55) pts.push({ x: x * 4, y: y * 4, a0: Math.random() * Math.PI * 2, r0: .6 + Math.random() * .9, dl: Math.random() * .9, s: Math.random() }); }
+    DUSTP = pts;
+  }
   const BIRDS = [[247, 17, 99, 213], [61, 33, 78, 53], [10, 134, 98, 180], [208, 241, 73, 57]];
   const clamp = v => Math.max(0, Math.min(1, v)), eo = v => 1 - Math.pow(1 - clamp(v), 3);
   const put = (im, x, y, w, a = 1) => { if (!ok(im)) return 0; const h = w * im.naturalHeight / im.naturalWidth; cx.globalAlpha = a; cx.drawImage(im, x, y, w, h); cx.globalAlpha = 1; return h; };
@@ -240,7 +248,15 @@ function runSplash() {
     const mw = Math.min(W * .94, H * .5), mx = W / 2 - mw / 2, my = H * .4 - mw * .467, ms = mw / 900;
     if (ok(IMG.ring)) { const k = eo((t - 1.6) / 2.4); if (k > 0) { const rx = mx + 445 * ms, ry = my + 424 * ms, sc = .86 + .14 * k;
       cx.save(); cx.translate(rx, ry); cx.rotate(t * .05 + (1 - k) * -.9); cx.scale(sc, sc); cx.translate(-rx, -ry); put(IMG.ring, mx, my, mw, k); cx.restore(); } }
-    if (ok(IMG.crescent)) { const k = eo((t - 2.2) / 2.2); if (k > 0) { const ccx = mx + 419 * ms, ccy = my + 424 * ms, sc = (.94 + .06 * k) * (1 + Math.sin(t * .8) * .006);
+    if (ok(IMG.crescent) && !DUSTP) { try { sampleCrescent(); } catch { DUSTP = []; } }
+    if (DUSTP && DUSTP.length) { const ck = eo((t - 3.2) / 1.6);
+      if (ck < 1) { cx.fillStyle = '#8a8a92';
+        for (const q of DUSTP) { const u = eo((t - 1 - q.dl) / 2.2), tx = mx + q.x * ms, ty = my + q.y * ms;
+          const sx = W / 2 + Math.cos(q.a0 + t * .3) * W * q.r0, sy = H * .4 + Math.sin(q.a0 + t * .3) * H * .5 * q.r0;
+          const x = sx + (tx - sx) * u, y = sy + (ty - sy) * u; cx.globalAlpha = (.25 + .6 * u) * (1 - ck) * clamp((t - .2) / .8);
+          const z = q.s > .9 ? 2.4 : 1.5; cx.fillRect(x - z / 2, y - z / 2, z, z); }
+        cx.globalAlpha = 1; } }
+    if (ok(IMG.crescent)) { const k = eo((t - 3) / 1.8); if (k > 0) { const ccx = mx + 419 * ms, ccy = my + 424 * ms, sc = (.94 + .06 * k) * (1 + Math.sin(t * .8) * .006);
       cx.save(); cx.translate(ccx, ccy); cx.scale(sc, sc); cx.translate(-ccx, -ccy); put(IMG.crescent, mx, my, mw, k); cx.restore(); } }
     // butterflies: a hanging moon with butterflies top-right, a stem of them under the band; both sway
     if (ok(IMG['bfly-moon'])) { const k = eo((t - 2.2) / 2), h = H * .2, w = h * IMG['bfly-moon'].naturalWidth / IMG['bfly-moon'].naturalHeight;
@@ -271,7 +287,11 @@ function runSplash() {
         words(LINES[n % 2], W / 2, H * .812, { size: 11, font: 'EveSerif', track: .28, start: 0, per: .1, color: '#4a4a50', align: 'center', alpha: fade }, lt); } }
     if (readyT) {
       // the dagger slides in across the moon, its words revealed with it
-      if (ok(IMG.dagger)) { const dw = W * .98, k = eo(rt / 2), dx = W * .01 - dw * (1 - k) * .6; cx.save(); cx.beginPath(); cx.rect(0, 0, dx + dw, H); cx.clip(); put(IMG.dagger, dx, H * .4 - dw * .128, dw, k); cx.restore(); }
+      if (ok(IMG.dagger)) { const dw = W * .98, k = eo(rt / 2), dx = W * .01 - dw * (1 - k) * .6; cx.save(); cx.beginPath(); cx.rect(0, 0, dx + dw, H); cx.clip(); put(IMG.dagger, dx, H * .4 - dw * .128, dw, k); cx.restore();
+        if (k < .995) for (let i = 0; i < 3; i++) SPARKS.push({ x: dx + dw * .97, y: H * .4 + (Math.random() - .5) * 10, vx: -(.4 + Math.random() * 1.4), vy: (Math.random() - .5) * .9, l: 1 }); }
+      for (let i = SPARKS.length - 1; i >= 0; i--) { const q = SPARKS[i]; q.x += q.vx; q.y += q.vy; q.vy += .015; q.l -= .018; if (q.l <= 0) { SPARKS.splice(i, 1); continue; }
+        cx.globalAlpha = q.l * .8; cx.fillStyle = '#6e6e76'; cx.fillRect(q.x, q.y, 1.8, 1.8); }
+      cx.globalAlpha = 1;
       // swallows: the arrow and roses stay still; the four birds circle it, wings beating
       if (ok(IMG.arrow)) { const k = eo((rt - 1.2) / 2.4), sc = W * .25 / 360, px = W * .26, py = H * .672, PX = 187, PY = 134;
         cx.save(); cx.translate(px, py); cx.scale(sc, sc); put(IMG.arrow, -PX, -PY, 360, .95 * k);
