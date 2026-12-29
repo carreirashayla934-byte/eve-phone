@@ -198,7 +198,7 @@ function runSplash() {
   // Sweet Nothings — built from the user's own artwork (assets/splash): paper, the silver moon with its planets,
   // a hanging cage that sways, the stave as the loading line; once loaded the dagger crosses the moon and swallows fly in
   const DPR = Math.min(devicePixelRatio, 2);
-  const IMG = {}; for (const k of ['ring', 'crescent', 'dagger', 'stave', 'cage', 'arrow', 'bird0', 'bird1', 'bird2', 'bird3', 'script', 'clock', 'hands', 'bfly-stem', 'sky', 'band']) { const im = new Image(); im.src = `assets/splash/${k}.png`; IMG[k] = im; }
+  const IMG = {}; for (const k of ['ring', 'crescent', 'dagger', 'stave', 'cage', 'arrow', 'bird0', 'bird1', 'bird2', 'bird3', 'script', 'clock', 'hands', 'bfly-moon', 'bfly-stem', 'sky', 'band']) { const im = new Image(); im.src = `assets/splash/${k}.png`; IMG[k] = im; }
   const ok = im => im.complete && im.naturalWidth;
   let readyT = 0;
   const BIRDS = [[247, 17, 99, 213], [61, 33, 78, 53], [10, 134, 98, 180], [208, 241, 73, 57]];
