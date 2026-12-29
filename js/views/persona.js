@@ -28,7 +28,7 @@ const CATALOG = {
   date: { size: 'sq', name: '日历', sub: '今天几号' },
   countdown: { size: 'sq', name: '倒数日', sub: '离那一天还有几天' },
   rain: { size: 'big', name: '雨夜简讯', sub: '点开两条简讯' },
-  listen: { size: 'big', name: '一起听', sub: '双人听歌' },
+  listen: { size: 'wide', name: '一起听', sub: '双人听歌' },
   code: { size: 'big', name: '代码组件', sub: '粘贴一段 HTML' },
 };
 export const APPS = {
@@ -84,6 +84,7 @@ export default {
         (async () => { let src = t === 'code' ? (it.html || '') : await (await fetch('assets/wg/listen.html')).text();
           if (t === 'listen' && data.u) src = src.replace('https://pic.imgdd.cc/item/69c1224b130ccf01302d4be6.jpg', data.u);
           if (!/<body/i.test(src)) src = '<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><body style="margin:0;background:transparent">' + src;
+          if (t === 'listen') src += '<style>html,body{height:100%;overflow:hidden;margin:0}#censy-listen-wrapper{transform-origin:top center;height:310px!important}</style><script>(function(){function f(){var w=document.getElementById("censy-listen-wrapper");if(!w)return;var s=Math.min(1,innerHeight/310);w.style.transform="scale("+s+")";w.style.width=(100/s)+"%";w.style.marginLeft=((1-1/s)*50)+"%"}addEventListener("load",f);addEventListener("resize",f);setTimeout(f,30)})()<\/script>';
           fr.srcdoc = src; })();
         const w = h('div.ph-w.ph-code.glass' + (it.plate === 'dark' ? '.dark' : ''), {}, fr, h('div.ph-code-shield'));
         return w;
@@ -250,6 +251,7 @@ export default {
       head.querySelector('.vh-r').replaceChildren();
       c = await activeChar();
       if (!c) { grid.replaceChildren(h('div.empty', {}, h('b', {}, '还没有人住进来'))); return; }
+      { const tb = head.querySelector('.vh-t b'); if (tb) tb.textContent = c.remark || c.name || '人设'; }
       items = (await kvGet(KEY)) || DEFAULT.map(x => ({ ...x }));
       for (const it of items) if (it.t === 'rain') { it._bg = it.bgId ? await bUrl(it.bgId).catch(() => '') : ''; it._ph = it.phId ? await bUrl(it.phId).catch(() => '') : ''; const cc = it.charId && (await chars()).find(x => x.id === it.charId); it._who = cc ? (cc.remark || cc.name) : ''; }
       { const map = (await kvGet('appIcons', {})) || {}; const { blobUrl } = await import('../db.js'); customIc = {}; for (const k in map) { try { customIc[k] = await blobUrl(map[k]); } catch {} } }
