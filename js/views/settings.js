@@ -349,7 +349,14 @@ export const GlassTuner = {
       const sz = h('input', { type: 'range', min: 48, max: 76, value: ui.icon || 60 }); const szo = h('output', {}, ui.icon || 60);
       sz.oninput = () => { szo.textContent = sz.value; applyIconSize(+sz.value); ui.icon = +sz.value; paintPv(); }; sz.onchange = () => save({ icon: +sz.value });
       box.append(...sec('Icons', h('div.sl', {}, h('span', {}, '大小'), sz, szo),
-        kv('风格', segOf([['line', '线条'], ['glass', '玻璃']], ui.iconStyle || 'line', k => { save({ iconStyle: k }); localStorage.setItem('eveIconStyle', k); toast('重新打开后生效'); }))));
+        kv('风格', segOf([['line', '线条'], ['glass', '玻璃']], ui.iconStyle || 'line', k => { save({ iconStyle: k }); localStorage.setItem('eveIconStyle', k); toast('重新打开后生效'); }))),
+        h('div.bt-icons', {}, ...await (async () => { const { APPS } = await import('./persona.js'); const map = (await kvGet('appIcons', {})) || {};
+          return Promise.all(Object.entries(APPS).map(async ([k, m]) => { const cell = h('div.bt-ic');
+            const paintC = async () => { const id = map[k]; const u = id ? await blobUrl(id) : '';
+              cell.replaceChildren(h('button.bt-ic-b' + (u ? '.custom' : '.glass'), { 'aria-label': m.name, style: u ? { backgroundImage: `url(${u})` } : {}, onclick: async () => {
+                const f = await pickImage(); if (!f) return; try { const b = await shrinkImage(f, 256); map[k] = await saveBlob(b); await kvSet('appIcons', map); paintC(); toast('换好了'); } catch (e) { toast('换图标失败'); } } }, u ? '' : icon(m.icon, 24)),
+                h('small', {}, m.name), u ? h('button.bt-ic-x', { 'aria-label': '还原', onclick: async () => { delete map[k]; await kvSet('appIcons', map); paintC(); } }, icon('close', 10)) : null); };
+            await paintC(); return cell; })); })()));
 
       // wallpapers + lock
       const wpBtns = (key, apply) => h('div', { style: { display: 'flex', gap: '8px' } },

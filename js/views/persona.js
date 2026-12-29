@@ -26,13 +26,14 @@ const CATALOG = {
   date: { size: 'sq', name: '日历', sub: '今天几号' },
   countdown: { size: 'sq', name: '倒数日', sub: '离那一天还有几天' },
 };
-const APPS = {
+export const APPS = {
   card: { name: '人设卡', icon: 'edit' }, memory: { name: '记忆', icon: 'spark' },
   diary: { name: '日记', icon: 'diary' }, moments: { name: '动态', icon: 'orbit' },
   calendar: { name: '日历', icon: 'cal' }, letters: { name: '慢递', icon: 'mail' },
 };
 const DEFAULT = [{ id: 'w1', t: 'together' }, { id: 'w2', t: 'online' }, { id: 'w3', t: 'today' },
   { id: 'a1', app: 'card' }, { id: 'a2', app: 'memory' }, { id: 'a3', app: 'diary' }, { id: 'a4', app: 'moments' }, { id: 'a5', app: 'calendar' }, { id: 'a6', app: 'letters' }];
+let customIc = {};
 const uid = () => 'h' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
 
 export default {
@@ -83,7 +84,7 @@ export default {
       const isApp = !!it.app; const meta = isApp ? APPS[it.app] : CATALOG[it.t];
       if (!meta) return null;
       const node = isApp
-        ? h('button.ph-app', {}, h('span.ph-box.glass', {}, icon(meta.icon, 28)), h('span.ph-name', {}, meta.name))
+        ? h('button.ph-app', {}, customIc[it.app] ? h('span.ph-box.custom', { style: { backgroundImage: `url(${customIc[it.app]})` } }) : h('span.ph-box.glass', {}, icon(meta.icon, 28)), h('span.ph-name', {}, meta.name))
         : widget(it);
       const [cw, chh] = dim(it);
       const cell = h('div.ph-cell.' + (isApp ? 'app' : meta.size), { 'data-id': it.id, style: { gridColumn: `${it.x + 1} / span ${cw}`, gridRow: `${it.y + 1} / span ${chh}` } }, node,
@@ -204,6 +205,7 @@ export default {
       c = await activeChar();
       if (!c) { grid.replaceChildren(h('div.empty', {}, h('b', {}, '还没有人住进来'))); return; }
       items = (await kvGet(KEY)) || DEFAULT.map(x => ({ ...x }));
+      { const map = (await kvGet('appIcons', {})) || {}; const { blobUrl } = await import('../db.js'); customIc = {}; for (const k in map) { try { customIc[k] = await blobUrl(map[k]); } catch {} } }
       const msgs = (await messages(c.id)).filter(m => m.kind !== 'sys'); const last = msgs[msgs.length - 1];
       const mc = await counts(c.id);
       let memTxt = ''; try { const { list } = await import('../memory.js'); const L = await list(c.id, 'long'); if (L.length) memTxt = L[Math.floor(Math.random() * L.length)].text; } catch {}
