@@ -28,7 +28,7 @@ input,textarea,select{font:inherit;color:inherit}
 #lvh{position:fixed;left:0;top:0;width:1px;height:100vh;height:100lvh;visibility:hidden;pointer-events:none}
 #bgc{z-index:0}#glc{z-index:1;pointer-events:none}
 #root{position:fixed;inset:0;z-index:2}
-html{background:#f5f5f6}
+html{background:#ececee;min-height:100lvh}
 
 /* glass shell: optics come from WebGL, CSS only shapes it */
 .glass{position:relative;isolation:isolate;background:transparent;border:0}
@@ -384,7 +384,7 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:22px;heigh
 .tk-req b{font-weight:700;font-variant-numeric:tabular-nums}.tk-req b small{font-weight:400;color:var(--ink-3)}
 
 /* ===== dock v3: bowed bar shape only (ends dip, ref IMG_2684), icons only, avatar in the middle; material stays the liquid glass ===== */
-.dock{height:76px;width:min(400px,calc(100% - 28px));padding:4px;border-radius:34px;bottom:calc(var(--safe-b) + 6px)}
+.dock{height:76px;width:min(400px,calc(100% - 28px));padding:4px;border-radius:34px;bottom:max(2px,calc(var(--safe-b) - 14px))}
 .dock button{gap:0;font-size:0;color:var(--ink-2);height:62px;align-self:start;transform:translateY(var(--dy,0px))}
 .dock button.mag{transform:translateY(var(--dy,0px)) scale(1.14)}
 .dock .sel{top:4px;bottom:auto;height:62px}

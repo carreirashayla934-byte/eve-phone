@@ -20,7 +20,8 @@ export default {
     const send = h('button.send', { 'aria-label': '发送', disabled: true }, icon('send', 20));
     const plus = h('button', { 'aria-label': '更多' }, icon('plus'));
     const tools = h('div.tools');
-    const composer = h('div.composer', {}, h('div.bar.glass', {}, plus, ta, send), tools);
+    const vbtn = h('button.vbtn', { 'aria-label': '语音', onclick: () => toast('语音待接') }, icon('wave', 20));
+    const composer = h('div.composer', {}, h('div.bar', {}, plus, ta, vbtn, send), tools);
     page.append(composer);
     const title = head.querySelector('.vh-t');
     const right = head.querySelector('.vh-r');
@@ -102,8 +103,8 @@ export default {
       const run = prev && prev.role === m.role && prev.kind !== 'sys' && prev.mode !== 'offline' && m.at - prev.at < GAP_RUN;
       const row = h('div.m' + (isMe ? '.me' : ''), { 'data-id': m.id, 'data-role': m.role });
       if (!run) row.append(h('div.who', {}, av(isMe), h('div.caps', {},
-        h('div.cap1', {}, isMe ? (mask.cap1 || mask.name || '我') : (c.cap1 || c.name)),
-        h('div.cap2', {}, isMe ? (mask.cap2 || '') : (c.cap2 || c.enName || '')))));
+        h('div.cap1', {}, isMe ? (mask.cap1 || '如果泪水比愛多') : (c.cap1 || '我對你而言是否重要')),
+        h('div.cap2', {}, isMe ? (mask.cap2 || '눈물이 사랑보다 많다면') : (c.cap2 || '눈물이 사랑보다 많다면')))));
       row.append(h('div.rail', {}, h('i')));
       if (m.kind === 'ticket') {
         const [amt, note] = (m.content || '').split('|');

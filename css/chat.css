@@ -69,3 +69,34 @@
 .scene .nm{display:block;font-family:var(--script);font-size:18px;color:var(--ink-3);margin-bottom:2px}
 .scene.me .nm{color:rgba(255,255,255,.5)}
 .modechip{display:inline-flex;gap:4px;align-items:center;font-size:10px;letter-spacing:1px;padding:2px 8px;border-radius:999px;background:var(--fill);color:var(--ink-3);margin-top:3px}
+
+/* ===== 星轨 chat theme (user's doc 2026-12-29): own screen look, dock unchanged ===== */
+.chat .vh{height:130px;padding:0;position:relative;background:transparent!important}
+.chat .vh .vh-t{position:absolute;left:50%;top:68px;transform:translate(-50%,-50%);text-align:center}
+.chat .vh .vh-t::after{content:"Weep with me, mourn with me";position:absolute;left:50%;top:calc(100% + 6px);transform:translateX(-50%);white-space:nowrap;font-family:Arial,Helvetica,sans-serif;font-size:10px;letter-spacing:.2px;opacity:.85;color:var(--ink-2)}
+.chat .vh .vh-t small{display:none}
+.chat .vh :is(.vh-back,.vh-r>button){position:absolute;width:64px;height:64px;background:transparent!important;box-shadow:none!important;font-size:0;filter:drop-shadow(0 0 3px rgba(255,255,255,.7))}
+.chat .vh :is(.vh-back,.vh-r>button) svg{display:none}
+.chat .vh .vh-back{left:22px;top:6px}
+.chat .vh .vh-r>button:first-child{right:76px;top:56px}
+.chat .vh .vh-r>button:last-child{right:20px;top:26px}
+.chat .vh :is(.vh-back,.vh-r>button)::before{content:"";position:absolute;left:50%;top:50%;width:2.2px;height:59px;transform:translate(-50%,-50%) rotate(223deg);
+  background:linear-gradient(to bottom,var(--ink) 0%,rgba(40,40,44,.75) 18%,rgba(40,40,44,.35) 65%,transparent 100%);clip-path:polygon(12% 0,88% 0,100% 5%,50% 100%,0 5%);opacity:.9}
+.ink-light.vh :is(.vh-back,.vh-r>button)::before,.chat.dark .vh :is(.vh-back,.vh-r>button)::before{background:linear-gradient(to bottom,#fff,rgba(255,255,255,.85) 18%,rgba(255,255,255,.5) 65%,transparent)}
+.m{grid-template-columns:28px minmax(0,1fr)}.m.me{grid-template-columns:minmax(0,1fr) 28px}
+.m .rail i{width:14px;height:14px;margin:-7px 0 0 -7px;opacity:.8;clip-path:polygon(50% 0%,61% 35%,98% 35%,68% 57%,79% 94%,50% 72%,21% 94%,32% 57%,2% 35%,39% 35%)}
+.m .b,.m.me .b{position:relative;max-width:80%;padding:6px 10px;border-radius:22px;font-size:14px;color:var(--ink);
+  background:radial-gradient(ellipse at top left,rgba(255,255,255,.35),transparent 55%),radial-gradient(ellipse at bottom right,rgba(255,255,255,.2),transparent 55%),rgba(16,18,22,.06)!important;
+  border:1px solid rgba(255,255,255,.4);box-shadow:inset 0 0 4px rgba(255,255,255,.3)!important;-webkit-backdrop-filter:blur(6px) saturate(110%);backdrop-filter:blur(6px) saturate(110%)}
+.m .b::after,.m.me .b::after{content:"";display:block;position:absolute;inset:-1px;border-radius:inherit;padding:1px;pointer-events:none;
+  background:linear-gradient(135deg,rgba(255,255,255,.95),transparent 20%,transparent 80%,rgba(255,255,255,.7));
+  -webkit-mask:linear-gradient(#fff 0 0) content-box,linear-gradient(#fff 0 0);-webkit-mask-composite:xor;mask:linear-gradient(#fff 0 0) content-box,linear-gradient(#fff 0 0);mask-composite:exclude}
+.m .who .cap1{font-size:10px}.m .who .cap2{font-family:var(--sans);font-size:8.5px;opacity:.8;color:var(--ink-3)}
+.composer .bar{grid-template-columns:44px minmax(0,1fr) 44px 44px;gap:0;padding:0;background:transparent!important;border-radius:0}
+.composer .bar>*{margin:0}
+.composer .bar>textarea{margin:0 8px;border-radius:24px;padding:11px 13px;border:1px solid rgba(255,255,255,.45);background:radial-gradient(ellipse at top left,rgba(255,255,255,.35),transparent 55%),rgba(16,18,22,.05);-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px)}
+.composer .bar>button:first-child{border:1px solid rgba(255,255,255,.45);background:rgba(16,18,22,.05);-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px)}
+.composer .bar .vbtn,.composer .bar .send{background:rgba(16,18,22,.05);transform:none;border-radius:0;color:var(--ink)}
+.composer .bar .vbtn{border-radius:24px 0 0 24px;border:1px solid rgba(255,255,255,.45);border-right:0}
+.composer .bar .send{border-radius:0 24px 24px 0;border:1px solid rgba(255,255,255,.45);border-left:0}
+.composer .bar .send:disabled{opacity:1;color:var(--ink-4)}
