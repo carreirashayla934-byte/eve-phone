@@ -92,12 +92,44 @@ export default {
       if (changed) { await saveChar(c); msgs.querySelectorAll('.m').forEach(r => { const me = r.classList.contains('me'); const k = r.querySelector('.cap2'); if (k) k.textContent = capKo(me); }); }
     }
 
+    // ---------- 状态 / 心声 (after lover's state panel, eve glass) ----------
+    let pendingState = null;
+    const KEYS = [['aff', '好感', 'AFFECTION', /好感度?/], ['anx', '焦虑', 'ANXIETY', /焦虑值?/], ['pos', '占有', 'POSSESSION', /占有欲?/], ['des', '欲望', 'DESIRE', /性欲值?|欲望/]];
+    async function takeState(txt) {
+      const get = re => { const mm = txt.match(new RegExp('(?:' + re.source + ')\\s*[:：]\\s*([^\\n]+)')); return mm ? mm[1].trim() : ''; };
+      const prev = c.state || { aff: 30, anx: 10, pos: 10, des: 10 }; const nx = { ...prev }; const delta = {};
+      for (const [k, , , re] of KEYS) { const v = parseInt(get(re)); if (!isNaN(v)) { nx[k] = Math.max(0, Math.min(100, v)); delta[k] = nx[k] - (prev[k] ?? nx[k]); } }
+      const surface = get(/表层情绪/), deep = get(/深层情绪/), thought = get(/内心独白|心声/);
+      c.state = nx; if (thought) { c.thought = thought.slice(0, 80); c.thoughtAt = Date.now(); } if (surface) c.mood = surface.split(/[、，,\s]/)[0].slice(0, 8);
+      await saveChar(c);
+      const snap = { at: Date.now(), ...nx, delta, surface, deep, thought };
+      const arr = (await kvGet('states:' + c.id)) || []; arr.push(snap); await kvSet('states:' + c.id, arr.slice(-80));
+      pendingState = snap;
+    }
+    function bars(st, delta = {}) {
+      return h('div.st-bars', {}, ...KEYS.map(([k, zh, en]) => { const v = st[k] ?? 0, d = delta[k] || 0;
+        return h('div.st-bar', {}, h('span', {}, zh), h('i', {}, h('b', { style: { width: v + '%' } })), h('em', {}, c.showNums === false ? '' : String(v)), h('small', {}, d ? (d > 0 ? '+' + d : String(d)) : '')); }));
+    }
+    function stateCard(m) {
+      const st = m.state; if (!st || c.innerVoice === false) return null;
+      const card = h('div.st-card', { 'data-sid': m.id },
+        h('div.st-head', {}, h('small', {}, 'INNER'), h('span', {}, st.surface || '——'), st.deep ? h('span.deep', {}, '· ' + st.deep) : null, icon('down', 14)),
+        st.thought ? h('p.st-th', {}, st.thought) : null,
+        h('div.st-more', {}, bars(st, st.delta)));
+      card.onclick = () => { card.classList.toggle('open'); if (card.classList.contains('open')) setTimeout(() => card.scrollIntoView({ block: 'nearest', behavior: 'smooth' }), 360); };
+      return card;
+    }
+
     // ---------- 心声: tap his avatar ----------
     async function innerCard() {
-      const arr = ((await kvGet('thoughts:' + c.id)) || []).slice(-6).reverse();
-      const s = sheet(null, h('div.inner', {},
+      const arr = ((await kvGet('states:' + c.id)) || []).slice().reverse();
+      const old = ((await kvGet('thoughts:' + c.id)) || []).slice().reverse().map(x => ({ at: x.at, thought: x.text, surface: x.mood }));
+      const stream = [...arr, ...old].filter(x => x.thought).slice(0, 30);
+      const st = c.state || { aff: 30, anx: 10, pos: 10, des: 10 };
+      sheet(null, h('div.inner', {},
         h('div.inner-h', {}, h('small', {}, 'INNER VOICE'), h('b', {}, c.thought || '……'), h('span', {}, [c.mood, c.doing, c.thoughtAt ? fmtTime(c.thoughtAt) : ''].filter(Boolean).join(' · '))),
-        arr.length > 1 ? h('div.inner-l', {}, ...arr.slice(1).map(x => h('div', {}, h('time', {}, fmtTime(x.at)), h('p', {}, x.text)))) : null));
+        h('div.inner-st.glass', {}, bars(st, arr[0]?.delta || {})),
+        stream.length > 1 ? h('div.inner-l', {}, ...stream.slice(1).map(x => h('div', {}, h('time', {}, fmtTime(x.at)), h('p', {}, x.thought, x.surface ? h('em', {}, ' · ' + x.surface) : null)))) : null));
     }
 
     // ---------- 引用 + 查找 ----------
@@ -127,7 +159,7 @@ export default {
         maxLines: num(c.maxLines || 5, 1, 10), delay: num(c.delaySec ?? 1.4, 0, 30, .5),
         font: num(c.fontSize || 14, 12, 20), ctx: num(c.ctxN || 24, 6, 80, 2),
       };
-      let showTime = c.showTime !== false, timeSense = c.timeSense !== false, innerVoice = c.innerVoice !== false;
+      let showTime = c.showTime !== false, timeSense = c.timeSense !== false, innerVoice = c.innerVoice !== false, showNums = c.showNums !== false;
       f.city = input(c.city || '', '和你同一座城市');
       const TZ = [['', '和我一样'], ['Asia/Shanghai', '北京'], ['Asia/Tokyo', '东京'], ['Asia/Seoul', '首尔'], ['Europe/London', '伦敦'], ['Europe/Paris', '巴黎'], ['America/New_York', '纽约'], ['America/Los_Angeles', '洛杉矶'], ['Australia/Sydney', '悉尼']];
       f.tz = h('select.in.cs-sel', {}, ...TZ.map(([v, n]) => h('option', { value: v, selected: (c.tz || '') === v }, n)));
@@ -136,12 +168,12 @@ export default {
         sec('Display', field('备注名', f.remark), field('标题小字', f.subtitle), field('他头像旁', f.cap1), field('你头像旁', f.capMe)),
         sec('Reply', row('一次最多回几条', f.maxLines), row('等几秒再回', f.delay), row('上下文条数', f.ctx)),
         sec('Time', row('时间感知', toggle(timeSense, v => timeSense = v)), row('显示消息时间', toggle(showTime, v => showTime = v)), field('他在哪座城市', f.city), row('他的时区', f.tz)),
-        sec('Inner', row('心声', toggle(innerVoice, v => innerVoice = v))),
+        sec('Inner', row('心声与状态', toggle(innerVoice, v => innerVoice = v)), row('显示具体数值', toggle(showNums, v => showNums = v))),
         sec('Look', row('聊天字号', f.font))),
         { actions: [h('button.btn.ghost', { onclick: () => s.close() }, '取消'), h('button.btn.dark', { onclick: async () => {
           Object.assign(c, { remark: f.remark.value.trim(), subtitle: f.subtitle.value.trim(), cap1: f.cap1.value.trim(), capMe: f.capMe.value.trim(),
             maxLines: Math.max(1, Math.min(10, +f.maxLines.value || 5)), delaySec: Math.max(0, Math.min(30, +f.delay.value)), ctxN: Math.max(6, Math.min(80, +f.ctx.value || 24)),
-            fontSize: Math.max(12, Math.min(20, +f.font.value || 14)), showTime, timeSense, innerVoice, city: f.city.value.trim(), tz: f.tz.value });
+            fontSize: Math.max(12, Math.min(20, +f.font.value || 14)), showTime, timeSense, innerVoice, showNums, city: f.city.value.trim(), tz: f.tz.value });
           await saveChar(c); s.close(); await load(); ensureKo();
         } }, '保存')] });
     }
@@ -176,7 +208,7 @@ export default {
         const box = h('div.scene' + (isMe ? '.me' : ''), { 'data-id': m.id });
         if (!prev || prev.role !== m.role || prev.mode !== 'offline') box.append(h('span.nm', {}, isMe ? (mask.name || 'you') : (c.enName || c.name)));
         for (const p of paras) box.append(h('p', { html: actsHtml(p) }));
-        bindPress(box, m); frag.append(box); return frag;
+        bindPress(box, m); frag.append(box); if (m.state) { const sc = stateCard(m); if (sc) frag.append(sc); } return frag;
       }
       const run = prev && prev.role === m.role && prev.kind !== 'sys' && prev.mode !== 'offline' && m.at - prev.at < GAP_RUN;
       const row = h('div.m' + (isMe ? '.me' : ''), { 'data-id': m.id, 'data-role': m.role });
@@ -198,7 +230,7 @@ export default {
         row.append(b);
       }
       bindPress(row, m);
-      frag.append(row); return frag;
+      frag.append(row); if (m.state) { const sc = stateCard(m); if (sc) frag.append(sc); } return frag;
     }
     function sysNote(m) {
       const n = h('div.sysn', { 'data-id': m.id }, m.content);
@@ -328,7 +360,16 @@ export default {
       const typingScene = h('div.scene', {}, h('p', { html: '<span class="act">……</span>' }));
       msgs.append(scene === 'offline' ? typingScene : typing); scrollEnd();
       const shown = []; let lastPrev = list[list.length - 1];
+      let inSt = false, stBuf = [];
       const emitLine = async (line) => {
+        if (/<\/?状态>/.test(line) || inSt) {
+          const open = line.includes('<状态>'), close = line.includes('</状态>');
+          const body = line.replace(/<\/?状态>/g, '').trim();
+          if (open) { inSt = true; stBuf = []; }
+          if (body) stBuf.push(body);
+          if (close) { inSt = false; await takeState(stBuf.join('\n')); }
+          return;
+        }
         if (scene === 'chat' && !/^\[(心情|状态|记住|动态|转账|心声)\]/.test(line)) { line = line.replace(/（[^）]*）|\([^)]*\)|\*[^*]+\*|＊[^＊]+＊/g, '').trim(); if (!line) return; }
         if (scene === 'chat' && shown.length >= (c.maxLines || 5) && !/^\[/.test(line)) return;
         const r = await handleSpecial(line); if (r === null) return;
@@ -342,7 +383,8 @@ export default {
         const p = await profileFor('chat');
         const { messages: prompt } = await build({ scene, char: c, history: hist, input });
         if (c.timeSense !== false) prompt.splice(Math.max(0, prompt.length - 1), 0, { role: 'system', content: timeNote() });
-        if (c.innerVoice !== false) prompt.push({ role: 'system', content: '（每次回复的最后，单独加一行「[心声] 你此刻心里真正在想、但没说出口的一句话」，二十字以内，用第一人称。）' });
+        if (c.innerVoice !== false) { const st = c.state || { aff: 30, anx: 10, pos: 10, des: 10 };
+          prompt.push({ role: 'system', content: `（每次回复的最后另起一行输出状态块，它不是消息，不要用代码块包裹：\n<状态>\n好感度: 0-100整数\n焦虑值: 0-100整数\n占有欲: 0-100整数\n性欲值: 0-100整数\n表层情绪: 表现出来的情绪，两三个词\n深层情绪: 心里真正的情绪，两三个词\n内心独白: 此刻没说出口的心里话，20-60字，第一人称\n</状态>\n数值在上一轮的基础上变化：普通闲聊 ±1~5；有分量的互动（关心、冷落、吃醋、坦白、冒犯、亲密）±6~15。上一轮：好感${st.aff} 焦虑${st.anx} 占有${st.pos} 性欲${st.des}。）` }); }
         if (scene === 'chat') prompt.push({ role: 'system', content: '（现在是线上：你们隔着手机在发消息，你看不到对方，对方也看不到你。只输出要发出去的文字消息本身。严禁出现任何括号里的动作、神态、旁白或场景描写，不要写（）、()、【】或*…*，哪怕之前见面时这样写过。）' });
         const bi = await kvGet('bilingual', { on: false, lang: '英语' });
         if (bi.on && scene === 'chat') prompt.push({ role: 'system', content: `（双语模式：每条消息都写成「${bi.lang}原文 // 中文翻译」，特殊行除外。）` });
@@ -362,7 +404,8 @@ export default {
         } });
         await queue;
         if (scene === 'offline') {
-          const body = full.split('\n').map(s => s.trim()).filter(Boolean);
+          const stm = full.match(/<状态>([\s\S]*?)(<\/状态>|$)/); if (stm) await takeState(stm[1]);
+          const body = full.replace(/<状态>[\s\S]*?(<\/状态>|$)/, '').split('\n').map(s => s.trim()).filter(Boolean);
           const specials = body.filter(l => /^\[(心情|状态|记住|动态|心声)\]/.test(l));
           for (const s of specials) await handleSpecial(s);
           const text = body.filter(l => !/^\[(心情|状态|记住|动态|心声)\]/.test(l)).join('\n');
@@ -372,6 +415,7 @@ export default {
           for (const ln of rest) await emitLine(ln);
         }
         if (!shown.length) throw new Error('他没有回复（返回为空），换个模型或重试');
+        if (pendingState) { const lastM = shown[shown.length - 1]; lastM.state = pendingState; await updateMessage(lastM); const n = stateCard(lastM); if (n) (scene === 'offline' ? typingScene : typing).before(n); pendingState = null; scrollEnd(); }
         armAnxious();
         mem.maybeSummarize(c, mask.name || '我', s => toast(s)).catch(() => {});
       } catch (e) {
