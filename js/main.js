@@ -20,7 +20,7 @@ const TABS = [
 ];
 const START = 2;
 
-const VERSION = 'v52';
+const VERSION = 'v53';
 async function boot() {
   const splash = runSplash();
   const upd = watchUpdates(splash);
@@ -198,7 +198,7 @@ function runSplash() {
   // Sweet Nothings — built from the user's own artwork (assets/splash): paper, the silver moon with its planets,
   // a hanging cage that sways, the stave as the loading line; once loaded the dagger crosses the moon and swallows fly in
   const DPR = Math.min(devicePixelRatio, 2);
-  const IMG = {}; for (const k of ['moon', 'dagger', 'stave', 'cage', 'swallows', 'heart']) { const im = new Image(); im.src = `assets/splash/${k}.png`; IMG[k] = im; }
+  const IMG = {}; for (const k of ['moon', 'dagger', 'stave', 'cage', 'swallows', 'heart', 'phases', 'sky']) { const im = new Image(); im.src = `assets/splash/${k}.png`; IMG[k] = im; }
   const ok = im => im.complete && im.naturalWidth;
   let readyT = 0;
   const clamp = v => Math.max(0, Math.min(1, v)), eo = v => 1 - Math.pow(1 - clamp(v), 3);
@@ -210,6 +210,8 @@ function runSplash() {
     cx.globalCompositeOperation = 'source-over'; cx.fillStyle = '#f7f7f5'; cx.fillRect(0, 0, W, H);
     // every artwork is a transparent cut-out
     const t = (now - t0) / 1000; if (ready && !readyT) readyT = t; const rt = readyT ? t - readyT : 0;
+    // the hanging sky across the top, lowered in from above and drifting slowly
+    if (ok(IMG.sky)) { const kw = W * 1.15, k = eo((t - .1) / 2); put(IMG.sky, -W * .075 + Math.sin(t * .25) * 6, -kw * .2 * (1 - k) - kw * .05, kw, .6 * k); }
     // moon: opens with a radial wipe, then breathes
     const mw = Math.min(W * .94, H * .5), mx = W / 2 - mw / 2, my = H * .4 - mw * .467, mk = eo((t - .2) / 1.8);
     if (ok(IMG.moon) && mk > 0) {
@@ -222,13 +224,17 @@ function runSplash() {
     // stave = loading line: revealed left to right with progress
     const sw2 = W * .9, sx = W * .05, sy = H * .79;
     if (ok(IMG.stave)) { cx.save(); cx.beginPath(); cx.rect(sx, 0, sw2 * Math.max(.02, p / 100), H); cx.clip(); put(IMG.stave, sx, sy, sw2, .9); cx.restore(); put(IMG.stave, sx, sy, sw2, .12); }
+    // moon phases: a column on each side of the heart, revealed from the top down
+    if (ok(IMG.phases)) { const pw = W * .15, ph = pw * IMG.phases.naturalHeight / IMG.phases.naturalWidth, py = H * .735 - ph, k = eo((t - .8) / 2.2);
+      for (const px of [W * .1, W * .9 - pw]) { cx.save(); cx.beginPath(); cx.rect(px - 4, py - 4, pw + 8, (ph + 8) * k); cx.clip(); put(IMG.phases, px, py + Math.sin(t * .9 + px) * 2, pw, .9); cx.restore(); } }
     // winged heart rests above the stave
     if (ok(IMG.heart)) put(IMG.heart, W / 2 - W * .16, sy - W * .27, W * .32, .85 * eo((t - 1) / 1.2));
     if (readyT) {
       // the dagger slides in across the moon, its words revealed with it
       if (ok(IMG.dagger)) { const dw = W * .98, k = eo(rt / 1.4), dx = W * .01 - dw * (1 - k) * .6; cx.save(); cx.beginPath(); cx.rect(0, 0, dx + dw, H); cx.clip(); put(IMG.dagger, dx, H * .4 - dw * .128, dw, k); cx.restore(); }
       // swallows drift in from the right and settle
-      if (ok(IMG.swallows)) { const k = eo((rt - .5) / 1.8), ww = W * .36; put(IMG.swallows, W * .6 + (1 - k) * W * .5, H * .08 + (1 - k) * 30 + Math.sin(t * 1.4) * 3, ww, k * .95); }
+      if (ok(IMG.swallows)) { const k = eo((rt - .5) / 1.8), ww = W * .36, hh = ww * IMG.swallows.naturalHeight / IMG.swallows.naturalWidth, cxp = W * .78 + (1 - k) * W * .5, cyp = H * .11 + hh / 2;
+        cx.save(); cx.translate(cxp, cyp); cx.rotate(-(rt * .55) - (1 - k) * 2); const f = 1 + Math.sin(t * 2) * .03; cx.scale(f, f); put(IMG.swallows, -ww / 2, -hh / 2, ww, k * .95); cx.restore(); }
     }
     cx.globalCompositeOperation = 'source-over';
     const goal = ready ? 100 : target;
