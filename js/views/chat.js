@@ -30,6 +30,7 @@ export default {
       '<svg viewBox="0 0 24 24" width="28" height="28"><path d="M12 2.6l2.75 6.05 6.6.72-4.93 4.46 1.38 6.5L12 17l-5.8 3.33 1.38-6.5L2.65 9.37l6.6-.72z" fill="#111" stroke="rgba(255,255,255,.55)" stroke-width=".8" stroke-linejoin="round"/></svg>' });
     right.replaceChildren(star);
 
+    ta.addEventListener('pointerdown', () => window.eveBeep?.('key'));
     ta.addEventListener('input', () => { ta.style.height = 'auto'; ta.style.height = Math.min(120, ta.scrollHeight) + 'px'; send.disabled = !ta.value.trim(); });
     ta.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && matchMedia('(pointer:fine)').matches) { e.preventDefault(); doSend(); } });
     send.onclick = doSend;
@@ -140,6 +141,13 @@ export default {
       qchip.classList.toggle('show', !!quoting); if (quoting) ta.focus();
     }
     composer.prepend(qchip);
+    // 心声 stays tucked away; the first star of his reply reveals it
+    msgs.addEventListener('click', e => {
+      const rail = e.target.closest('.rail'); if (!rail) return; const row = rail.closest('.m'); if (!row || row.classList.contains('me')) return;
+      let n = row.nextElementSibling;
+      while (n && !n.classList.contains('st-card') && !(n.classList.contains('m') && n.querySelector('.who'))) n = n.nextElementSibling;
+      if (n && n.classList.contains('st-card')) { n.classList.toggle('shown'); if (n.classList.contains('shown')) setTimeout(() => n.scrollIntoView({ block: 'nearest', behavior: 'smooth' }), 80); }
+    });
     function findSheet() {
       const q = input('', '搜索聊天记录', 'search'); const out = h('div.find-l');
       const run = () => { const k = q.value.trim(); out.replaceChildren(...(k ? list.filter(m => m.kind !== 'sys' && String(m.content).includes(k)).slice(-40).reverse().map(m =>
@@ -281,7 +289,7 @@ export default {
       const lines = c.mode === 'offline' ? [v] : v.split('\n').filter(Boolean);
       for (const line of lines) {
         const m = await addMessage({ charId: c.id, role: 'user', content: line, mode: c.mode || 'online', ...(quoting ? { quote: quoting } : {}) });
-        quoting && setQuote(null);
+        quoting && setQuote(null); window.eveBeep?.('send');
         const prev = list[list.length - 1]; list.push(m); msgs.append(live(await node(m, prev)));
       }
       linkRails(); scrollEnd();
@@ -377,7 +385,7 @@ export default {
         const m = await addMessage({ charId: c.id, role: 'assistant', content: r.content, kind: r.kind, mode: c.mode || 'online' });
         list.push(m); shown.push(m);
         const n = await node(m, lastPrev); lastPrev = m;
-        (scene === 'offline' ? typingScene : typing).before(live(n)); linkRails(); scrollEnd();
+        (scene === 'offline' ? typingScene : typing).before(live(n)); linkRails(); scrollEnd(); window.eveBeep?.('receive');
         await new Promise(r => setTimeout(r, scene === 'offline' ? 60 : Math.min(900, 280 + line.length * 28)));
       };
       try {

@@ -262,3 +262,7 @@ body.chat-full.dock-peek .chat.root-view .composer{transform:translateY(-84px)}
 @media (prefers-reduced-motion:reduce){.m.enter,.scene.enter,.st-card.enter{animation:none}}
 /* messages fade out as they scroll up under the title */
 .chat.root-view .vb{-webkit-mask-image:linear-gradient(to bottom,transparent 0,#000 56px);mask-image:linear-gradient(to bottom,transparent 0,#000 56px)}
+/* 心声 hidden until the first star of his reply is tapped */
+.st-card{display:none}
+.st-card.shown{display:block;animation:bub-in .45s cubic-bezier(.22,1.1,.36,1) both;transform-origin:20% 0}
+.m:not(.me) .who ~ .rail, .m:not(.me) .rail{cursor:pointer}

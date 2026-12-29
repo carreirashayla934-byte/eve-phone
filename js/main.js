@@ -26,6 +26,9 @@ async function boot() {
   setParams(await kvGet('glass', {}));
   const wp = await kvGet('wallpaper'); if (wp) { const b = await get('blobs', wp); if (b) await setWallpaper(b.url || b.blob); }
   initRouter(document.getElementById('root'), openDrawer);
+  { const B = (await kvGet('beauty')) || {}; const st = await import('./views/settings.js'); if (B.look) st.applyLook(B.look); if (B.icon) st.applyIconSize(B.icon);
+    import('./sound.js').then(m => m.loadSound()).catch(() => {});
+    if (B.lock || B.pin) lockScreen(B); }
   { const ui = await import('./ui.js'); ui.setLumSource(lumAt);
     new MutationObserver(ui.scheduleAdapt).observe(document.body, { childList: true, subtree: true });
     addEventListener('scroll', ui.scheduleAdapt, true); addEventListener('eve-bg', ui.scheduleAdapt); addEventListener('resize', ui.scheduleAdapt); }
@@ -62,7 +65,7 @@ async function openDrawer() {
   const part = (ic, t, fn) => hh('button.dw-part', { onclick: later(fn) }, hh('span.dw-pi', {}, icon(ic, 20)), t);
   const d = hh('aside.drawer.glass', {},
     hh('div.dw-head', {}, meAv, hh('div.dw-who', {}, hh('b', {}, m.name || '还没有名字'), m.cap2 ? hh('small', {}, m.cap2) : null),
-      rb('image', '壁纸与玻璃', () => push(GlassTuner)), rb('box', '备份与存储', () => push(BackupView))),
+      rb('image', '美化', () => push(GlassTuner)), rb('box', '备份与存储', () => push(BackupView))),
     hh('div.dw-scroll', {},
       hh('div.dw-card', {}, cover, ...rows),
       hh('div.dw-lab', {}, hh('span', {}, '· PART'), hh('span', {}, String(cs.length))),
@@ -147,6 +150,7 @@ function buildDock() {
 
 function runSplash() {
   const el = document.getElementById('splash');
+  if (localStorage.getItem('eveSplash') === 'dark') el.classList.add('dark');
   const cv = el.querySelector('canvas'), cx = cv.getContext('2d');
   const pct = el.querySelector('.sp-pct'), bar = el.querySelector('.sp-line i');
   let p = 0, ready = false, raf; const t0 = performance.now();
@@ -179,6 +183,28 @@ function runSplash() {
     const wait = Math.max(0, 1400 - (performance.now() - t0));
     setTimeout(() => { ready = true; setTimeout(() => { pct.textContent = '100%'; bar.style.width = '100%'; el.classList.add('out'); setTimeout(() => { cancelAnimationFrame(raf); el.remove(); }, 800); }, 450); }, wait);
   } };
+}
+
+// 锁屏 (after lover): wallpaper, date, time, one line; four-digit code if set; swipe up / tap to open
+async function lockScreen(B) {
+  const wp = await kvGet('lockWallpaper'); const u = wp ? await blobUrl(wp) : '';
+  const now = () => new Date();
+  const t = h('b'), d = h('small'); const tick = () => { const n = now(); t.textContent = n.toTimeString().slice(0, 5); d.textContent = `${n.getMonth() + 1}月${n.getDate()}日 周${'日一二三四五六'[n.getDay()]}`; }; tick(); const iv = setInterval(tick, 10000);
+  const el = h('div.lock', { style: u ? { backgroundImage: `url(${u})` } : {} }, h('div.lock-top', {}, d, t, B.lockLine ? h('span', {}, B.lockLine) : null));
+  let code = ''; const dots = h('div.lock-dots', {}, ...[0, 1, 2, 3].map(() => h('i')));
+  const unlock = () => { clearInterval(iv); el.classList.add('out'); setTimeout(() => el.remove(), 500); };
+  if (B.pin) {
+    const pad = h('div.lock-pad', {}, ...[1, 2, 3, 4, 5, 6, 7, 8, 9, '', 0, '⌫'].map(k => k === '' ? h('span') : h('button.glass', { onclick: () => {
+      if (k === '⌫') code = code.slice(0, -1); else if (code.length < 4) code += k;
+      [...dots.children].forEach((x, i) => x.classList.toggle('on', i < code.length));
+      if (code.length === 4) { if (code === B.pin) unlock(); else { dots.classList.add('shake'); try { navigator.vibrate?.(30); } catch {} setTimeout(() => { code = ''; dots.classList.remove('shake'); [...dots.children].forEach(x => x.classList.remove('on')); }, 420); } }
+    } }, String(k))));
+    el.append(h('div.lock-in', {}, dots, pad));
+  } else {
+    el.append(h('div.lock-hint', {}, h('i')));
+    let y0 = null; el.addEventListener('pointerdown', e => { y0 = e.clientY; }); el.addEventListener('pointerup', e => { if (y0 != null && (y0 - e.clientY > 40 || Math.abs(y0 - e.clientY) < 6)) unlock(); y0 = null; });
+  }
+  document.body.append(el);
 }
 
 boot().catch(e => { console.error(e); document.body.append(h('div.toast.show', {}, '启动失败：' + e.message)); });

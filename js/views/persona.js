@@ -81,7 +81,7 @@ export default {
         ? h('button.ph-app', {}, h('span.ph-box.glass', {}, icon(meta.icon, 28)), h('span.ph-name', {}, meta.name))
         : widget(it);
       const cell = h('div.ph-cell.' + (isApp ? 'app' : meta.size), { 'data-id': it.id }, node,
-        h('button.ph-x', { 'aria-label': '移除', onclick: e => { e.stopPropagation(); items = items.filter(x => x.id !== it.id); save(); paint(); } }, icon('close', 12)));
+        h('button.ph-x', { 'aria-label': '移除', onclick: e => { e.stopPropagation(); items = items.filter(x => x.id !== it.id); save(); paint(); window.eveBeep?.('widgetDel'); } }, icon('close', 12)));
       cell.addEventListener('click', e => {
         if (editing) { if (EDITABLE[it.t]) editItem(it); return; }
         if (isApp) open(it.app); else if (EDITABLE[it.t] && (it.t !== 'together' || !it.since)) editItem(it); else if (it.t === 'together') open('card'); else if (it.t === 'memory') open('memory');
@@ -156,7 +156,7 @@ export default {
       q.addEventListener('input', () => { const k = q.value.trim().toLowerCase(); let n = 0; sh.querySelectorAll('[data-q]').forEach(b => { const hit = !k || b.dataset.q.toLowerCase().includes(k); b.hidden = !hit; if (hit) n++; }); none.hidden = n > 0; });
       function pick(btn, add) {
         if (closing) return; btn.classList.add('picked'); try { navigator.vibrate?.(8); } catch {}
-        const it = add(); save();
+        const it = add(); save(); window.eveBeep?.('widgetAdd');
         setTimeout(() => close(() => { paint(); const el2 = grid.querySelector(`[data-id="${it.id}"]`); el2 && el2.classList.add('fresh'); if (EDITABLE[it.t]) setTimeout(() => editItem(it), 380); }), 260);
       }
       // drag the top (or the list when scrolled to top) down to dismiss

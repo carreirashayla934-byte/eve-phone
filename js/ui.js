@@ -107,7 +107,7 @@ const LINE_ONLY = new Set(['reply', 'search', 'back', 'chev', 'plus', 'close', '
 export function icon(name, size = 22) {
   const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
   s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('class', 'i'); s.setAttribute('width', size); s.setAttribute('height', size);
-  if (DI[name]) { s.setAttribute('class', 'i di'); s.innerHTML = DI[name]; return s; }
+  if (DI[name] && localStorage.getItem('eveIconStyle') !== 'glass') { s.setAttribute('class', 'i di'); s.innerHTML = DI[name]; return s; }
   if (GI[name] && !LINE_ONLY.has(name)) { s.setAttribute('class', 'i gi'); s.innerHTML = GI[name]; return s; }
   ensureDefs();
   s.innerHTML = (P[name] || '') + (size >= 20 && !NO_ACCENT.has(name) ? ACCENT : ''); return s;
@@ -125,8 +125,8 @@ export function sheet(title, content, { actions } = {}) {
   const box = h('div.sheet.glass', {}, h('div.grab'), title ? h('div.sheet-h', {}, h('b', {}, title)) : null, h('div.sheet-b', {}, content), actions ? h('div.sheet-a', {}, actions) : null);
   const wrap = h('div.sheet-wrap', {}, mask, box);
   document.body.append(wrap);
-  requestAnimationFrame(() => wrap.classList.add('show'));
-  const close = () => { wrap.classList.remove('show'); setTimeout(() => wrap.remove(), 320); };
+  requestAnimationFrame(() => wrap.classList.add('show')); window.eveBeep?.('sheetOpen');
+  const close = () => { window.eveBeep?.('sheetClose'); wrap.classList.remove('show'); setTimeout(() => wrap.remove(), 320); };
   mask.onclick = close;
   let y0 = null; box.querySelector('.grab').addEventListener('pointerdown', e => { y0 = e.clientY; });
   addEventListener('pointerup', e => { if (y0 != null && e.clientY - y0 > 60) close(); y0 = null; }, { once: false });

@@ -273,24 +273,83 @@ export const RegexEdit = {
 };
 
 /* ================= GLASS ================= */
+// 美化 (after lover's beautify app, in eve glass): live preview, glass style, icons, wallpapers + lock screen, splash, sounds
+const LOOKS = {
+  mist: { name: '雾面', glass: { refract: 18, tint: 30, blur: 40, edge: 22, shine: 10, wobble: 10 }, lg: ['rgba(48,54,62,.16)', 'blur(14px) saturate(120%)'] },
+  clear: { name: '清透', glass: { ...GLASS_DEF }, lg: ['rgba(48,54,62,.10)', 'blur(6px) saturate(120%)'] },
+  deep: { name: '深玻璃', glass: { refract: 34, tint: 0, blur: 10, edge: 34, shine: 20, wobble: 18 }, lg: ['rgba(14,16,20,.34)', 'blur(10px) saturate(140%)'] },
+};
+export function applyLook(k) { const L = LOOKS[k]; if (!L) return; document.documentElement.style.setProperty('--lg-fill', L.lg[0]); document.documentElement.style.setProperty('--lg-filter', L.lg[1]); }
+export function applyIconSize(v) { document.documentElement.style.setProperty('--app-ic', (v || 60) + 'px'); }
 export const GlassTuner = {
-  id: 'glass', title: '玻璃与壁纸', sub: 'liquid glass',
+  id: 'beautify', title: '美化', sub: 'beautify',
   render(el) {
-    const box = h('div.wrap'); el.append(box);
-    const LABEL = { refract: '折射', tint: '染白', blur: '模糊', edge: '边宽', shine: '高光', wobble: '波动' };
-    const P = glassParams();
-    const sl = Object.keys(GLASS_DEF).map(k => {
-      const o = h('output', {}, P[k]); const r = h('input', { type: 'range', min: 0, max: 100, value: P[k] });
-      r.oninput = () => { P[k] = +r.value; o.textContent = r.value; setParams(P); kvSet('glass', P); };
-      const d = h('div.sl', {}, h('span', {}, LABEL[k]), r, o); d._set = v => { r.value = v; o.textContent = v; }; d._k = k; return d;
-    });
-    box.append(
-      card(h('span.fl', {}, 'CSS 定义形 · WebGL 定义光'), ...sl,
-        h('div.btns', {}, h('button.btn.sm', { onclick: () => { Object.assign(P, GLASS_DEF); setParams(P); kvSet('glass', {}); sl.forEach(d => d._set(P[d._k])); } }, '恢复默认'))),
-      card(h('div.kv', {}, h('span', {}, '壁纸（自动转黑白）'), h('div', { style: { display: 'flex', gap: '8px' } },
-        h('button.btn.sm', { onclick: async () => { const f = await pickImage(); if (!f) return; try { toast('处理中…'); const b = await shrinkImage(f, 1600); const id = await saveBlob(b); await kvSet('wallpaper', id); await setWallpaper(await blobUrl(id)); toast('壁纸已更换'); } catch (e) { toast('换壁纸失败：' + (e.message || e)); } } }, '更换'),
-        h('button.btn.sm', { onclick: async () => { await kvSet('wallpaper', null); await setWallpaper(null); toast('已恢复默认壁纸'); } }, '默认'))),
-        h('div.kv', {}, h('span', {}, '开屏文字'), h('button.btn.sm', { onclick: async () => { const n = prompt('开屏显示的名字', await kvGet('splashName', 'eve')); if (n != null) { await kvSet('splashName', n); toast('下次打开生效'); } } }, '修改'))));
+    const box = h('div.wrap.bt'); el.append(box);
+    const S = import('../sound.js');
+    const segOf = (opts, cur, fn) => { const seg = h('div.seg'); const draw = v => seg.replaceChildren(...opts.map(([k, n]) => h('button' + (v === k ? '.on' : ''), { onclick: () => { draw(k); fn(k); } }, n))); draw(cur); return seg; };
+    const kv = (label, right) => h('div.kv', {}, h('span', {}, label), right);
+    const sec = (t, ...k) => [h('div.section-t', {}, t), card(...k)];
+    (async () => {
+      const ui = (await kvGet('beauty')) || {}; const save = patch => { Object.assign(ui, patch); kvSet('beauty', ui); };
+      // preview
+      const pv = h('div.bt-pv'); const pvScreen = h('div.bt-scr');
+      const paintPv = async () => {
+        const wp = await kvGet(ui.pvLock ? 'lockWallpaper' : 'wallpaper'); const u = wp ? await blobUrl(wp) : '';
+        pvScreen.style.backgroundImage = u ? `url(${u})` : ''; pvScreen.classList.toggle('lock', !!ui.pvLock);
+        const now = new Date();
+        pvScreen.replaceChildren(...(ui.pvLock
+          ? [h('div.bt-lk', {}, h('small', {}, `${now.getMonth() + 1}月${now.getDate()}日 周${'日一二三四五六'[now.getDay()]}`), h('b', {}, now.toTimeString().slice(0, 5)), h('span', {}, ui.lockLine || ''))]
+          : [h('div.bt-w.glass'), h('div.bt-icons', {}, ...['user', 'spark', 'diary', 'orbit', 'chat', 'heart', 'image', 'grid'].map(n => h('i.glass', { style: { width: (ui.icon || 60) * .42 + 'px', height: (ui.icon || 60) * .42 + 'px' } }, icon(n, Math.round((ui.icon || 60) * .2)))))]));
+      };
+      pv.append(pvScreen);
+      box.append(pv, h('div.bt-pvseg', {}, segOf([['home', '桌面'], ['lock', '锁屏']], ui.pvLock ? 'lock' : 'home', k => { ui.pvLock = k === 'lock'; paintPv(); })));
+      paintPv();
+
+      // glass
+      const LABEL = { refract: '折射', tint: '染白', blur: '模糊', edge: '边宽', shine: '高光', wobble: '波动' };
+      const P = glassParams();
+      const sl = Object.keys(GLASS_DEF).map(k => { const o = h('output', {}, P[k]); const r = h('input', { type: 'range', min: 0, max: 100, value: P[k] });
+        r.oninput = () => { P[k] = +r.value; o.textContent = r.value; setParams(P); kvSet('glass', P); }; const d = h('div.sl', {}, h('span', {}, LABEL[k]), r, o); d._set = v => { r.value = v; o.textContent = v; }; d._k = k; return d; });
+      const fine = h('div.bt-fine', {}, ...sl);
+      box.append(...sec('Glass',
+        segOf(Object.entries(LOOKS).map(([k, L]) => [k, L.name]), ui.look || 'clear', k => { save({ look: k }); applyLook(k); Object.assign(P, LOOKS[k].glass); setParams(P); kvSet('glass', P); sl.forEach(d => d._set(P[d._k])); paintPv(); }),
+        h('button.bt-more', { onclick: e => { fine.classList.toggle('open'); e.currentTarget.classList.toggle('open'); } }, '细调', icon('down', 14)), fine));
+
+      // icons
+      const sz = h('input', { type: 'range', min: 48, max: 76, value: ui.icon || 60 }); const szo = h('output', {}, ui.icon || 60);
+      sz.oninput = () => { szo.textContent = sz.value; applyIconSize(+sz.value); ui.icon = +sz.value; paintPv(); }; sz.onchange = () => save({ icon: +sz.value });
+      box.append(...sec('Icons', h('div.sl', {}, h('span', {}, '大小'), sz, szo),
+        kv('风格', segOf([['line', '线条'], ['glass', '玻璃']], ui.iconStyle || 'line', k => { save({ iconStyle: k }); localStorage.setItem('eveIconStyle', k); toast('重新打开后生效'); }))));
+
+      // wallpapers + lock
+      const wpBtns = (key, apply) => h('div', { style: { display: 'flex', gap: '8px' } },
+        h('button.btn.sm', { onclick: async () => { const f = await pickImage(); if (!f) return; try { const b = await shrinkImage(f, 1600); const id = await saveBlob(b); await kvSet(key, id); if (apply) await setWallpaper(await blobUrl(id)); paintPv(); toast('已更换'); } catch (e) { toast('换壁纸失败：' + (e.message || e)); } } }, '更换'),
+        h('button.btn.sm', { onclick: async () => { await kvSet(key, null); if (apply) await setWallpaper(null); paintPv(); } }, '默认'));
+      const line = input(ui.lockLine || '', '锁屏上的一句话'); line.onchange = () => { save({ lockLine: line.value.trim() }); paintPv(); };
+      const pin = input(ui.pin || '', '四位数字，留空不设', 'tel'); pin.maxLength = 4; pin.inputMode = 'numeric';
+      pin.onchange = () => { const v = pin.value.replace(/\D/g, '').slice(0, 4); if (v && v.length !== 4) { toast('密码要 4 位'); return; } save({ pin: v }); toast(v ? '锁屏密码已设置' : '已取消锁屏密码'); };
+      box.append(...sec('Wallpaper', kv('桌面壁纸', wpBtns('wallpaper', true)), kv('锁屏壁纸', wpBtns('lockWallpaper', false)),
+        kv('打开时显示锁屏', toggle(!!ui.lock, v => { save({ lock: v }); })), field('锁屏一句话', line), field('锁屏密码', pin)));
+
+      // splash
+      const nm = input(await kvGet('splashName', ''), 'eve'); nm.onchange = () => kvSet('splashName', nm.value.trim());
+      box.append(...sec('Splash', kv('开屏', segOf([['light', '白色'], ['dark', '黑色']], localStorage.getItem('eveSplash') || 'light', k => { localStorage.setItem('eveSplash', k); toast('下次打开生效'); })), field('开屏文字', nm)));
+
+      // sounds
+      const snd = await S; const sc = await snd.loadSound();
+      const vol = h('input', { type: 'range', min: 0, max: 100, value: sc.vol ?? 70 }); const volo = h('output', {}, sc.vol ?? 70);
+      vol.oninput = () => { volo.textContent = vol.value; }; vol.onchange = () => { snd.saveSound({ vol: +vol.value }); snd.playPick(snd.pickOf('receive')); };
+      const rows = snd.KINDS.map(([k, n]) => { const r = h('button.row', { onclick: () => pickSound(k, n, r) }, h('div.t', {}, h('b', {}, n)), h('span.bt-v', {}, snd.pickName(k)), icon('chev', 16)); return r; });
+      function pickSound(k, n, r) {
+        const cur = snd.pickOf(k);
+        const item = (p, label) => h('button.row' + (cur === p ? '.on' : ''), { onclick: async () => { const pk = { ...(snd.soundCfg().pick || {}), [k]: p }; await snd.saveSound({ pick: pk }); snd.playPick(p); r.querySelector('.bt-v').textContent = snd.pickName(k); s.close(); } },
+          h('div.t', {}, h('b', {}, label)), cur === p ? icon('check', 16) : null);
+        const s = sheet(n, h('div.bt-snd', {},
+          h('div.group-card', {}, item('off', '无'), ...snd.LIBRARY.map(([id, nm2]) => { const b = item('b:' + id, nm2); b.addEventListener('pointerenter', () => {}); return b; })),
+          h('div.btns', {}, h('button.btn', { onclick: async () => { const f = await pickFile('audio/*'); if (!f) return; await snd.uploadSound(k, f); r.querySelector('.bt-v').textContent = '自定义'; snd.playPick(snd.pickOf(k)); s.close(); } }, '用自己的音频'))));
+      }
+      box.append(...sec('Sound', kv('提示音', toggle(!!sc.on, v => snd.saveSound({ on: v }))), h('div.sl', {}, h('span', {}, '音量'), vol, volo), h('div.group-card.bt-rows', {}, ...rows)));
+    })();
   },
 };
 
