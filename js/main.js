@@ -20,7 +20,7 @@ const TABS = [
 ];
 const START = 2;
 
-const VERSION = 'v57';
+const VERSION = 'v58';
 async function boot() {
   const splash = runSplash();
   const upd = watchUpdates(splash);
@@ -198,7 +198,7 @@ function runSplash() {
   // Sweet Nothings — built from the user's own artwork (assets/splash): paper, the silver moon with its planets,
   // a hanging cage that sways, the stave as the loading line; once loaded the dagger crosses the moon and swallows fly in
   const DPR = Math.min(devicePixelRatio, 2);
-  const IMG = {}; for (const k of ['moon', 'dagger', 'stave', 'cage', 'swallows', 'heart', 'phases', 'sky', 'band', 'fl0', 'fl1', 'fl2']) { const im = new Image(); im.src = `assets/splash/${k}.png`; IMG[k] = im; }
+  const IMG = {}; for (const k of ['ring', 'crescent', 'dagger', 'stave', 'cage', 'swallows', 'heart', 'phases', 'sky', 'band', 'fl0', 'fl1', 'fl2']) { const im = new Image(); im.src = `assets/splash/${k}.png`; IMG[k] = im; }
   const ok = im => im.complete && im.naturalWidth;
   let readyT = 0;
   const clamp = v => Math.max(0, Math.min(1, v)), eo = v => 1 - Math.pow(1 - clamp(v), 3);
@@ -219,13 +219,12 @@ function runSplash() {
           cx.save(); cx.translate(x, y); cx.rotate(r + sw); put(IMG[n], -sz * .04, -sz * .96, sz, a * k); cx.restore(); }); }); }
     // the hanging sky across the top, lowered in from above and drifting slowly
     if (ok(IMG.sky)) { const kw = W * 1.15, k = eo((t - 1) / 2.4); put(IMG.sky, -W * .075 + Math.sin(t * .25) * 6, -kw * .2 * (1 - k) - kw * .05, kw, .6 * k); }
-    // moon: opens with a radial wipe, then breathes
-    const mw = Math.min(W * .94, H * .5), mx = W / 2 - mw / 2, my = H * .4 - mw * .467, mk = eo((t - 1.6) / 2.6);
-    if (ok(IMG.moon) && mk > 0) {
-      cx.save(); cx.beginPath(); cx.moveTo(W / 2, my + mw * .48); cx.arc(W / 2, my + mw * .48, mw, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * mk); cx.closePath(); cx.clip();
-      const f = 1 + Math.sin(t * .8) * .006; cx.translate(W / 2, my + mw * .48); cx.scale(f, f); cx.translate(-W / 2, -(my + mw * .48));
-      put(IMG.moon, mx, my, mw, mk); cx.restore();
-    }
+    // moon: the ring with its planets fades in whole and keeps turning; the crescent stays upright
+    const mw = Math.min(W * .94, H * .5), mx = W / 2 - mw / 2, my = H * .4 - mw * .467, ms = mw / 900;
+    if (ok(IMG.ring)) { const k = eo((t - 1.6) / 2.4); if (k > 0) { const rx = mx + 445 * ms, ry = my + 424 * ms, sc = .86 + .14 * k;
+      cx.save(); cx.translate(rx, ry); cx.rotate(t * .05 + (1 - k) * -.9); cx.scale(sc, sc); cx.translate(-rx, -ry); put(IMG.ring, mx, my, mw, k); cx.restore(); } }
+    if (ok(IMG.crescent)) { const k = eo((t - 2.2) / 2.2); if (k > 0) { const ccx = mx + 419 * ms, ccy = my + 424 * ms, sc = (.94 + .06 * k) * (1 + Math.sin(t * .8) * .006);
+      cx.save(); cx.translate(ccx, ccy); cx.scale(sc, sc); cx.translate(-ccx, -ccy); put(IMG.crescent, mx, my, mw, k); cx.restore(); } }
     // the cage hangs from the top-left edge and sways
     if (ok(IMG.cage)) { const cw = W * .2, k = eo((t - 2.6) / 1.6), sw = Math.sin(t * 1.1) * .045 + (k < 1 && k > 0 ? Math.sin((t - 2.6) * 6) * .25 * (1 - k) : 0); cx.save(); cx.translate(W * .14, -cw * .55 + cw * .55 * k); cx.rotate(sw); if (k > 0) put(IMG.cage, -cw / 2, 0, cw, .9 * k); cx.restore(); }
     // stave = loading line: revealed left to right with progress
