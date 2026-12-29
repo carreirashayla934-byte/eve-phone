@@ -1,6 +1,6 @@
 // 人设 tab = a little phone home (after the user's lover desktop):
 // widgets + app icons on one 4-column grid; long-press to wiggle, drag to rearrange, × to remove, + to add widgets back.
-import { h, icon, push, sheet, toast, input, field } from '../ui.js';
+import { h, icon, push, sheet, toast, input, field, area } from '../ui.js';
 import { activeChar, avatarUrl, messages, kvGet, kvSet } from '../store.js';
 import { counts } from '../memory.js';
 import { fmtTime } from '../prompt.js';
@@ -25,6 +25,9 @@ const CATALOG = {
   nowis: { size: 'wide', name: 'NOW IS', sub: '他那边现在几点' },
   date: { size: 'sq', name: '日历', sub: '今天几号' },
   countdown: { size: 'sq', name: '倒数日', sub: '离那一天还有几天' },
+  rain: { size: 'big', name: '雨夜简讯', sub: '点开两条简讯' },
+  listen: { size: 'big', name: '一起听', sub: '双人听歌' },
+  code: { size: 'big', name: '代码组件', sub: '粘贴一段 HTML' },
 };
 export const APPS = {
   card: { name: '人设卡', icon: 'edit' }, memory: { name: '记忆', icon: 'spark' },
@@ -74,6 +77,28 @@ export default {
       if (t === 'nowis') return h('div.ph-w.ph-wide.ph-now.glass', {}, av('.xl'), h('div.ph-now-m', {}, h('em', {}, c.remark || c.name), h('b', {}, 'NOW IS：'),
         h('span', {}, (() => { try { return c.tz ? new Date().toLocaleString('zh-CN', { timeZone: c.tz, weekday: 'short', hour: '2-digit', minute: '2-digit', hour12: false }) : `周${'日一二三四五六'[now.getDay()]} ${now.toTimeString().slice(0, 5)}`; } catch { return now.toTimeString().slice(0, 5); } })()), h('small', {}, (c.city || '和你同一个时间') + (c.mood ? ' · ' + c.mood : ''))));
       if (t === 'date') return h('div.ph-w.ph-sq.ph-cal.glass', {}, h('span.ph-rings', {}, h('i'), h('i')), h('b.ph-cal-t', {}, 'today'), h('b.ph-cal-d', {}, `${now.getMonth() + 1}.${now.getDate()}`));
+      if (t === 'listen' || t === 'code') {
+        const fr = h('iframe.ph-frame', { sandbox: 'allow-scripts allow-same-origin', allow: 'autoplay', loading: 'lazy', scrolling: 'no' });
+        (async () => { let src = t === 'code' ? (it.html || '') : await (await fetch('assets/wg/listen.html')).text();
+          if (t === 'listen' && data.u) src = src.replace('https://pic.imgdd.cc/item/69c1224b130ccf01302d4be6.jpg', data.u);
+          if (!/<body/i.test(src)) src = '<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><body style="margin:0;background:transparent">' + src;
+          fr.srcdoc = src; })();
+        const w = h('div.ph-w.ph-code' + ((it.plate || (t === 'listen' ? 'dark' : 'none')) === 'dark' ? '.dark' : ''), {}, fr, h('div.ph-code-shield'));
+        return w;
+      }
+      if (t === 'rain') {
+        const b1 = (it.b1 || '我们之间并不是你想象的那种关系\n真是抱歉呀宝宝\n让你有了这样的感觉').split('\n').filter(Boolean);
+        const b2 = (it.b2 || '在哭吗？\n下楼。我抱抱你。').split('\n').filter(Boolean);
+        const lead = h('div.rn-lead', {}, h('div.rn-head', {}, it.head || 'NEED YOU'), h('div.rn-txt', {}, it.txt || 'We spend so much of our lives staring at the big picture, trying to piece together how everything is supposed to fit. We want to know the plan, the ending, the reason behind every step we take. But the truth is, forever is far too heavy to hold all at once.'));
+        const s1 = h('div.rn-stream', {}, ...b1.map(x => h('div.rn-bub', {}, x))), s2 = h('div.rn-stream', {}, ...b2.map(x => h('div.rn-bub', {}, x)));
+        const show = (a, b) => e => { e.stopPropagation(); lead.classList.add('hid'); b.classList.remove('on'); setTimeout(() => a.classList.add('on'), 120); window.eveBeep?.('receive'); };
+        const note = (cls, time, fn) => h('div.rn-note.' + cls, { onclick: fn }, h('div.rn-nh', {}, h('span', {}, '訊息'), h('span', {}, time)), h('div.rn-nt', {}, it.note || '您收到了一條簡訊'));
+        const w = h('div.ph-w.ph-rain', { onclick: e => { if (!w.closest('.editing')) { e.stopPropagation(); s1.classList.remove('on'); s2.classList.remove('on'); setTimeout(() => lead.classList.remove('hid'), 120); } } },
+          h('div.rn-bg', { style: it.bg ? { backgroundImage: `url(${it.bg})` } : {} }), h('div.rn-rain', {}, h('i.l1'), h('i.l2')),
+          h('div.rn-left', {}, h('div.rn-phone'), h('div.rn-anchor', {}, note('near', '現在', show(s1, s2)), note('far', '1分鐘前', show(s2, s1)))),
+          h('div.rn-right', {}, lead, s1, s2));
+        return w;
+      }
       if (t === 'countdown') { const day = 864e5, mid = x => { const d = new Date(x); d.setHours(0, 0, 0, 0); return d.getTime(); };
         const left = it.date ? Math.round((mid(it.date) - mid(Date.now())) / day) : null;
         return h('div.ph-w.ph-sq.ph-cd.glass', {}, h('small', {}, 'COUNTDOWN'), h('b', {}, left == null ? '—' : String(Math.abs(left)), h('small', {}, left != null && left < 0 ? '天前' : '天')), h('span', {}, it.label || '点一下设置')); }
@@ -88,18 +113,18 @@ export default {
         : widget(it);
       if (!isApp && (document.documentElement.dataset.wg || 'glass') !== 'glass') node.classList.remove('glass');
       const [cw, chh] = dim(it);
-      const cell = h('div.ph-cell.' + (isApp ? 'app' : meta.size), { 'data-id': it.id, style: { gridColumn: `${it.x + 1} / span ${cw}`, gridRow: `${it.y + 1} / span ${chh}` } }, node,
+      const cell = h('div.ph-cell.' + (isApp ? 'app' : (it.sz || meta.size)), { 'data-id': it.id, style: { gridColumn: `${it.x + 1} / span ${cw}`, gridRow: `${it.y + 1} / span ${chh}` } }, node,
         h('button.ph-x', { 'aria-label': '移除', onclick: e => { e.stopPropagation(); items = items.filter(x => x.id !== it.id); save(); paint(); window.eveBeep?.('widgetDel'); } }, icon('close', 12)));
       cell.addEventListener('click', e => {
         if (editing) { if (EDITABLE[it.t]) editItem(it); return; }
-        if (isApp) open(it.app); else if (EDITABLE[it.t] && (it.t !== 'together' || !it.since)) editItem(it); else if (it.t === 'together') open('card'); else if (it.t === 'memory') open('memory');
+        if (isApp) open(it.app); else if (EDITABLE[it.t] && !['rain', 'code', 'listen'].includes(it.t) && (it.t !== 'together' || !it.since)) editItem(it); else if (it.t === 'together') open('card'); else if (it.t === 'memory') open('memory');
         else if (it.t === 'message' || it.t === 'online') window.__eveGo && window.__eveGo('chat');
       });
       bindDrag(cell);
       return cell;
     }
     // free placement on a 4-column grid: app 1×1, square 2×2, wide 4×2; empty cells allowed
-    const dim = it => it.app ? [1, 1] : (CATALOG[it.t]?.size === 'wide' ? [4, 2] : [2, 2]);
+    const dim = it => it.app ? [1, 1] : ({ wide: [4, 2], big: [4, 3] }[it.sz || CATALOG[it.t]?.size] || [2, 2]);
     const hits = (a, ax, ay, b) => { const [aw, ah] = dim(a), [bw, bh] = dim(b); return ax < b.x + bw && ax + aw > b.x && ay < b.y + bh && ay + ah > b.y; };
     const fits = (it, x, y, skip) => { const [w] = dim(it); return x >= 0 && y >= 0 && x + w <= 4 && !items.some(o => o !== it && o !== skip && o.x != null && hits(it, x, y, o)); };
     function place(it) { for (let y = 0; y < 200; y++) for (let x = 0; x < 4; x++) if (fits(it, x, y)) { it.x = x; it.y = y; return; } }
@@ -191,14 +216,24 @@ export default {
         if (g.dy > sh.offsetHeight / 4 || v > .9) close(); else { sh.style.transition = ''; sh.style.transform = ''; } };
       for (const el2 of [top, body]) { el2.addEventListener('pointerdown', down); el2.addEventListener('pointermove', move); el2.addEventListener('pointerup', up); el2.addEventListener('pointercancel', up); }
     }
-    const EDITABLE = { bubble: 1, countdown: 1, together: 1 };
+    const EDITABLE = { bubble: 1, countdown: 1, together: 1, rain: 1, code: 1, listen: 1 };
+    function choose(opts, cur) { const seg = h('div.seg'); seg.value = cur;
+      const d = v => { seg.value = v; seg.replaceChildren(...opts.map(([k, n]) => h('button' + (k === v ? '.on' : ''), { type: 'button', onclick: e => { e.preventDefault(); d(k); } }, n))); }; d(cur); return seg; }
     function editItem(it) {
       const f = {};
       const body = it.t === 'bubble' ? [field('气泡里写什么', f.text = input(it.text || '', 'miss you'))]
+        : it.t === 'code' || it.t === 'listen' ? [
+            ...(it.t === 'code' ? [field('HTML', f.html = area(it.html || '', '<style>…</style><div>…</div>', 6))] : []),
+            field('大小', f.sz = choose([['wide', '宽'], ['big', '大'], ['sq', '方']], it.sz || 'big')),
+            field('底板', f.plate = choose([['dark', '深色'], ['none', '无']], it.plate || (it.t === 'listen' ? 'dark' : 'none')))]
+        : it.t === 'rain' ? [field('大字', f.head = input(it.head || '', 'NEED YOU')), field('英文段落', f.txt = area(it.txt || '', '', 3)), field('简讯标题', f.note = input(it.note || '', '您收到了一條簡訊')),
+            field('第一条简讯点开（一行一句）', f.b1 = area(it.b1 || '我们之间并不是你想象的那种关系\n真是抱歉呀宝宝\n让你有了这样的感觉', '', 3)), field('第二条简讯点开（一行一句）', f.b2 = area(it.b2 || '在哭吗？\n下楼。我抱抱你。', '', 2))]
         : it.t === 'countdown' ? [field('叫什么', f.label = input(it.label || '', '比如：期末考试')), field('哪一天', f.date = input(it.date || '', '', 'date'))]
         : [field('在一起的日子', f.since = input(it.since || '', '', 'date'))];
       const s = sheet(CATALOG[it.t].name, h('div', {}, ...body), { actions: [h('button.btn.ghost', { onclick: () => s.close() }, '取消'), h('button.btn.dark', { onclick: () => {
-        for (const k in f) it[k] = f[k].value.trim(); save(); paint(); s.close(); } }, '完成')] });
+        for (const k in f) it[k] = k === 'html' ? f[k].value : f[k].value.trim();
+        if ('sz' in f) { items = items.filter(x => x !== it); it.x = it.y = null; place(it); items.push(it); }
+        save(); paint(); s.close(); } }, '完成')] });
     }
 
     const draw = async () => {
