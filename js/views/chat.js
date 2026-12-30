@@ -48,7 +48,7 @@ const Chat = {
     ta.addEventListener('focus', () => setTimeout(() => scrollEnd(), 320));
     // 点击生成 mode: with the box empty, the send button becomes ✦ and asks him to reply
     const tapMode = () => c && c.replyMode === 'tap';
-    const syncSend = () => { const has = !!ta.value.trim(), gen = !has && tapMode(); send.disabled = !has && !gen; send.classList.toggle('gen', gen); send.replaceChildren(icon(gen ? 'spark' : 'send', 20)); send.setAttribute('aria-label', gen ? '让他回复' : '发送'); };
+    const syncSend = () => { const has = !!ta.value.trim(), gen = !has && tapMode(); send.disabled = !has && !gen; send.classList.toggle('gen', gen); send.replaceChildren(icon('send', 20)); send.setAttribute('aria-label', gen ? '让他回复' : '发送'); };
     window.__eveSyncSend = syncSend;
     ta.addEventListener('input', () => { ta.style.height = 'auto'; ta.style.height = Math.min(120, ta.scrollHeight) + 'px'; syncSend(); });
     ta.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && matchMedia('(pointer:fine)').matches) { e.preventDefault(); doSend(); } });

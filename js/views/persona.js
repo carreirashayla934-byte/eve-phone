@@ -27,7 +27,7 @@ const CATALOG = {
   nowis: { size: 'wide', name: 'NOW IS', sub: '他那边现在几点' },
   date: { size: 'sq', name: '日历', sub: '今天几号' },
   countdown: { size: 'sq', name: '倒数日', sub: '离那一天还有几天' },
-  rain: { size: 'big', name: '雨夜简讯', sub: '点开两条简讯' },
+  rain: { size: 'wide', name: '雨夜简讯', sub: '点开两条简讯' },
   listen: { size: 'wide', name: '一起听', sub: '双人听歌' },
   code: { size: 'big', name: '代码组件', sub: '粘贴一段 HTML' },
   fate: { size: 'big', name: '命运', sub: '红线' },
@@ -97,7 +97,7 @@ export default {
           if (t === 'listen' && data.u) src = src.replace('https://pic.imgdd.cc/item/69c1224b130ccf01302d4be6.jpg', data.u);
           if (t === 'listen') { const mk = await kvGet('mask', {}); const mu = mk?.avatar ? await bUrl(mk.avatar) : ''; if (mu) src = src.replace('https://pic.imgdd.cc/item/69c12215130ccf01302d4ba1.jpg', mu); }
           if (!/<body/i.test(src)) src = '<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><body style="margin:0;background:transparent">' + src;
-          if (t === 'listen') src += '<style>html,body{height:100%;overflow:hidden;margin:0}#censy-listen-wrapper{transform-origin:top center;height:310px!important}.censy-ctrl-btn{width:32px!important;height:32px!important}.censy-ctrl-btn svg{width:18px!important;height:18px!important}.censy-ctrl-btn.main-btn{width:48px!important;height:48px!important;border:1.5px solid rgba(255,255,255,.75)!important;background:rgba(255,255,255,.2)!important;color:#fff!important;box-shadow:0 2px 10px rgba(0,0,0,.35)}.censy-ctrl-btn.main-btn svg{width:22px!important;height:22px!important}</style><script>(function(){function f(){var w=document.getElementById("censy-listen-wrapper");if(!w)return;var s=Math.min(1.5,innerHeight/310,innerWidth/300);w.style.transform="scale("+s+")";w.style.width=(100/s)+"%";w.style.marginLeft=((1-1/s)*50)+"%"}addEventListener("load",f);addEventListener("resize",f);setTimeout(f,30)})()<\/script>';
+          if (t === 'listen') src += '<style>html,body{height:100%;overflow:hidden;margin:0}#censy-listen-wrapper{transform-origin:top center;height:240px!important;padding-top:14px;box-sizing:border-box}.censy-listen-data{margin-top:8px!important;gap:8px!important}.censy-design-tag{display:none}.censy-ctrl-btn{width:32px!important;height:32px!important}.censy-ctrl-btn svg{width:18px!important;height:18px!important}.censy-ctrl-btn.main-btn{width:48px!important;height:48px!important;border:1.5px solid rgba(255,255,255,.75)!important;background:rgba(255,255,255,.2)!important;color:#fff!important;box-shadow:0 2px 10px rgba(0,0,0,.35)}.censy-ctrl-btn.main-btn svg{width:22px!important;height:22px!important}</style><script>(function(){function f(){var w=document.getElementById("censy-listen-wrapper");if(!w)return;var s=Math.min(1.5,innerHeight/240,innerWidth/300);w.style.transform="scale("+s+")";w.style.width=(100/s)+"%";w.style.marginLeft=((1-1/s)*50)+"%"}addEventListener("load",f);addEventListener("resize",f);setTimeout(f,30)})()<\/script>';
           fr.srcdoc = src; })();
         const w = h('div.ph-w.ph-code' + (t === 'listen' ? '.listen' : '.glass') + (it.plate === 'dark' ? '.dark' : ''), {}, fr, h('div.ph-code-shield'));
         return w;
@@ -144,7 +144,7 @@ export default {
         : widget(it);
       if (!isApp && (document.documentElement.dataset.wg || 'glass') !== 'glass') node.classList.remove('glass');
       const [cw, chh] = dim(it);
-      const cell = h('div.ph-cell.' + (isApp ? 'app' : it.t === 'listen' ? 'wide' : (it.sz || meta.size)), { 'data-id': it.id, style: { gridColumn: `${it.x + 1} / span ${cw}`, gridRow: `${it.y + 1} / span ${chh}` } }, node,
+      const cell = h('div.ph-cell.' + (isApp ? 'app' : (it.t === 'listen' || it.t === 'rain') ? 'wide' : (it.sz || meta.size)), { 'data-id': it.id, style: { gridColumn: `${it.x + 1} / span ${cw}`, gridRow: `${it.y + 1} / span ${chh}` } }, node,
         h('button.ph-x', { 'aria-label': '移除', onclick: e => { e.stopPropagation(); items = items.filter(x => x.id !== it.id); save(); paint(); window.eveBeep?.('widgetDel'); } }, icon('close', 12)));
       cell.addEventListener('click', e => {
         if (editing) { if (EDITABLE[it.t]) editItem0(it); return; }
@@ -155,7 +155,7 @@ export default {
       return cell;
     }
     // free placement on a 4-column grid: app 1×1, square 2×2, wide 4×2; empty cells allowed
-    const dim = it => it.app ? [1, 1] : it.t === 'listen' ? [4, 2] : ({ wide: [4, 2], big: [4, 3] }[it.sz || CATALOG[it.t]?.size] || [2, 2]);
+    const dim = it => it.app ? [1, 1] : (it.t === 'listen' || it.t === 'rain') ? [4, 2] : ({ wide: [4, 2], big: [4, 3] }[it.sz || CATALOG[it.t]?.size] || [2, 2]);
     const hits = (a, ax, ay, b) => { const [aw, ah] = dim(a), [bw, bh] = dim(b); return ax < b.x + bw && ax + aw > b.x && ay < b.y + bh && ay + ah > b.y; };
     const fits = (it, x, y, skip, pg = it.pg || 0) => { const [w, hh] = dim(it); return x >= 0 && y >= 0 && x + w <= 4 && y + hh <= ROWS && !items.some(o => o !== it && o !== skip && o.x != null && (o.pg || 0) === pg && hits(it, x, y, o)); };
     function place(it) { for (let pg = 0; pg < 40; pg++) for (let y = 0; y < ROWS; y++) for (let x = 0; x < 4; x++) if (fits(it, x, y, null, pg)) { it.pg = pg; it.x = x; it.y = y; return; } }
