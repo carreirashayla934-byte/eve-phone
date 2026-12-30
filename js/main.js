@@ -20,7 +20,7 @@ const TABS = [
 ];
 const START = 2;
 
-const VERSION = 'v90';
+const VERSION = 'v92';
 async function boot() {
   const splash = runSplash();
   const upd = watchUpdates(splash);
@@ -222,7 +222,7 @@ function runSplash() {
   // butterflies cut from the user's material (assets/splash/bf0-8.png) drift across on curving paths, wings beating
   const FLY = Array.from({ length: 7 }, (_, i) => ({ d: 2.2 + i * 1.7, p: 9 + (i % 3) * 2.5, dur: 6 + (i % 4), im: i % 9, w: 18 + (i * 7) % 16, y0: .1 + ((i * .37) % .8), dir: i % 2 ? -1 : 1, wob: 1.5 + (i % 3) * .6, rise: .1 + (i % 4) * .06 }));
   // glitter: tiny four-point stars that flash on and off all over the page
-  const GLIT = Array.from({ length: 80 }, () => ({ x: Math.random(), y: Math.random() * .95, s: 3 + Math.random() * 7, p: Math.random() * 10, f: 1.2 + Math.random() * 2.6, d: .4 + Math.random() * 3 }));
+  const GLIT = Array.from({ length: 40 }, () => ({ x: Math.random(), y: Math.random() * .95, s: 3 + Math.random() * 7, p: Math.random() * 10, f: 1.2 + Math.random() * 2.6, d: .4 + Math.random() * 3 }));
   const SPK = Array.from({ length: 14 }, (_, i) => ({ x: Math.random(), y: .05 + Math.random() * .75, s: 3 + Math.random() * 5, p: Math.random() * 6, d: 1 + i * .25 }));
   const RAIN = Array.from({ length: 28 }, () => ({ x: Math.random(), o: Math.random(), l: 14 + Math.random() * 30, v: .06 + Math.random() * .05 }));
   try { document.fonts.load('16px EveSerif', '我们还能以这样稀薄的羁绊联系多少日夜知道你了解很幸福运爱'); document.fonts.load('16px York'); } catch {}
@@ -278,18 +278,26 @@ function runSplash() {
         cx.globalAlpha = 1; } }
     if (ok(IMG.crescent) && DUSTP) { const k = eo((t - dustT - 3) / 1.8); if (k > 0) { const ccx = mx + 419 * ms, ccy = my + 424 * ms, sc = (.94 + .06 * k) * (1 + Math.sin(t * .8) * .006);
       cx.save(); cx.translate(ccx, ccy); cx.scale(sc, sc); cx.translate(-ccx, -ccy); put(IMG.crescent, mx, my, mw, k); cx.restore(); } }
-    // a ring of light circles the moon: bright while it forms, then settles to a quiet glint that keeps travelling
-    { const k = eo((t - 1.4) / 1.6), fade = .35 + .65 * (1 - eo((t - 5.5) / 2.5)); if (k > 0) {
-      const hx = W / 2, hy = H * .4, rx = mw * .56 * (.8 + .2 * k), ry = rx * .9, a = k * fade;
-      cx.save(); cx.translate(hx, hy); cx.rotate(-.18);
-      cx.shadowColor = 'rgba(30,30,40,.35)'; cx.shadowBlur = 8; cx.strokeStyle = `rgba(150,150,160,${.35 * a})`; cx.lineWidth = 3.2; cx.beginPath(); cx.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2); cx.stroke();
-      cx.shadowColor = 'rgba(255,255,255,1)'; cx.shadowBlur = 16;
-      cx.strokeStyle = `rgba(255,255,255,${a})`; cx.lineWidth = 2.4; cx.beginPath(); cx.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2); cx.stroke();
-      cx.shadowBlur = 0; cx.strokeStyle = `rgba(120,120,132,${.22 * a})`; cx.lineWidth = .6; cx.beginPath(); cx.ellipse(0, 0, rx + 3, ry + 3, 0, 0, Math.PI * 2); cx.stroke();
-      // the travelling glint with a short comet tail
-      for (let j = 0; j < 2; j++) { const th = t * .9 + j * Math.PI;
-        for (let q = 0; q < 14; q++) { const u = th - q * .04, px = Math.cos(u) * rx, py = Math.sin(u) * ry; cx.globalAlpha = a * (1 - q / 14) * .8; cx.fillStyle = '#fff'; cx.beginPath(); cx.arc(px, py, 2.6 - q * .15, 0, Math.PI * 2); cx.fill(); }
-        cx.globalAlpha = a; cx.fillStyle = '#fff'; cx.shadowColor = '#fff'; cx.shadowBlur = 18; spark(Math.cos(th) * rx, Math.sin(th) * ry, 9, a); cx.shadowBlur = 0; }
+    // a ring of light draws itself once around the moon, starting from the bottom; then evenly spaced glints chase round it in turn
+    { const T0 = 1.3, LAP = 2.4, kl = clamp((t - T0) / LAP), k = kl * kl * (3 - 2 * kl), settle = .45 + .55 * (1 - eo((t - T0 - LAP - 1.5) / 2)); if (t > T0) {
+      const hx = W / 2, hy = H * .4, rx = Math.min(mw * .5, W * .47), ry = rx * .95, a0 = Math.PI / 2, sweep = Math.PI * 2 * k, a = settle;
+      cx.save(); cx.translate(hx, hy);
+      const arc = (lw, col, blur, sc) => { cx.shadowColor = sc; cx.shadowBlur = blur; cx.strokeStyle = col; cx.lineWidth = lw; cx.beginPath(); cx.ellipse(0, 0, rx, ry, 0, a0, a0 + sweep); cx.stroke(); };
+      arc(3.2, `rgba(150,150,160,${.35 * a})`, 8, 'rgba(30,30,40,.35)');
+      arc(2.4, `rgba(255,255,255,${a})`, 16, 'rgba(255,255,255,1)');
+      cx.shadowBlur = 0;
+      if (k < 1) { // the drawing head: a bright star with a short tail
+        const th = a0 + sweep;
+        for (let q = 0; q < 18; q++) { const u = th - q * .035; cx.globalAlpha = (1 - q / 18) * .9; cx.fillStyle = '#fff'; cx.beginPath(); cx.arc(Math.cos(u) * rx, Math.sin(u) * ry, 3 - q * .14, 0, Math.PI * 2); cx.fill(); }
+        cx.shadowColor = 'rgba(30,30,42,.7)'; cx.shadowBlur = 4; cx.fillStyle = '#fff'; spark(Math.cos(th) * rx, Math.sin(th) * ry, 14, 1); cx.shadowBlur = 0;
+      }
+      // 12 glints sit evenly on the ring; one lap every 4s lights them one after another, starting at the bottom
+      const N = 12, lit = k >= 1 ? ((t - T0 - LAP) / 4 % 1) * N : -9;
+      for (let i = 0; i < N; i++) { const th = a0 + i / N * Math.PI * 2; if (th - a0 > sweep + .01) continue;
+        const dd = ((lit - i) % N + N) % N, f = k >= 1 ? Math.max(0, 1 - dd / 1.6) : 0, base = .35;
+        const x = Math.cos(th) * rx, y = Math.sin(th) * ry, r = 3 + 7 * f;
+        cx.shadowColor = 'rgba(30,30,42,.7)'; cx.shadowBlur = 3; cx.fillStyle = '#fff'; spark(x, y, r, base + (1 - base) * f); cx.shadowBlur = 0;
+        if (f > .05) { cx.globalAlpha = f * .8; cx.fillRect(x - r * 2.2, y - .5, r * 4.4, 1); cx.fillRect(x - .5, y - r * 2.2, 1, r * 4.4); } }
       cx.restore(); cx.globalAlpha = 1; } }
     // butterflies: a hanging moon with butterflies top-right, a stem of them under the band; both sway
     if (ok(IMG['bfly-moon'])) { const k = eo((t - 2.2) / 2), h = H * .2, w = h * IMG['bfly-moon'].naturalWidth / IMG['bfly-moon'].naturalHeight;

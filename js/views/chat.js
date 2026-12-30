@@ -46,9 +46,13 @@ const Chat = {
 
     ta.addEventListener('pointerdown', () => window.eveBeep?.('key'));
     ta.addEventListener('focus', () => setTimeout(() => scrollEnd(), 320));
-    ta.addEventListener('input', () => { ta.style.height = 'auto'; ta.style.height = Math.min(120, ta.scrollHeight) + 'px'; send.disabled = !ta.value.trim(); });
+    // 点击生成 mode: with the box empty, the send button becomes ✦ and asks him to reply
+    const tapMode = () => c && c.replyMode === 'tap';
+    const syncSend = () => { const has = !!ta.value.trim(), gen = !has && tapMode(); send.disabled = !has && !gen; send.classList.toggle('gen', gen); send.replaceChildren(icon(gen ? 'spark' : 'send', 20)); send.setAttribute('aria-label', gen ? '让他回复' : '发送'); };
+    window.__eveSyncSend = syncSend;
+    ta.addEventListener('input', () => { ta.style.height = 'auto'; ta.style.height = Math.min(120, ta.scrollHeight) + 'px'; syncSend(); });
     ta.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && matchMedia('(pointer:fine)').matches) { e.preventDefault(); doSend(); } });
-    send.onclick = doSend;
+    send.onclick = () => { if (!ta.value.trim() && tapMode()) { if (!busy) { clearTimeout(timer); reply(); window.eveBeep?.('send'); } return; } doSend(); };
     // + opens an iOS-style app list: glass rows rise from the bottom with a staggered spring; scroll up for the rest
     const pmClose = () => { if (!tools.classList.contains('show')) return; tools.classList.remove('show'); plus.classList.remove('x'); window.eveBeep?.('sheetClose'); };
     plus.onclick = () => { if (tools.classList.contains('show')) return pmClose(); buildTools(); tools.classList.add('show'); plus.classList.add('x'); ta.blur(); window.eveBeep?.('sheetOpen'); const L = tools.querySelector('.pm-list'); L.scrollTop = L.scrollHeight; };
@@ -194,7 +198,7 @@ const Chat = {
         maxLines: num(c.maxLines || 5, 1, 10), delay: num(c.delaySec ?? 1.4, 0, 30, .5),
         font: num(c.fontSize || 14, 12, 20), ctx: num(c.ctxN || 24, 6, 80, 2),
       };
-      let autoOn = !!c.autoOn;
+      let autoOn = !!c.autoOn; f.rmode = h('select.in.cs-sel', {}, ...[['auto', '立即回复'], ['tap', '点击生成']].map(([v, n]) => h('option', { value: v, selected: (c.replyMode || 'auto') === v }, n)));
       f.freq = h('select.in.cs-sel', {}, ...[['hi', '高 · 5–15 分钟'], ['mid', '中 · 30–90 分钟'], ['lo', '低 · 5–8 小时']].map(([v, n]) => h('option', { value: v, selected: (c.autoFreq || 'mid') === v }, n)));
       f.sleepS = h('input.in.cs-sel', { type: 'time', value: c.sleepS ?? '00:30' }); f.sleepE = h('input.in.cs-sel', { type: 'time', value: c.sleepE ?? '08:00' });
       f.autoCap = num(c.autoCap || 6, 1, 30);
@@ -205,7 +209,7 @@ const Chat = {
       const sec = (t, ...kids) => h('div.cs-sec', {}, h('div.cs-t', {}, t), h('div.cs-card', {}, ...kids));
       const s = sheet('聊天设置', h('div.cs', {},
         sec('Display', field('备注名', f.remark), field('标题小字', f.subtitle), field('他头像旁', f.cap1), field('你头像旁', f.capMe)),
-        sec('Reply', row('一次最多回几条', f.maxLines), row('等几秒再回', f.delay), row('上下文条数', f.ctx)),
+        sec('Reply', row('回复方式', f.rmode), row('一次最多回几条', f.maxLines), row('等几秒再回', f.delay), row('上下文条数', f.ctx)),
         sec('Time', row('时间感知', toggle(timeSense, v => timeSense = v)), row('显示消息时间', toggle(showTime, v => showTime = v)), field('他在哪座城市', f.city), row('他的时区', f.tz)),
         sec('Inner', row('让他看图', toggle(vision, v => vision = v)), row('心声与状态', toggle(innerVoice, v => innerVoice = v)), row('显示具体数值', toggle(showNums, v => showNums = v))),
         sec('Auto', row('自主生成', toggle(autoOn, v => autoOn = v)), row('频率', f.freq), row('他几点睡', f.sleepS), row('几点醒', f.sleepE), row('每天最多', f.autoCap)),
@@ -213,8 +217,8 @@ const Chat = {
         { actions: [h('button.btn.ghost', { onclick: () => s.close() }, '取消'), h('button.btn.dark', { onclick: async () => {
           Object.assign(c, { remark: f.remark.value.trim(), subtitle: f.subtitle.value.trim(), cap1: f.cap1.value.trim(), capMe: f.capMe.value.trim(),
             maxLines: Math.max(1, Math.min(10, +f.maxLines.value || 5)), delaySec: Math.max(0, Math.min(30, +f.delay.value)), ctxN: Math.max(6, Math.min(80, +f.ctx.value || 24)),
-            fontSize: Math.max(12, Math.min(20, +f.font.value || 14)), vision, showTime, timeSense, innerVoice, showNums, autoOn, autoFreq: f.freq.value, sleepS: f.sleepS.value, sleepE: f.sleepE.value, autoCap: Math.max(1, Math.min(30, +f.autoCap.value || 6)), city: f.city.value.trim(), tz: f.tz.value });
-          await saveChar(c); s.close(); await load(); ensureKo();
+            fontSize: Math.max(12, Math.min(20, +f.font.value || 14)), vision, showTime, timeSense, innerVoice, showNums, autoOn, autoFreq: f.freq.value, sleepS: f.sleepS.value, sleepE: f.sleepE.value, autoCap: Math.max(1, Math.min(30, +f.autoCap.value || 6)), city: f.city.value.trim(), tz: f.tz.value, replyMode: f.rmode.value });
+          await saveChar(c); s.close(); await load(); ensureKo(); syncSend();
         } }, '保存')] });
     }
 
@@ -356,7 +360,7 @@ const Chat = {
       const v = ta.value.trim(); if (!v) return;
       msgs.querySelectorAll('.vsw').forEach(x => x.remove());
       await ready;
-      ta.value = ''; ta.style.height = 'auto'; send.disabled = true;
+      ta.value = ''; ta.style.height = 'auto'; syncSend();
       clearTimeout(anxTimer); anxRound = 0;
       const lines = c.mode === 'offline' ? [v] : v.split('\n').filter(Boolean);
       for (const line of lines) {
@@ -365,6 +369,7 @@ const Chat = {
         const prev = list[list.length - 1]; list.push(m); msgs.append(live(await node(m, prev)));
       }
       linkRails(); scrollEnd();
+      if (tapMode()) return; // 点击生成: he waits until you tap ✦
       // wait a beat so several quick messages get one reply, like a real person reading
       clearTimeout(timer); const wait = c.mode === 'offline' ? 300 : (c.delaySec ?? 1.4) * 1000; timer = setTimeout(reply, wait);
       // he reads first, then starts typing while you wait

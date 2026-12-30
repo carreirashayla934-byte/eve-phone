@@ -402,3 +402,7 @@ body.chat-full.dock-peek .chat.root-view .composer{padding-bottom:calc(var(--saf
 .m .rail i{pointer-events:auto}
 
 .more-up{text-align:center;font-size:11px;letter-spacing:4px;color:var(--ink-3);padding:6px 0 10px;opacity:.6}
+/* 点击生成: empty composer → ✦ asks him to reply */
+.composer .send.gen{opacity:1!important}
+.composer .send.gen svg{animation:gentw 2.4s ease-in-out infinite}
+@keyframes gentw{0%,100%{transform:scale(1) rotate(0)}50%{transform:scale(1.12) rotate(12deg)}}
