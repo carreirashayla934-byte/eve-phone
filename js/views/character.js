@@ -123,10 +123,16 @@ export const CharEdit = {
         aiBtn.disabled = true; aiBtn.textContent = '提取中…';
         try {
           const p = await profileFor('chat');
-          const out = await complete(p, [{ role: 'system', content: system }, { role: 'user', content: raw }], { stream: false, temperature: 0.2, max_tokens: 4000, feature: '人设提取' });
-          const mm = out.match(/\{[\s\S]*\}/); if (!mm) throw new Error('AI 返回格式无法解析');
-          const data = JSON.parse(mm[0]); let n = 0;
-          for (const fd of ALL) { const v = data[fd.k] ?? data[fd.label]; if (v != null && v !== '' && ctl[fd.k]) { ctl[fd.k].value = String(v); grow(ctl[fd.k]); n++; } }
+          // same call shape as lover (streamed like chat, so relays that ignore stream:false still work)
+          const out0 = await complete(p, [{ role: 'system', content: system }, { role: 'user', content: '【人设原文】\n' + raw + '\n\n只输出 JSON。' }], { temperature: 0.2, max_tokens: 6000, feature: '人设提取' });
+          const out = String(out0 || '').replace(/<think>[\s\S]*?<\/think>/gi, '').replace(/```(?:json)?/gi, '');
+          const a = out.indexOf('{'), b = out.lastIndexOf('}'); if (a < 0 || b <= a) throw new Error('AI 没有返回档案内容');
+          let data; const js = out.slice(a, b + 1);
+          try { data = JSON.parse(js); } catch { data = JSON.parse(js.replace(/,\s*([}\]])/g, '$1').replace(/"(?:[^"\\]|\\.)*"/g, m => m.replace(/\r?\n/g, '\\n'))); }
+          const txt = v => v == null ? '' : Array.isArray(v) ? v.map(txt).filter(Boolean).join('\n') : typeof v === 'object' ? Object.entries(v).map(([k, x]) => k + '：' + txt(x)).join('\n') : String(v).trim();
+          let n = 0;
+          for (const fd of ALL) { const v = txt(data[fd.k] ?? data[fd.label]); if (v && ctl[fd.k]) { ctl[fd.k].value = v; grow(ctl[fd.k]); n++; } }
+          data.cnName = txt(data.cnName ?? data['中文名']); data.enName = txt(data.enName ?? data['英文名']);
           if (data.cnName) { name.value = data.cnName; bigName.textContent = data.cnName; n++; } if (data.enName) { en.value = data.enName; bigEn.textContent = data.enName; n++; }
           if (ctl.summary.value) prof.textContent = ctl.summary.value.slice(0, 90);
           toast(n ? `已提取 ${n} 项，核对后保存` : '原文里没提取到内容');
