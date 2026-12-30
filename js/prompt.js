@@ -2,7 +2,7 @@
 // A preset is an ordered list of entries. Marker entries are placeholders filled at build time.
 import { all, get, kvGet, uid } from './db.js';
 import { upcomingText } from './views/calendar.js';
-import { recall } from './memory.js';
+import { recall, catOf } from './memory.js';
 
 export const MARKERS = {
   user_persona: '你的面具',
@@ -74,7 +74,7 @@ export async function build({ scene = 'chat', char, history = [], input = '' }) 
     char_personality: char.personality ? `【性格与说话方式】\n${char.personality}` : '',
     wb_after: wb.filter(e => e.position === 'after').map(e => e.content).join('\n'),
     core_memory: mem.core.length ? '【核心记忆】\n' + mem.core.map(m => '· ' + m.text).join('\n') : '',
-    long_memory: mem.long.length ? '【你记得的事】\n' + mem.long.map(m => '· ' + m.text).join('\n') : '',
+    long_memory: mem.long.length ? '【你记得的事】\n' + Object.entries(mem.long.reduce((o, m) => ((o[catOf(m)] ||= []).push(m.text), o), {})).map(([k, v]) => `〔${k}〕\n` + v.map(t => '· ' + t).join('\n')).join('\n') : '',
     summary: mem.summary.length ? '【之前的对话回顾】\n' + mem.summary.map(m => m.text).join('\n') : '',
     event_stream: [past, mem.events.length ? '【最近发生的事】\n' + mem.events.map(m => `· ${fmtTime(m.createdAt)} ${m.text}`).join('\n') : '', daysTxt].filter(Boolean).join('\n\n'),
   };

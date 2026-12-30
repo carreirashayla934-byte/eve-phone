@@ -7,6 +7,34 @@
 import { all, byIndex, put, del, uid, kvGet } from './db.js';
 import { complete, profileFor, embed } from './api.js';
 
+// categories (#8): what a memory is about. Guessed instantly by keywords, AI can re-sort in batches.
+export const CATS = ['喜好', '日常', '经历', '关系', '约定', '他自己', '其他'];
+const CAT_KW = {
+  喜好: /喜欢|爱吃|爱喝|讨厌|不喜欢|最爱|偏爱|口味|过敏|怕|不吃|不能吃|收藏|迷上|粉/,
+  约定: /约好|答应|约定|下次|一起去|说好|承诺|要记得|别忘|保证|以后要/,
+  关系: /我们|在一起|关系|吵架|和好|表白|分手|吃醋|亲了|抱|喜欢上|恋爱|第一次见/,
+  经历: /小时候|以前|那年|曾经|去过|毕业|搬家|生病|住院|考试|面试|旅行|分享过/,
+  日常: /每天|上班|下班|工作|学校|上课|加班|作息|睡觉|起床|通勤|养了|宠物|家里|室友|老板|同事/,
+  他自己: /^我|他自己|我的|我会|我想/,
+};
+export function guessCat(text) { for (const [k, re] of Object.entries(CAT_KW)) if (re.test(text || '')) return k; return '其他'; }
+export async function autoCat(charId, onStatus) {
+  const rows = (await byIndex('memories', 'charId', charId)).filter(r => ['long', 'core', 'candidate'].includes(r.layer) && !r.catBy);
+  if (!rows.length) return 0;
+  const p = await profileFor('summary'); if (!p) throw new Error('还没有设置 API');
+  let n = 0;
+  for (let i = 0; i < rows.length; i += 20) {
+    const part = rows.slice(i, i + 20);
+    onStatus && onStatus(`分类中 ${i + part.length}/${rows.length}`);
+    const sys = `把每条记忆归到一个类别：${CATS.join('、')}。「他自己」指角色本人的事，「关系」指两人之间，「约定」指答应/约好的事。只输出 JSON 数组，按顺序每条一个类别名。`;
+    const txt = await complete(p, [{ role: 'system', content: sys }, { role: 'user', content: part.map((r, k) => `${k + 1}. ${r.text}`).join('\n') }], { stream: false, temperature: 0.1, feature: '记忆' });
+    let arr = []; try { arr = JSON.parse(txt.replace(/^[\s\S]*?\[/, '[').replace(/\][\s\S]*$/, ']')); } catch {}
+    for (let k = 0; k < part.length; k++) { const cat = CATS.includes(arr[k]) ? arr[k] : null; if (cat) { part[k].cat = cat; part[k].catBy = 'ai'; await put('memories', part[k]); n++; } }
+  }
+  return n;
+}
+export const catOf = m => m.cat || guessCat(m.text);
+
 export const LAYERS = { core: '核心', long: '长期', event: '事件流', summary: '回顾', candidate: '待确认' };
 const DEF = { keepRaw: 24, summarizeAfter: 40, chunk: 24, recallTop: 8, eventsShown: 12, semantic: true, embedModel: 'text-embedding-3-small' };
 export async function cfg() { return { ...DEF, ...(await kvGet('memoryCfg', {})) }; }
@@ -28,7 +56,7 @@ export async function add(charId, layer, text, extra = {}) {
   // de-dup: exact or near-identical text in same layer
   const same = (await list(charId, layer)).find(m => m.text === text);
   if (same) return same;
-  return put('memories', { id: uid('m_'), charId, layer, text, createdAt: Date.now(), hits: 0, ...extra });
+  return put('memories', { id: uid('m_'), charId, layer, text, createdAt: Date.now(), hits: 0, cat: guessCat(text), ...extra });
 }
 export const update = (m) => { if (m.vec && m.vecText !== m.text) { delete m.vec; delete m.vecText; } return put('memories', m); };
 export const remove = (id) => del('memories', id);
@@ -116,12 +144,12 @@ export async function maybeSummarize(char, userName, onStatus) {
   if (!p) return 0;
   onStatus && onStatus('正在整理旧对话…');
   const transcript = chunk.map(m => `${m.role === 'user' ? userName : char.name}：${m.content}`).join('\n');
-  const sys = `你在帮${char.name}整理记忆。读下面的对话，输出 JSON：{"summary":"用第三人称写的 2~5 句回顾，保留发生了什么、约好的事、情绪变化","memories":["值得长期记住的事实或约定，每条一句，没有就空数组"]}。只输出 JSON。`;
+  const sys = `你在帮${char.name}整理记忆。读下面的对话，输出 JSON：{"summary":"用第三人称写的 2~5 句回顾，保留发生了什么、约好的事、情绪变化","memories":[{"text":"值得长期记住的事实或约定，一句","cat":"${CATS.join("/")} 之一"}]，没有就空数组}。只输出 JSON。`;
   const txt = await complete(p, [{ role: 'system', content: sys }, { role: 'user', content: transcript }], { stream: false, temperature: 0.3, feature: '记忆' });
   let j; try { j = JSON.parse(txt.replace(/^```(json)?|```$/g, '').trim()); } catch { j = { summary: txt.slice(0, 400), memories: [] }; }
   const span = `${new Date(chunk[0].at).toLocaleDateString()}`;
   await add(char.id, 'summary', j.summary, { span, from: 'auto' });
-  for (const t of j.memories || []) await add(char.id, 'candidate', t, { from: '整理' });
+  for (const t of j.memories || []) { const tx = typeof t === 'string' ? t : t?.text; const ct = CATS.includes(t?.cat) ? { cat: t.cat, catBy: 'ai' } : {}; if (tx) await add(char.id, 'candidate', tx, { from: '整理', ...ct }); }
   for (const m of chunk) { m.summarized = true; await put('messages', m); }
   return chunk.length;
 }
