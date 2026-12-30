@@ -63,6 +63,7 @@ const Chat = {
     async function doLoad() {
       c = await char(charId); mask = await kvGet('mask', { name: '' });
       if (!c) { toast('角色不存在'); return; }
+      syncSend();
       page.classList.toggle('offline', c.mode === 'offline');
       title.replaceChildren(...[h('b', {}, c.remark || c.name), h('small', {}, c.subtitle || (c.mode === 'offline' ? 'face to face' : 'always online')),
         c.mood ? h('span.modechip', {}, c.mood) : null].filter(Boolean));
@@ -198,7 +199,9 @@ const Chat = {
         maxLines: num(c.maxLines || 5, 1, 10), delay: num(c.delaySec ?? 1.4, 0, 30, .5),
         font: num(c.fontSize || 14, 12, 20), ctx: num(c.ctxN || 24, 6, 80, 2),
       };
-      let autoOn = !!c.autoOn; f.rmode = h('select.in.cs-sel', {}, ...[['auto', '立即回复'], ['tap', '点击生成']].map(([v, n]) => h('option', { value: v, selected: (c.replyMode || 'auto') === v }, n)));
+      let autoOn = !!c.autoOn; f.rmode = (() => { const w = h('div.cs-seg', {}); w.value = c.replyMode || 'auto';
+        const bs = [['auto', '立即回复'], ['tap', '点击生成']].map(([v, n]) => h('button', { type: 'button', class: w.value === v ? 'on' : '', onclick: () => { w.value = v; bs.forEach(b => b.classList.toggle('on', b.dataset.v === v)); } }, n));
+        bs.forEach((b, i) => b.dataset.v = ['auto', 'tap'][i]); w.append(...bs); return w; })();
       f.freq = h('select.in.cs-sel', {}, ...[['hi', '高 · 5–15 分钟'], ['mid', '中 · 30–90 分钟'], ['lo', '低 · 5–8 小时']].map(([v, n]) => h('option', { value: v, selected: (c.autoFreq || 'mid') === v }, n)));
       f.sleepS = h('input.in.cs-sel', { type: 'time', value: c.sleepS ?? '00:30' }); f.sleepE = h('input.in.cs-sel', { type: 'time', value: c.sleepE ?? '08:00' });
       f.autoCap = num(c.autoCap || 6, 1, 30);

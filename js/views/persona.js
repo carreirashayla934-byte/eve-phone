@@ -144,7 +144,7 @@ export default {
         : widget(it);
       if (!isApp && (document.documentElement.dataset.wg || 'glass') !== 'glass') node.classList.remove('glass');
       const [cw, chh] = dim(it);
-      const cell = h('div.ph-cell.' + (isApp ? 'app' : (it.sz || meta.size)), { 'data-id': it.id, style: { gridColumn: `${it.x + 1} / span ${cw}`, gridRow: `${it.y + 1} / span ${chh}` } }, node,
+      const cell = h('div.ph-cell.' + (isApp ? 'app' : it.t === 'listen' ? 'wide' : (it.sz || meta.size)), { 'data-id': it.id, style: { gridColumn: `${it.x + 1} / span ${cw}`, gridRow: `${it.y + 1} / span ${chh}` } }, node,
         h('button.ph-x', { 'aria-label': '移除', onclick: e => { e.stopPropagation(); items = items.filter(x => x.id !== it.id); save(); paint(); window.eveBeep?.('widgetDel'); } }, icon('close', 12)));
       cell.addEventListener('click', e => {
         if (editing) { if (EDITABLE[it.t]) editItem0(it); return; }
@@ -155,7 +155,7 @@ export default {
       return cell;
     }
     // free placement on a 4-column grid: app 1×1, square 2×2, wide 4×2; empty cells allowed
-    const dim = it => it.app ? [1, 1] : ({ wide: [4, 2], big: [4, 3] }[it.sz || CATALOG[it.t]?.size] || [2, 2]);
+    const dim = it => it.app ? [1, 1] : it.t === 'listen' ? [4, 2] : ({ wide: [4, 2], big: [4, 3] }[it.sz || CATALOG[it.t]?.size] || [2, 2]);
     const hits = (a, ax, ay, b) => { const [aw, ah] = dim(a), [bw, bh] = dim(b); return ax < b.x + bw && ax + aw > b.x && ay < b.y + bh && ay + ah > b.y; };
     const fits = (it, x, y, skip, pg = it.pg || 0) => { const [w, hh] = dim(it); return x >= 0 && y >= 0 && x + w <= 4 && y + hh <= ROWS && !items.some(o => o !== it && o !== skip && o.x != null && (o.pg || 0) === pg && hits(it, x, y, o)); };
     function place(it) { for (let pg = 0; pg < 40; pg++) for (let y = 0; y < ROWS; y++) for (let x = 0; x < 4; x++) if (fits(it, x, y, null, pg)) { it.pg = pg; it.x = x; it.y = y; return; } }
@@ -269,7 +269,7 @@ export default {
       const body = it.t === 'bubble' ? [field('气泡里写什么', f.text = input(it.text || '', 'miss you'))]
         : it.t === 'code' || it.t === 'listen' ? [
             ...(it.t === 'code' ? [field('HTML', f.html = area(it.html || '', '<style>…</style><div>…</div>', 6))] : []),
-            field('大小', f.sz = choose([['wide', '宽'], ['big', '大'], ['sq', '方']], it.sz || 'big')),
+            ...(it.t === 'code' ? [field('大小', f.sz = choose([['wide', '宽'], ['big', '大'], ['sq', '方']], it.sz || 'big'))] : []),
             field('底板', f.plate = choose([['dark', '深色'], ['none', '无']], it.plate || 'none'))]
         : it.t === 'rain' ? [rainPics(it), field('是谁发来的', f.charId = choose([['', '不显示'], ...charList.map(x => [x.id, x.remark || x.name])], it.charId || '')), field('大字', f.head = input(it.head || '', 'NEED YOU')), field('英文段落', f.txt = area(it.txt || '', '', 3)), field('简讯标题', f.note = input(it.note || '', '您收到了一條簡訊')),
             field('第一条简讯点开（一行一句）', f.b1 = area(it.b1 || '我们之间并不是你想象的那种关系\n真是抱歉呀宝宝\n让你有了这样的感觉', '', 3)), field('第二条简讯点开（一行一句）', f.b2 = area(it.b2 || '在哭吗？\n下楼。我抱抱你。', '', 2))]
