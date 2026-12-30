@@ -20,7 +20,7 @@ const TABS = [
 ];
 const START = 2;
 
-const VERSION = 'v110';
+const VERSION = 'v111';
 async function boot() {
   const splash = runSplash();
   const upd = watchUpdates(splash);
@@ -91,7 +91,7 @@ async function openDrawer() {
       av, hh('div.dw-t', {}, hh('div.dw-l1', {}, hh('b', {}, c.name || '未命名'), hh('time', {}, when(last?.at))), prev ? hh('span', {}, prev) : null));
   }));
   const coverU = cur ? (cur.cover ? await blobUrl(cur.cover) : await st.avatarUrl(cur)) : '';
-  const cover = hh('div.dw-cover', {}, hh('span.dw-pill', {}, '当前'), hh('b', {}, cur?.enName || cur?.name || 'eve'), cur ? hh('small', {}, cur.subtitle || cur.name) : null);
+  const cover = hh('div.dw-cover', {}, hh('span.dw-pill', {}, '当前'), hh('b', {}, cur?.enName || cur?.name || 'Starbound'), cur ? hh('small', {}, cur.subtitle || cur.name) : null);
   if (coverU) cover.style.backgroundImage = `linear-gradient(180deg,rgba(0,0,0,0) 30%,rgba(0,0,0,.55)),url(${coverU})`;
   const part = (ic, t, fn) => hh('button.dw-part', { onclick: later(fn) }, hh('span.dw-pi', {}, icon(ic, 20)), t);
   const d = hh('aside.drawer.glass', {},
@@ -101,7 +101,7 @@ async function openDrawer() {
       hh('div.dw-card', {}, cover, ...rows),
       hh('div.dw-lab', {}, hh('span', {}, '· PART'), hh('span', {}, String(cs.length))),
       hh('div.dw-card.dw-parts', {}, part('plus', '新建角色', () => push(CharEdit, {})))),
-    hh('div.dw-foot', {}, hh('span', {}, '· eve'), hh('i', {}, 'always here')));
+    hh('div.dw-foot', {}, hh('span', {}, '· Starbound'), hh('i', {}, 'always here')));
   const wrap = hh('div.drawer-wrap', {}, mask, d);
   document.body.append(wrap);
   requestAnimationFrame(() => wrap.classList.add('show'));

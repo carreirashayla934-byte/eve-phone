@@ -215,7 +215,7 @@ export const WorldbookList = {
       const nConst = list.filter(w => w.constant).length, nOn = list.filter(w => w.on !== false).length;
       const stat = (k, v, dark) => h('div.wbt-stat' + (dark ? '.dark' : ''), {}, h('small', {}, k), h('b', {}, v));
       const book = h('section.wbt-book.glass', {},
-        h('div.wbt-bh', {}, h('div', {}, h('b.wbt-name', {}, 'WORLD BOOK'), h('small', {}, `${new Date().getFullYear()} · EVE LINE`)), h('span.wbt-live', {}, nOn ? 'LIVE' : 'IDLE')),
+        h('div.wbt-bh', {}, h('div', {}, h('b.wbt-name', {}, 'WORLD BOOK'), h('small', {}, `${new Date().getFullYear()} · STARBOUND`)), h('span.wbt-live', {}, nOn ? 'LIVE' : 'IDLE')),
         h('div.wbt-stats', {}, stat('ENTRIES', list.length, true), stat('CONSTANT', nConst), stat('KEYWORD', list.length - nConst)),
         h('div.wbt-io', {},
           h('button', { onclick: async () => { const n = await wbImport(); if (n) { toast(`导入了 ${n} 条`); await draw(); wbAutoKeys(draw); } } }, 'IMPORT'),
@@ -387,7 +387,7 @@ export const GlassTuner = {
         kv('打开时显示锁屏', toggle(!!ui.lock, v => { save({ lock: v }); })), field('锁屏一句话', line), field('锁屏密码', pin)));
 
       // splash
-      const nm = input(await kvGet('splashName', ''), 'eve'); nm.onchange = () => kvSet('splashName', nm.value.trim());
+      const nm = input(await kvGet('splashName', ''), 'Starbound'); nm.onchange = () => kvSet('splashName', nm.value.trim());
       box.append(...sec('Splash', kv('开屏', segOf([['light', '白色'], ['dark', '黑色']], localStorage.getItem('eveSplash') || 'light', k => { localStorage.setItem('eveSplash', k); toast('下次打开生效'); })), field('开屏文字', nm)));
 
       // sounds
@@ -439,7 +439,7 @@ export const BackupView = {
         if (!gSel.size) return toast('至少选一项');
         const d = await S.exportSel({ groups: [...gSel], charIds: cSel.size ? [...cSel] : null, includeKeys: withKeys });
         const who = cSel.size === 1 ? '-' + (chars.find(c => cSel.has(c.id))?.name || '') : '';
-        download(`eve-backup${who}-${new Date().toISOString().slice(0, 10)}.json`, d); }) }, '导出所选');
+        download(`starbound-backup${who}-${new Date().toISOString().slice(0, 10)}.json`, d); }) }, '导出所选');
 
       // 导入
       let mode = 'merge';

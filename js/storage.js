@@ -39,7 +39,7 @@ export async function exportSel({ groups = GROUPS.map(g => g.id), charIds = null
 
 // mode 'merge' keeps what is here and adds/updates; 'overwrite' clears each store the file carries first
 export async function importSel(json, mode = 'merge') {
-  if (!json || json.app !== 'eve-phone' || !json.data) throw new Error('不是 eve 小手机的备份文件');
+  if (!json || json.app !== 'eve-phone' || !json.data) throw new Error('不是 Starbound 的备份文件');
   let n = 0;
   for (const name of Object.keys(STORES)) {
     let rows = json.data[name]; if (!rows) continue;

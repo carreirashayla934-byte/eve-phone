@@ -56,8 +56,8 @@ function drawBgInner() {
     rg.addColorStop(0, `rgba(135,138,148,${a})`); rg.addColorStop(1, 'rgba(135,138,148,0)'); bx.fillStyle = rg; bx.fillRect(0, 0, W, H);
   });
   bx.save(); bx.fillStyle = 'rgba(20,20,24,.05)';
-  bx.font = `italic 300 ${Math.min(W * .62, 300)}px "Cormorant Garamond",Georgia,"Times New Roman",serif`;
-  bx.fillText('eve', W * .04, H * .44); bx.restore();
+  bx.font = `italic 300 ${Math.min(W * .2, 110)}px "Cormorant Garamond",Georgia,"Times New Roman",serif`;
+  bx.fillText('Starbound', W * .04, H * .44); bx.restore();
   const cx = W * .64, cy = H * .58, R = Math.min(W, H) * .62;
   bx.strokeStyle = 'rgba(0,0,0,.12)'; bx.lineWidth = 1; bx.beginPath(); bx.arc(cx, cy, R, Math.PI * .95, Math.PI * 2.15); bx.stroke();
   for (let i = 0, a = Math.PI * .95; a < Math.PI * 2.15; a += Math.PI / 90, i++) {

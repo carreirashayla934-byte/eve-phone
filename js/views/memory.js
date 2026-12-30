@@ -79,7 +79,7 @@ export default {
       c = c || await char(charId);
       const data = await mem.exportFor(c);
       const b = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
-      const a = h('a', { href: URL.createObjectURL(b), download: `${c.name || 'eve'}-记忆-${new Date().toISOString().slice(0, 10)}.json` }); document.body.append(a); a.click(); setTimeout(() => a.remove(), 100);
+      const a = h('a', { href: URL.createObjectURL(b), download: `${c.name || 'Starbound'}-记忆-${new Date().toISOString().slice(0, 10)}.json` }); document.body.append(a); a.click(); setTimeout(() => a.remove(), 100);
       toast(`导出 ${data.items.length} 条`);
     }
     async function importMem() {

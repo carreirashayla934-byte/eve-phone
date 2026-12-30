@@ -30,7 +30,8 @@ const Chat = {
     const shown_ = () => !gone && page.isConnected && !page.classList.contains('hidden') && document.visibilityState === 'visible';
     const msgs = h('div.msgs');
     el.append(msgs);
-    const ta = h('textarea', { rows: 1, placeholder: 'iMessage', enterkeyhint: 'send' });
+    const ta = h('textarea', { rows: 1, placeholder: 'iMessage', enterkeyhint: 'enter' });
+    let enterSend = false; const syncEnter = () => ta.setAttribute('enterkeyhint', enterSend ? 'send' : 'enter'); kvGet('enterSend', false).then(v => { enterSend = !!v; syncEnter(); }).catch(() => {});
     const send = h('button.send', { 'aria-label': '发送', disabled: true }, icon('send', 20));
     const plus = h('button', { 'aria-label': '更多' }, icon('plus'));
     const tools = h('div.pmenu', {}, h('div.pm-bg'), h('div.pm-list'));
@@ -51,7 +52,7 @@ const Chat = {
     const syncSend = () => { const has = !!ta.value.trim(), gen = !has && tapMode(); send.disabled = !has && !gen; send.classList.toggle('gen', gen); send.replaceChildren(icon('send', 20)); send.setAttribute('aria-label', gen ? '让他回复' : '发送'); };
     window.__eveSyncSend = syncSend;
     ta.addEventListener('input', () => { ta.style.height = 'auto'; ta.style.height = Math.min(120, ta.scrollHeight) + 'px'; syncSend(); });
-    ta.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && matchMedia('(pointer:fine)').matches) { e.preventDefault(); doSend(); } });
+    ta.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && e.keyCode !== 229 && (enterSend || matchMedia('(pointer:fine)').matches)) { e.preventDefault(); doSend(); } });
     send.onclick = () => { if (!ta.value.trim() && tapMode()) { if (!busy) { clearTimeout(timer); reply(); window.eveBeep?.('send'); } return; } doSend(); };
     // + opens an iOS-style app list: glass rows rise from the bottom with a staggered spring; scroll up for the rest
     const pmClose = () => { if (!tools.classList.contains('show')) return; tools.classList.remove('show'); plus.classList.remove('x'); window.eveBeep?.('sheetClose'); };
@@ -216,6 +217,7 @@ const Chat = {
         sec('Time', row('时间感知', toggle(timeSense, v => timeSense = v)), row('显示消息时间', toggle(showTime, v => showTime = v)), field('他在哪座城市', f.city), row('他的时区', f.tz)),
         sec('Inner', row('让他看图', toggle(vision, v => vision = v)), row('心声与状态', toggle(innerVoice, v => innerVoice = v)), row('显示具体数值', toggle(showNums, v => showNums = v))),
         sec('Auto', row('自主生成', toggle(autoOn, v => autoOn = v)), row('频率', f.freq), row('他几点睡', f.sleepS), row('几点醒', f.sleepE), row('每天最多', f.autoCap)),
+        sec('Input', row('回车发送', toggle(enterSend, v => { enterSend = v; syncEnter(); kvSet('enterSend', v); }))),
         sec('Look', row('聊天字号', f.font))),
         { actions: [h('button.btn.ghost', { onclick: () => s.close() }, '取消'), h('button.btn.dark', { onclick: async () => {
           Object.assign(c, { remark: f.remark.value.trim(), subtitle: f.subtitle.value.trim(), cap1: f.cap1.value.trim(), capMe: f.capMe.value.trim(),
@@ -769,7 +771,7 @@ export const ChatTab = {
       const { activeChar } = await import('../store.js');
       const c = await activeChar(); if (!alive) return;
       if (!c) {
-        ctx.head.querySelector('.vh-t').replaceChildren(h('b', {}, 'eve'), h('small', {}, 'nobody here yet'));
+        ctx.head.querySelector('.vh-t').replaceChildren(h('b', {}, 'Starbound'), h('small', {}, 'nobody here yet'));
         el.append(h('div.empty', { style: { marginTop: '18vh' } }, h('b', {}, '这里还空着')));
         ctx.entry.reload = () => window.__eveGo && window.__eveGo('chat');
         return;

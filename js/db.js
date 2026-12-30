@@ -92,7 +92,7 @@ export async function exportAll({ includeKeys = false } = {}) {
   return out;
 }
 export async function importAll(json) {
-  if (!json || json.app !== 'eve-phone') throw new Error('不是 eve 小手机的备份文件');
+  if (!json || json.app !== 'eve-phone') throw new Error('不是 Starbound 的备份文件');
   for (const name of Object.keys(STORES)) {
     const rows = json.data[name]; if (!rows) continue;
     await clear(name);
