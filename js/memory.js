@@ -5,10 +5,10 @@
 //  summary  — 对话回顾: older chat compressed into editable summaries
 //  candidate— proposed by the AI ([记住] lines or distillation); only enters `long` after the user approves
 import { all, byIndex, put, del, uid, kvGet } from './db.js';
-import { complete, profileFor } from './api.js';
+import { complete, profileFor, embed } from './api.js';
 
 export const LAYERS = { core: '核心', long: '长期', event: '事件流', summary: '回顾', candidate: '待确认' };
-const DEF = { keepRaw: 24, summarizeAfter: 40, chunk: 24, recallTop: 8, eventsShown: 12 };
+const DEF = { keepRaw: 24, summarizeAfter: 40, chunk: 24, recallTop: 8, eventsShown: 12, semantic: true, embedModel: 'text-embedding-3-small' };
 export async function cfg() { return { ...DEF, ...(await kvGet('memoryCfg', {})) }; }
 
 export function grams(s) {
@@ -30,7 +30,7 @@ export async function add(charId, layer, text, extra = {}) {
   if (same) return same;
   return put('memories', { id: uid('m_'), charId, layer, text, createdAt: Date.now(), hits: 0, ...extra });
 }
-export const update = (m) => put('memories', m);
+export const update = (m) => { if (m.vec && m.vecText !== m.text) { delete m.vec; delete m.vecText; } return put('memories', m); };
 export const remove = (id) => del('memories', id);
 
 // conflicts: candidate overlapping strongly with an existing long/core memory gets flagged (never auto-merged)
@@ -62,13 +62,40 @@ export function parseTags(text) {
     .replace(/\s*[#＃]\s*([\u4e00-\u9fa5]{1,3})/g, (_, w) => { feel = w; if (FEEL[w]) [val, aro] = FEEL[w]; return ''; }).trim();
   return { text, imp, val, aro, feel };
 }
+// ── recall by meaning: embeddings when the API offers them, 2-gram overlap as the fallback ──
+let embedDownUntil = 0; const qCache = new Map();
+const cos = (a, b) => { let d = 0, x = 0, y = 0; for (let i = 0; i < a.length; i++) { d += a[i] * b[i]; x += a[i] * a[i]; y += b[i] * b[i]; } return d / (Math.sqrt(x * y) || 1); };
+const pack = v => Array.from(v, n => Math.round(n * 1e4) / 1e4);
+async function semanticScores(c, rows, query) {
+  if (!c.semantic || Date.now() < embedDownUntil || !rows.length) return null;
+  const p = await profileFor('embed'); if (!p) return null;
+  const model = c.embedModel || DEF.embedModel;
+  try {
+    const need = rows.filter(r => !r.vec || r.vecText !== r.text || r.vecModel !== model).slice(0, 48);
+    const qk = model + '|' + query.slice(-600);
+    const texts = need.map(r => r.text); const hasQ = qCache.has(qk); if (!hasQ) texts.push(query.slice(-600));
+    if (texts.length) {
+      const vs = await embed(p, texts, model);
+      need.forEach((r, i) => { r.vec = pack(vs[i]); r.vecText = r.text; r.vecModel = model; put('memories', r); });
+      if (!hasQ) { qCache.set(qk, vs[vs.length - 1]); if (qCache.size > 30) qCache.delete(qCache.keys().next().value); }
+    }
+    const qv = qCache.get(qk); const m = new Map();
+    for (const r of rows) if (r.vec && r.vecModel === model) m.set(r.id, cos(qv, r.vec));
+    return m;
+  } catch (e) { embedDownUntil = Date.now() + 10 * 60000; console.warn('embed off', e?.message); return null; }
+}
 export async function recall(charId, query) {
   const c = await cfg();
   const rows = await byIndex('memories', 'charId', charId);
   const core = rows.filter(r => r.layer === 'core');
   const q = grams(query);
-  const long = rows.filter(r => r.layer === 'long')
-    .map(r => { const rel = score(q, grams(r.text)), st = strength(r); return { r, rel, s: rel * (.4 + Math.min(st, 10) / 10) }; })
+  const longRows = rows.filter(r => r.layer === 'long');
+  const sem = await semanticScores(c, longRows, query);
+  const long = longRows
+    .map(r => { let rel = score(q, grams(r.text)); const cs = sem?.get(r.id);
+      // cosine .30→0 … .60→6: a memory that means the same thing counts even with no shared words
+      if (cs != null) rel = Math.max(rel, Math.max(0, (cs - .3) * 20));
+      const st = strength(r); return { r, rel, s: rel * (.4 + Math.min(st, 10) / 10) }; })
     // a faded memory only comes back when the topic hits it squarely
     .filter(x => x.rel > 0.9 && (strength(x.r) >= 1 || x.rel >= 4)).sort((a, b) => b.s - a.s).slice(0, c.recallTop).map(x => x.r);
   for (const r of long) { r.hits = (r.hits || 0) + 1; r.lastHit = Date.now(); put('memories', r); }

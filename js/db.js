@@ -86,6 +86,7 @@ export async function exportAll({ includeKeys = false } = {}) {
     if (name === 'kv' && !includeKeys) {
       rows = rows.map(r => r.k === 'apiProfiles' ? { k: r.k, v: (r.v || []).map(p => ({ ...p, key: '' })) } : r);
     }
+    if (name === 'memories') rows = rows.map(({ vec, vecText, vecModel, ...r }) => r); // vectors are rebuilt on demand
     out.data[name] = rows;
   }
   return out;

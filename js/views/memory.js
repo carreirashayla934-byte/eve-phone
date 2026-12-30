@@ -1,4 +1,4 @@
-import { h, icon, toast, sheet, confirmBox, area } from '../ui.js';
+import { h, icon, toast, sheet, confirmBox, area, toggle } from '../ui.js';
 import { char, kvGet, kvSet } from '../store.js';
 import * as mem from '../memory.js';
 import { fmtTime } from '../prompt.js';
@@ -28,7 +28,7 @@ export default {
       if (tab === 'candidate' && !cnt.candidate) tab = cnt.total ? 'long' : 'candidate';
       seg.replaceChildren(...TABS.map(([k, n]) => h('button' + (tab === k ? '.on' : ''), { onclick: () => { tab = k; draw(); } }, `${n} ${cnt[k] || ''}`)));
       const rows = await mem.list(charId, tab);
-      if (!rows.length) { list.replaceChildren(h('div.empty', {}, h('b', {}, '还没有东西'))); return; }
+      if (!rows.length) { list.replaceChildren(h('div.empty', {}, h('b', {}, '还没有东西')), tab === 'summary' ? h('div.btns', {}, h('button.btn', { onclick: settings }, '整理设置')) : ''); return; }
       list.replaceChildren(h('section.group-card.glass', {}, ...rows.map(m => h('div.mem' + (tab === 'long' && mem.faded(m) ? '.fade' : ''), {},
         h('div.t', {}, m.text, h('small', {}, [fmtTime(m.createdAt), m.from, m.imp ? '#' + m.imp : '', m.feel ? '#' + m.feel : '', m.hits ? `想起 ${m.hits} 次` : '', m.conflict ? `像：「${m.conflict.slice(0, 16)}」` : ''].filter(Boolean).join(' · '))),
         h('div.a', {},
@@ -51,7 +51,10 @@ export default {
     async function settings() {
       const cf = await mem.cfg();
       const f = (k, label) => { const i = h('input.in', { type: 'number', value: cf[k] }); i.onchange = () => { cf[k] = +i.value; }; return h('div.kv', {}, h('span', {}, label), h('div', { style: { width: '90px' } }, i)); };
-      const s = sheet('整理设置', h('div', {}, f('summarizeAfter', '未整理消息超过多少条开始整理'), f('keepRaw', '保留最近多少条原文'), f('recallTop', '每次最多想起几条长期记忆'), f('eventsShown', '带上多少条最近事件')),
+      const em = h('input.in', { value: cf.embedModel || '' }); em.onchange = () => { cf.embedModel = em.value.trim() || 'text-embedding-3-small'; };
+      const s = sheet('整理设置', h('div', {}, f('summarizeAfter', '未整理消息超过多少条开始整理'), f('keepRaw', '保留最近多少条原文'), f('recallTop', '每次最多想起几条长期记忆'), f('eventsShown', '带上多少条最近事件'),
+        h('div.kv', {}, h('span', {}, '按意思想起'), toggle(cf.semantic !== false, v => { cf.semantic = v; })),
+        h('div.kv', {}, h('span', {}, '向量模型'), h('div', { style: { width: '190px' } }, em))),
         { actions: [h('button.btn.dark', { onclick: async () => { await kvSet('memoryCfg', cf); s.close(); toast('已保存'); } }, '保存')] });
     }
     draw();

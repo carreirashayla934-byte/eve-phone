@@ -116,3 +116,17 @@ async function recordUsage(model, u, feature) {
 }
 export async function usageStats() { return { total: await kvGet('usage', { p: 0, c: 0, n: 0, byModel: {} }), log: await kvGet('usageLog', []) }; }
 export async function clearUsage() { await kvSet('usage', { p: 0, c: 0, n: 0, byModel: {} }); await kvSet('usageLog', []); }
+
+// embeddings (OpenAI-compatible /embeddings). Returns array of vectors or throws.
+export async function embed(p, texts, model, { timeout = 9000 } = {}) {
+  if (!p) throw new Error('no api');
+  const ac = new AbortController(); const tm = setTimeout(() => ac.abort(), timeout);
+  try {
+    const r = await fetch(base(p.url) + '/embeddings', { method: 'POST', headers: headers(p), body: JSON.stringify({ model, input: texts }), signal: ac.signal });
+    if (!r.ok) throw new Error(explain(r.status, await r.text()));
+    const j = await r.json();
+    const d = (j.data || []).slice().sort((a, b) => (a.index ?? 0) - (b.index ?? 0)).map(x => x.embedding);
+    if (d.length !== texts.length || !d[0]?.length) throw new Error('embedding 返回为空');
+    return d;
+  } finally { clearTimeout(tm); }
+}
