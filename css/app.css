@@ -951,3 +951,13 @@ textarea.dos-in{min-height:46px}
 .ph-dots{display:flex;justify-content:center;gap:7px;margin:10px 0 0;min-height:6px}
 .ph-dots i{width:6px;height:6px;border-radius:50%;background:rgba(0,0,0,.18);transition:background .25s,transform .25s}
 .ph-dots i.on{background:#111;transform:scale(1.15)}
+/* clips = sprites cut from the user's frame materials (IMG_2716/2717) */
+.fr-pclip{border:0;border-radius:0;box-shadow:none;width:18px;height:35px;top:-6%;background:url(../assets/frame/clip-p.png) center/contain no-repeat;filter:drop-shadow(1px 2px 1.5px rgba(0,0,0,.22))}
+.fr-pclip::after{display:none}
+.fr-clip{clip-path:none;background:url(../assets/frame/clip-s.png) center/contain no-repeat;width:20px;height:20px;margin-left:-10px;top:-15px;border-radius:0;filter:drop-shadow(0 1px 1px rgba(0,0,0,.3))}
+.fr-hc::before{display:none}
+.fr-bclip{background:url(../assets/frame/clip-b.png) center bottom/contain no-repeat;border-radius:0;box-shadow:none;top:-1%;height:19%;filter:drop-shadow(0 4px 5px rgba(0,0,0,.35))}
+.fr-bclip::before{display:none}
+.fr-wire{display:none}
+.fr-hc::after{content:"";position:absolute;left:50%;bottom:calc(100% + 12px);width:1px;height:240px;margin-left:-.5px;background:#5a5a62;z-index:1}
+.ph-frame.fr-hang{overflow:hidden}
