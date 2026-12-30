@@ -20,7 +20,7 @@ const TABS = [
 ];
 const START = 2;
 
-const VERSION = 'v89';
+const VERSION = 'v90';
 async function boot() {
   const splash = runSplash();
   const upd = watchUpdates(splash);
@@ -198,7 +198,7 @@ function runSplash() {
   // Sweet Nothings — built from the user's own artwork (assets/splash): paper, the silver moon with its planets,
   // a hanging cage that sways, the stave as the loading line; once loaded the dagger crosses the moon and swallows fly in
   const DPR = Math.min(devicePixelRatio, 2);
-  const IMG = {}; for (const k of ['ring', 'crescent', 'dagger', 'stave', 'cage', 'arrow', 'bird0', 'bird1', 'bird2', 'bird3', 'script', 'clock', 'hands', 'bfly-moon', 'bfly-stem', 'sky', 'band']) { const im = new Image(); im.src = `assets/splash/${k}.png`; IMG[k] = im; }
+  const IMG = {}; for (const k of ['ring', 'crescent', 'dagger', 'stave', 'cage', 'arrow', 'bird0', 'bird1', 'bird2', 'bird3', 'script', 'clock', 'hands', 'bfly-moon', 'bfly-stem', 'sky', 'band', 'bf0', 'bf1', 'bf2', 'bf3', 'bf4', 'bf5', 'bf6', 'bf7', 'bf8']) { const im = new Image(); im.src = `assets/splash/${k}.png`; IMG[k] = im; }
   const ok = im => im.complete && im.naturalWidth;
   let readyT = 0;
   // particles: the crescent gathers out of silver dust; the dagger leaves a trail of sparks
@@ -219,8 +219,10 @@ function runSplash() {
   const BIRDS = [[247, 17, 99, 213], [61, 33, 78, 53], [10, 134, 98, 180], [208, 241, 73, 57]];
   const clamp = v => Math.max(0, Math.min(1, v)), eo = v => 1 - Math.pow(1 - clamp(v), 3);
   const put = (im, x, y, w, a = 1) => { if (!ok(im)) return 0; const h = w * im.naturalHeight / im.naturalWidth; cx.globalAlpha = a; cx.drawImage(im, x, y, w, h); cx.globalAlpha = 1; return h; };
-  const FLY = [{ d: 3.2, p: 9, dur: 4.2, y: .2, rise: .08, w: 34, im: 1, dir: 1 }, { d: 7.5, p: 11, dur: 5, y: .55, rise: .12, w: 26, im: 3, dir: -1 }, { d: 9.8, p: 13, dur: 3.6, y: .12, rise: -.04, w: 22, im: 2, dir: 1 }];
-  const BFLY = [{ d: 4.5, p: 10, dur: 6, x: .12, s: 7 }, { d: 8, p: 12, dur: 7, x: .86, s: 6 }];
+  // butterflies cut from the user's material (assets/splash/bf0-8.png) drift across on curving paths, wings beating
+  const FLY = Array.from({ length: 7 }, (_, i) => ({ d: 2.2 + i * 1.7, p: 9 + (i % 3) * 2.5, dur: 6 + (i % 4), im: i % 9, w: 18 + (i * 7) % 16, y0: .1 + ((i * .37) % .8), dir: i % 2 ? -1 : 1, wob: 1.5 + (i % 3) * .6, rise: .1 + (i % 4) * .06 }));
+  // glitter: tiny four-point stars that flash on and off all over the page
+  const GLIT = Array.from({ length: 80 }, () => ({ x: Math.random(), y: Math.random() * .95, s: 3 + Math.random() * 7, p: Math.random() * 10, f: 1.2 + Math.random() * 2.6, d: .4 + Math.random() * 3 }));
   const SPK = Array.from({ length: 14 }, (_, i) => ({ x: Math.random(), y: .05 + Math.random() * .75, s: 3 + Math.random() * 5, p: Math.random() * 6, d: 1 + i * .25 }));
   const RAIN = Array.from({ length: 28 }, () => ({ x: Math.random(), o: Math.random(), l: 14 + Math.random() * 30, v: .06 + Math.random() * .05 }));
   try { document.fonts.load('16px EveSerif', '我们还能以这样稀薄的羁绊联系多少日夜知道你了解很幸福运爱'); document.fonts.load('16px York'); } catch {}
@@ -247,19 +249,14 @@ function runSplash() {
         cx.globalAlpha = a; cx.fillStyle = `rgb(${q.c},${q.c},${q.c + 4})`; cx.fillRect(q.x + q.vx * e, q.y + q.vy * e, 2, 2); }
       cx.globalAlpha = 1; raf = requestAnimationFrame(draw); return; }
     // every artwork is a transparent cut-out
-    const t = (now - t0) / 1000; if (ready && !readyT) readyT = Math.max(t, 5.2); const rt = readyT ? t - readyT : 0;
+    const t = (now - t0) / 1000; if (ready && !readyT) readyT = Math.max(t, 3.4); const rt = readyT ? t - readyT : 0;
     // the whole composition sits a little lower on the page
     const OY = H * .035; cx.save(); cx.translate(0, OY);
-    // ── light (after the user's reference video): a soft grey vignette so white light reads, then beams from the top-right
+    // ── a soft grey vignette so white light and glitter read on the pale paper (no beams: user)
     { const tt = (now - t0) / 1000, k = eo((tt - .4) / 2.5);
       const vg = cx.createRadialGradient(W * .5, H * .4 - OY, H * .12, W * .5, H * .45 - OY, H * .85); vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, `rgba(40,40,50,${.10 * k})`);
       cx.fillStyle = vg; cx.fillRect(0, -OY, W, H);
-      cx.save(); cx.globalCompositeOperation = 'lighter';
-      for (let i = 0; i < 5; i++) { const ph = tt * .12 + i * 1.7, a = k * (.10 + .06 * Math.sin(ph)), bw = W * (.06 + .05 * ((i * 37) % 5) / 4);
-        cx.save(); cx.translate(W * (1.05 + i * .04), -OY - H * .05); cx.rotate(.62 + i * .07 + Math.sin(tt * .08 + i) * .02);
-        const g = cx.createLinearGradient(-bw, 0, bw, 0); g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(.5, `rgba(255,255,255,${a})`); g.addColorStop(1, 'rgba(255,255,255,0)');
-        const g2 = cx.createLinearGradient(0, 0, 0, H * 1.4); cx.fillStyle = g; cx.globalAlpha = 1; cx.fillRect(-bw, 0, bw * 2, H * 1.3); cx.restore(); }
-      cx.restore(); }
+      }
     // fine silver rain and twinkling four-point stars, drawn here
     cx.strokeStyle = '#9c9ca4'; cx.lineWidth = .7;
     for (const r of RAIN) { const y = ((r.o + t * r.v) % 1.2 - .1) * H, a = .18 * eo((t - .5) / 2); cx.globalAlpha = a; cx.beginPath(); cx.moveTo(r.x * W, y); cx.lineTo(r.x * W - 1.5, y + r.l); cx.stroke(); }
@@ -323,13 +320,13 @@ function runSplash() {
         words(LINES[n % 2], W / 2, H * .83 + Math.min(42, H * .05) + 15, { size: 11, font: 'EveSerif', track: .28, start: 0, per: .1, color: '#4a4a50', align: 'center', alpha: fade }, lt); } }
     if (readyT) {
       // the dagger slides in across the moon, its words revealed with it
-      if (ok(IMG.dagger)) { const dw = W * .98, k = eo(rt / 2), dx = W * .01 - dw * (1 - k) * .6; cx.save(); cx.beginPath(); cx.rect(0, 0, dx + dw, H); cx.clip(); put(IMG.dagger, dx, H * .4 - dw * .128, dw, k); cx.restore();
+      if (ok(IMG.dagger)) { const dw = W * .98, k = eo(rt / .55), dx = W * .01 - dw * (1 - k) * .6; cx.save(); cx.beginPath(); cx.rect(0, 0, dx + dw, H); cx.clip(); put(IMG.dagger, dx, H * .4 - dw * .128, dw, k); cx.restore();
         if (k < .995) for (let i = 0; i < 3; i++) SPARKS.push({ x: dx + dw * .97, y: H * .4 + (Math.random() - .5) * 10, vx: -(.4 + Math.random() * 1.4), vy: (Math.random() - .5) * .9, l: 1 }); }
       for (let i = SPARKS.length - 1; i >= 0; i--) { const q = SPARKS[i]; q.x += q.vx; q.y += q.vy; q.vy += .015; q.l -= .018; if (q.l <= 0) { SPARKS.splice(i, 1); continue; }
         cx.globalAlpha = q.l * .8; cx.fillStyle = '#6e6e76'; cx.fillRect(q.x, q.y, 1.8, 1.8); }
       cx.globalAlpha = 1;
       // a star of light flashes at the blade's tip as it lands, then glints again now and then
-      { const tipx = W * .985, tipy = H * .4, f1 = rt > 1.6 ? Math.exp(-(rt - 1.9) * (rt - 1.9) * 6) : 0, cyc = (rt - 4) % 7, f2 = rt > 4 && cyc < 1 ? Math.sin(cyc * Math.PI) * .55 : 0, f = Math.max(f1, f2);
+      { const tipx = W * .985, tipy = H * .4, f1 = rt > .35 ? Math.exp(-(rt - .6) * (rt - .6) * 7) : 0, cyc = (rt - 3) % 6, f2 = rt > 3 && cyc < 1 ? Math.sin(cyc * Math.PI) * .55 : 0, f = Math.max(f1, f2);
         if (f > .01) { cx.save(); cx.globalCompositeOperation = 'lighter'; const R = 120 * f + 20;
           const g = cx.createRadialGradient(tipx, tipy, 0, tipx, tipy, R); g.addColorStop(0, `rgba(255,255,255,${.95 * f})`); g.addColorStop(.25, `rgba(255,255,255,${.35 * f})`); g.addColorStop(1, 'rgba(255,255,255,0)'); cx.fillStyle = g; cx.fillRect(tipx - R, tipy - R, R * 2, R * 2);
           cx.globalCompositeOperation = 'source-over'; cx.globalAlpha = f;
@@ -349,17 +346,23 @@ function runSplash() {
           cx.scale(1, .82 + .18 * Math.abs(Math.sin(t * 5 + j * 1.3))); put(im, -w / 2, -h / 2, w, .95 * k); cx.restore(); });
         cx.restore(); }
     }
-    // something always passing through: a swallow crosses the sky now and then, and a pair of butterflies drifts up the sides
+    // glitter + butterflies, in screen space
     { cx.restore(); cx.save();
-      for (const b of FLY) { const u = ((t - b.d) % b.p) / b.dur; if (t < b.d || u < 0 || u > 1) continue; const im = IMG['bird' + b.im];
-        const x = (b.dir > 0 ? -60 + (W + 120) * u : W + 60 - (W + 120) * u), y = H * b.y + Math.sin(u * Math.PI * 2) * H * .03 - u * H * b.rise, flap = .55 + .45 * Math.abs(Math.sin(t * 9 + b.d));
-        const a = Math.min(1, u * 6, (1 - u) * 6) * .75;
-        if (ok(im)) { const w = b.w; cx.save(); cx.translate(x, y); cx.rotate(-b.rise * .8 * b.dir); cx.scale(b.dir, flap); put(im, -w / 2, -w * im.naturalHeight / im.naturalWidth / 2, w, a); cx.restore(); } }
-      for (const f of BFLY) { const u = ((t - f.d) % f.p) / f.dur; if (t < f.d || u < 0 || u > 1) continue;
-        const x = W * f.x + Math.sin(u * 9 + f.d) * 26, y = H * (1.02 - u * 1.1), a = Math.min(1, u * 5, (1 - u) * 5) * .7, wg = Math.abs(Math.sin(t * 11 + f.d)), s = f.s;
-        cx.save(); cx.translate(x, y); cx.rotate(Math.sin(u * 7) * .35); cx.globalAlpha = a; cx.fillStyle = '#5a5a62';
-        for (const sd of [-1, 1]) { cx.save(); cx.scale(sd * (.25 + .75 * wg), 1); cx.beginPath(); cx.ellipse(s * .55, -s * .25, s * .55, s * .42, -.5, 0, Math.PI * 2); cx.fill(); cx.beginPath(); cx.ellipse(s * .42, s * .35, s * .36, s * .28, .5, 0, Math.PI * 2); cx.fill(); cx.restore(); }
-        cx.fillRect(-.6, -s * .6, 1.2, s * 1.2); cx.restore(); }
+      for (const g of GLIT) { if (t < g.d) continue; const tw = Math.pow(Math.max(0, Math.sin(t * g.f + g.p)), 4), a = tw * eo((t - g.d) / 1); if (a < .03) continue;
+        const x = g.x * W, y = g.y * H, r = g.s * (.6 + .6 * tw);
+        // grey rim so the white reads, then a white star, long hairline rays and a bright core
+        cx.shadowColor = 'rgba(30,30,42,.75)'; cx.shadowBlur = 3; cx.fillStyle = '#fff'; spark(x, y, r * 2, a);
+        cx.shadowBlur = 0; cx.globalAlpha = a * .55; cx.fillStyle = '#9a9aa6'; cx.fillRect(x - r * 3.2, y - .4, r * 6.4, .8); cx.fillRect(x - .4, y - r * 3.2, .8, r * 6.4);
+        cx.globalAlpha = a; cx.fillStyle = '#fff'; cx.fillRect(x - r * 2.4, y - .5, r * 4.8, 1); cx.fillRect(x - .5, y - r * 2.4, 1, r * 4.8);
+        const gl = cx.createRadialGradient(x, y, 0, x, y, r * 2.2); gl.addColorStop(0, `rgba(255,255,255,${a})`); gl.addColorStop(1, 'rgba(255,255,255,0)'); cx.fillStyle = gl; cx.globalAlpha = 1; cx.fillRect(x - r * 2.2, y - r * 2.2, r * 4.4, r * 4.4); }
+      cx.globalAlpha = 1;
+      for (const b of FLY) { if (t < b.d) continue; const u = ((t - b.d) % b.p) / b.dur; if (u > 1) continue; const im = IMG['bf' + b.im]; if (!ok(im)) continue;
+        const x = b.dir > 0 ? -40 + (W + 80) * u : W + 40 - (W + 80) * u, y = H * b.y0 + Math.sin(u * Math.PI * b.wob) * H * .06 - u * H * b.rise;
+        const flap = .3 + .7 * Math.abs(Math.cos(t * 7 + b.d * 3)), a = Math.min(1, u * 5, (1 - u) * 5) * .85, w = b.w, hh = w * im.naturalHeight / im.naturalWidth;
+        cx.save(); cx.translate(x, y); cx.rotate(Math.sin(u * 8 + b.d) * .25 + (b.dir > 0 ? .15 : -.15)); cx.scale(b.dir * flap, 1);
+        cx.globalAlpha = a; cx.drawImage(im, -w / 2, -hh / 2, w, hh);
+        // a little silver glint trails each one
+        cx.restore(); if (readyT && SPARKS.length < 300 && Math.random() < .25) SPARKS.push({ x, y, vx: -b.dir * (.2 + Math.random() * .4), vy: .2 + Math.random() * .3, l: .8 }); }
       cx.globalAlpha = 1; cx.restore(); cx.save(); }
     cx.restore();
     cx.globalCompositeOperation = 'source-over';
