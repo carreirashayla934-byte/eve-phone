@@ -133,13 +133,14 @@ export async function recall(charId, query) {
 }
 
 // compress older raw messages into a summary + distill candidates. Returns number summarized.
-export async function maybeSummarize(char, userName, onStatus) {
+export async function maybeSummarize(char, userName, onStatus, { force = false } = {}) {
   const c = await cfg();
   const msgs = (await byIndex('messages', 'charId', char.id)).sort((a, b) => a.at - b.at);
   const raw = msgs.filter(m => !m.summarized && !m.system);
-  if (raw.length < c.summarizeAfter) return 0;
-  const chunk = raw.slice(0, raw.length - c.keepRaw).slice(0, c.chunk * 2);
-  if (chunk.length < 6) return 0;
+  if (!force && raw.length < c.summarizeAfter) return 0;
+  // manual run: everything not yet summarized except the newest 6 lines
+  const chunk = force ? raw.slice(0, Math.max(0, raw.length - 6)).slice(0, c.chunk * 4) : raw.slice(0, raw.length - c.keepRaw).slice(0, c.chunk * 2);
+  if (chunk.length < (force ? 4 : 6)) return 0;
   const p = await profileFor('summary');
   if (!p) return 0;
   onStatus && onStatus('正在整理旧对话…');
@@ -178,4 +179,30 @@ export async function searchChats(charId, query, { n = 6, before = Infinity } = 
 }
 export function chatsText(found, userName, charName) {
   return found.map(f => { const d = new Date(f.at); return `${d.getFullYear()}/${d.getMonth() + 1}/${d.getDate()} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}\n` + f.lines.map(l => `${l.role === 'user' ? userName : charName}：${l.text}`).join('\n'); }).join('\n\n');
+}
+
+// export / import (#9)
+export async function exportFor(char) {
+  const rows = (await byIndex('memories', 'charId', char.id)).sort((a, b) => a.createdAt - b.createdAt);
+  return { app: 'eve-memories', version: 1, char: char.name || '', at: new Date().toISOString(),
+    items: rows.map(({ id, charId, vec, vecText, vecModel, ...r }) => r) };
+}
+export async function importFor(charId, raw, fallbackLayer = 'long') {
+  let items = [];
+  try {
+    const j = JSON.parse(raw);
+    const arr = Array.isArray(j) ? j : j.items || j.memories || [];
+    items = arr.map(x => typeof x === 'string' ? { text: x } : { ...x, text: x.text || x.content || x.memory || '' });
+  } catch {
+    items = raw.split(/\n+/).map(t => t.replace(/^[\s·•\-*\d.、]+/, '').trim()).filter(t => t.length > 1).map(text => ({ text }));
+  }
+  let n = 0;
+  for (const it of items) {
+    const { text, layer, ...rest } = it; if (!String(text || '').trim()) continue;
+    const L = LAYERS[layer] ? layer : fallbackLayer;
+    const before = (await list(charId, L)).length;
+    await add(charId, L, String(text), { from: '导入', ...rest });
+    if ((await list(charId, L)).length > before) n++;
+  }
+  return n;
 }
