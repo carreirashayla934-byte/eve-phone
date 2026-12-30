@@ -123,7 +123,8 @@ async function playUrl(url, key) {
   const C = window.AudioContext || window.webkitAudioContext; const vol = (cfg.vol ?? 70) / 100;
   if (C) {
     try {
-      ctx = ctx || new C(); if (ctx.state !== 'running') await ctx.resume();
+      ctx = ctx || new C(); if (ctx.state !== 'running') await Promise.race([ctx.resume(), new Promise(r => setTimeout(r, 300))]);
+      if (ctx.state !== 'running') throw new Error('suspended');
       let buf = cache.get(key);
       if (!buf) { const ab = await (await fetch(url)).arrayBuffer(); buf = await new Promise((r, j) => ctx.decodeAudioData(ab, r, j)); cache.set(key, buf); }
       const s = ctx.createBufferSource(), g = ctx.createGain(); g.gain.value = vol; s.buffer = buf; s.connect(g); g.connect(ctx.destination); s.start(); return;
@@ -141,5 +142,13 @@ export async function uploadSound(k, file) { const id = await saveBlob(file); cf
 window.eveBeep = beep;
 // iPhone silent switch mutes web audio unless the page asks for playback
 try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch {}
-// iOS needs a gesture before audio plays: unlock on the first touch
-addEventListener('pointerdown', () => { try { const C = window.AudioContext || window.webkitAudioContext; if (C) { ctx = ctx || new C(); ctx.resume(); } } catch {} }, { once: true, capture: true });
+// iOS needs a gesture before audio plays, and suspends/interrupts the context every time the app goes to the background:
+// re-unlock on every touch while it isn't running, and start a fresh context after coming back (an 'interrupted' one often never resumes)
+let stale = false;
+const unlock = () => { try { const C = window.AudioContext || window.webkitAudioContext; if (!C) return;
+  if (ctx && (stale || ctx.state === 'closed')) { try { ctx.close(); } catch {} ctx = null; cache.clear(); }
+  stale = false; ctx = ctx || new C(); if (ctx.state !== 'running') ctx.resume();
+  const b = ctx.createBuffer(1, 1, 22050), s = ctx.createBufferSource(); s.buffer = b; s.connect(ctx.destination); s.start(0); } catch {} };
+for (const ev of ['pointerdown', 'touchend', 'keydown']) addEventListener(ev, () => { if (!ctx || stale || ctx.state !== 'running') unlock(); }, { capture: true, passive: true });
+document.addEventListener('visibilitychange', () => { if (document.hidden) return; if (ctx && ctx.state !== 'running') stale = true; try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch {} });
+addEventListener('pageshow', () => { if (ctx && ctx.state !== 'running') stale = true; });
