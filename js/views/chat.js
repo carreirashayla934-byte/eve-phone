@@ -297,6 +297,8 @@ const Chat = {
       const me = m.role === 'user';
       const n = h('div.sysn', { 'data-id': m.id }, me ? '你撤回了一条消息' : `${c.remark || c.name} 撤回了一条消息`);
       if (me && m.recalled && Date.now() - m.at < 10 * 60000) n.append(h('span.acts', {}, h('button', { onclick: () => { ta.value = m.recalled; ta.dispatchEvent(new Event('input')); ta.focus(); } }, '重新编辑')));
+      if (m.recalled) { const peek = h('div.rc-peek', {}, String(m.recalled).split('|')[0]); peek.hidden = true;
+        n.append(h('span.acts', {}, h('button', { onclick: e => { peek.hidden = !peek.hidden; e.currentTarget.textContent = peek.hidden ? '查看' : '收起'; } }, '查看')), peek); }
       return n;
     }
     async function recall(m) {
@@ -629,6 +631,9 @@ const Chat = {
         if (c.timeSense !== false) prompt.splice(Math.max(0, prompt.length - 1), 0, { role: 'system', content: timeNote() });
         if (c.innerVoice !== false) { const st = c.state || { aff: 30, anx: 10, pos: 10, des: 10 };
           prompt.push({ role: 'system', content: `（每次回复的最后另起一行输出状态块，它不是消息，不要用代码块包裹：\n<状态>\n好感度: 0-100整数\n焦虑值: 0-100整数\n占有欲: 0-100整数\n性欲值: 0-100整数\n表层情绪: 表现出来的情绪，两三个词\n深层情绪: 心里真正的情绪，两三个词\n内心独白: 此刻没说出口的心里话，20-60字，第一人称\n</状态>\n数值在上一轮的基础上变化：普通闲聊 ±1~5；有分量的互动（关心、冷落、吃醋、坦白、冒犯、亲密）±6~15。上一轮：好感${st.aff} 焦虑${st.anx} 占有${st.pos} 性欲${st.des}。）` }); }
+        { const you = mask.name && mask.name !== '你' ? mask.name : '对方';
+          prompt.push({ role: 'system', content: `（视角铁律：你只是${c.name}，只写${c.name}自己发出的消息。绝对不要替${you}说话、不要写${you}的回复或台词、不要模仿${you}的口吻（比如用${you}对你的称呼来叫你自己），也不要替${you}做决定。${you}还没回复时，就以${c.name}的身份继续或者安静等待。）` }); }
+        if (!input) prompt.push({ role: 'user', content: `（${mask.name && mask.name !== '你' ? mask.name : '对方'}这会儿还没回复。你是${c.name}，如果想主动说点什么就发，不想就只输出状态块。）` });
         if (scene === 'chat') prompt.push({ role: 'system', content: '（现在是线上：你们隔着手机在发消息，你看不到对方，对方也看不到你。只输出要发出去的文字消息本身。严禁出现任何括号里的动作、神态、旁白或场景描写，不要写（）、()、【】或*…*，哪怕之前见面时这样写过。偶尔（很少）发出一句话又后悔，可以单独一行写 [撤回] 那句话，它会发出去几秒后被你撤回。想的时候也可以单独一行发：[红包] 金额|祝福、[亲属卡] 每月额度|备注、[位置] 地点|详细地址、[分享音乐] 歌名|歌手；对方给你的红包或亲属卡你想收，就单独一行写 [收下]。都按需、很少用。）' });
         const bi = await kvGet('bilingual', { on: false, lang: '英语' });
         if (bi.on && scene === 'chat') prompt.push({ role: 'system', content: `（双语模式：每条消息都写成「${bi.lang}原文 // 中文翻译」，特殊行除外。）` });
@@ -700,7 +705,11 @@ const Chat = {
     async function handleSpecial(line) {
       const sq = line.match(/^\[翻记录\]\s*(.+)$/);
       if (sq) { if (!searchQ) { searchQ = sq[1].trim().slice(0, 30); const m = await addMessage({ charId: c.id, role: 'system', kind: 'sys', system: true, content: '他翻了翻以前的聊天' }); list.push(m); msgs.lastElementChild.before(sysNote(m)); } return null; }
-      const rc = line.match(/^\[撤回\]\s*(.+)$/); if (rc) return { content: rc[1], recallLater: true };
+      const rc = line.match(/^\[撤回\]\s*(.*)$/); if (rc) { const t = rc[1].trim();
+        if (t) return { content: t, recallLater: true };
+        const last = [...list].reverse().find(x => x.role === 'assistant' && x.kind !== 'recall' && !x.system); if (last && Date.now() - last.at < 5 * 60000) setTimeout(() => recall(last).catch(() => {}), 1200);
+        return null; }
+      if (/^\[[^\]]{1,6}\]\s*$/.test(line)) return null;
       const cd = line.match(/^\[(红包|亲属卡|位置|分享音乐)\]\s*(.+)$/); if (cd) return { content: cd[2].includes('|') ? cd[2] : cd[2] + '|', kind: CARD_TAG[cd[1]] };
       if (/^\[收下\]/.test(line)) { const t = [...list].reverse().find(x => x.role === 'user' && (x.kind === 'hongbao' || x.kind === 'kin') && !x.opened);
         if (t) { t.opened = true; await updateMessage(t); const n = await addMessage({ charId: c.id, role: 'system', kind: 'sys', system: true, content: `${c.remark || c.name}${t.kind === 'hongbao' ? '领取了你的红包' : '收下了你的亲属卡'}` }); list.push(n); const old = msgs.querySelector(`[data-id="${t.id}"]`); if (old) { const nn = await node(t, null); old.replaceWith(...[...nn.childNodes].filter(x => x.classList?.contains('m'))); } msgs.lastElementChild.before(sysNote(n)); }
