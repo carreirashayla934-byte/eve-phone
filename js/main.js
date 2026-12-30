@@ -20,7 +20,7 @@ const TABS = [
 ];
 const START = 2;
 
-const VERSION = 'v105';
+const VERSION = 'v106';
 async function boot() {
   const splash = runSplash();
   const upd = watchUpdates(splash);
@@ -215,9 +215,9 @@ function runSplash() {
     BURST = pts; burstT = performance.now();
   }
   function sampleCrescent() {
-    const im = IMG.crescent, c = document.createElement('canvas'); c.width = 225; c.height = 210; const g = c.getContext('2d'); g.drawImage(im, 0, 0, 225, 210);
-    const d = g.getImageData(0, 0, 225, 210).data, pts = [];
-    for (let y = 0; y < 210; y += 2) for (let x = 0; x < 225; x += 2) { const a = d[(y * 225 + x) * 4 + 3]; if (a > 90 && Math.random() < .55) pts.push({ x: x * 4, y: y * 4, a0: Math.random() * Math.PI * 2, r0: .6 + Math.random() * .9, dl: Math.random() * .9, s: Math.random() }); }
+    const im = IMG.crescent, c = document.createElement('canvas'); c.width = 225; c.height = 215; const g = c.getContext('2d'); g.drawImage(im, 0, 0, 225, 215);
+    const d = g.getImageData(0, 0, 225, 215).data, pts = [];
+    for (let y = 0; y < 215; y += 2) for (let x = 0; x < 225; x += 2) { const a = d[(y * 225 + x) * 4 + 3]; if (a > 90 && Math.random() < .55) pts.push({ x: x * 4, y: y * 4, a0: Math.random() * Math.PI * 2, r0: .6 + Math.random() * .9, dl: Math.random() * .9, s: Math.random() }); }
     DUSTP = pts;
   }
   const BIRDS = [[247, 17, 99, 213], [61, 33, 78, 53], [10, 134, 98, 180], [208, 241, 73, 57]];
@@ -269,8 +269,8 @@ function runSplash() {
     // the hanging sky across the top, lowered in from above and drifting slowly
     if (ok(IMG.sky)) { const kw = W * 1.15, k = eo((t - 1) / 2.4); put(IMG.sky, -W * .075 + Math.sin(t * .25) * 6, -kw * .2 * (1 - k) - kw * .05, kw, .6 * k); }
     // moon: the ring with its planets fades in whole and keeps turning; the crescent stays upright
-    const mw = Math.min(W * .94, H * .5), mx = W / 2 - mw / 2, my = H * .4 - mw * .467, ms = mw / 900;
-    if (ok(IMG.ring)) { const k = eo((t - 1.6) / 2.4); if (k > 0) { const rx = mx + 445 * ms, ry = my + 424 * ms, sc = .86 + .14 * k;
+    const mw = Math.min(W * .94, H * .5), mx = W / 2 - mw / 2, my = H * .4 - mw * .498, ms = mw / 900;
+    if (ok(IMG.ring)) { const k = eo((t - 1.6) / 2.4); if (k > 0) { const rx = mx + 447 * ms, ry = my + 448 * ms, sc = .86 + .14 * k;
       cx.save(); cx.translate(rx, ry); cx.rotate(t * .05 + (1 - k) * -.9); cx.scale(sc, sc); cx.translate(-rx, -ry); put(IMG.ring, mx, my, mw, k); cx.restore(); } }
     if (ok(IMG.crescent) && !DUSTP) { dustT = Math.max(0, t - 1); try { sampleCrescent(); } catch { DUSTP = []; } }
     if (DUSTP && DUSTP.length) { const ck = eo((t - dustT - 3.2) / 1.6);
@@ -280,11 +280,11 @@ function runSplash() {
           const x = sx + (tx - sx) * u, y = sy + (ty - sy) * u; cx.globalAlpha = (.25 + .6 * u) * (1 - ck) * clamp((t - dustT - .2) / .8);
           const z = q.s > .9 ? 2.4 : 1.5; cx.fillRect(x - z / 2, y - z / 2, z, z); }
         cx.globalAlpha = 1; } }
-    if (ok(IMG.crescent) && DUSTP) { const k = eo((t - dustT - 3) / 1.8); if (k > 0) { const ccx = mx + 419 * ms, ccy = my + 424 * ms, sc = (.94 + .06 * k) * (1 + Math.sin(t * .8) * .006);
+    if (ok(IMG.crescent) && DUSTP) { const k = eo((t - dustT - 3) / 1.8); if (k > 0) { const ccx = mx + 447 * ms, ccy = my + 448 * ms, sc = (.94 + .06 * k) * (1 + Math.sin(t * .8) * .006);
       cx.save(); cx.translate(ccx, ccy); cx.scale(sc, sc); cx.translate(-ccx, -ccy); put(IMG.crescent, mx, my, mw, k); cx.restore(); } }
     // a ring of light draws itself once around the moon, starting from the bottom; then evenly spaced glints chase round it in turn
     { const T0 = 1.3, LAP = 2.4, kl = clamp((t - T0) / LAP), k = kl * kl * (3 - 2 * kl), settle = .45 + .55 * (1 - eo((t - T0 - LAP - 1.5) / 2)); if (t > T0) {
-      const hx = W / 2, hy = H * .4, rx = Math.min(mw * .5, W * .47), ry = rx * .95, a0 = Math.PI / 2, sweep = Math.PI * 2 * k, a = settle;
+      const hx = W / 2, hy = H * .4, rx = Math.min(mw * .5, W * .47), ry = rx, a0 = Math.PI / 2, sweep = Math.PI * 2 * k, a = settle;
       cx.save(); cx.translate(hx, hy);
       const arc = (lw, col, blur, sc) => { cx.shadowColor = sc; cx.shadowBlur = blur; cx.strokeStyle = col; cx.lineWidth = lw; cx.beginPath(); cx.ellipse(0, 0, rx, ry, 0, a0, a0 + sweep); cx.stroke(); };
       arc(3.2, `rgba(150,150,160,${.35 * a})`, 8, 'rgba(30,30,40,.35)');

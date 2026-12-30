@@ -5,7 +5,7 @@ export const DEFAULTS = { refract: 26, tint: 0, blur: 0, edge: 25, shine: 13, wo
 const MAX = 24;
 const P = { ...DEFAULTS };
 let bgc, bx, glc, gl, prog, tex, U = {}, W = 0, H = 0, DPR = 1, wallImg = null, dirty = true, ok = false;
-const rectArr = new Float32Array(MAX * 4), radArr = new Float32Array(MAX), bendArr = new Float32Array(MAX), rotArr = new Float32Array(MAX), whiteArr = new Float32Array(MAX);
+const rectArr = new Float32Array(MAX * 4), radArr = new Float32Array(MAX), bendArr = new Float32Array(MAX), rotArr = new Float32Array(MAX), whiteArr = new Float32Array(MAX), rimArr = new Float32Array(MAX);
 
 export function setParams(p) { Object.assign(P, p); }
 export function params() { return { ...P }; }
@@ -80,7 +80,7 @@ function drawBgInner() {
 const VS = `attribute vec2 a;void main(){gl_Position=vec4(a,0.,1.);}`;
 const FS = `precision highp float;
 uniform sampler2D uBg;uniform vec2 uRes;uniform float uDpr,uT;
-uniform vec4 uRect[${MAX}];uniform float uRad[${MAX}];uniform float uBend[${MAX}];uniform float uRot[${MAX}];uniform float uWhite[${MAX}];uniform int uN;
+uniform vec4 uRect[${MAX}];uniform float uRad[${MAX}];uniform float uBend[${MAX}];uniform float uRot[${MAX}];uniform float uWhite[${MAX}];uniform float uRimAll[${MAX}];uniform int uN;
 uniform float uRefract,uTint,uBlur,uEdge,uShine,uWobble;
 float roundBox0(vec2 p,vec2 b,float r){vec2 q=abs(p)-b+r;return length(max(q,0.))+min(max(q.x,q.y),0.)-r;}
 float K=0.;
@@ -113,7 +113,7 @@ void main(){
   float wide=exp(-pow(bd/(uDpr*(2.+uEdge*.12)),2.))*.35;
   float upperLeft=exp(-pow((ang+2.38)/.60,2.));
   float lowerRight=exp(-pow((ang-.76)/.62,2.));
-  float edgeGlint=(hairline+wide)*(upperLeft*.66+lowerRight*.48)*(uShine/13.);
+  float edgeGlint=(hairline+wide)*(upperLeft*.66+lowerRight*.48+uRimAll[i]*(.34+.22*clamp(-n.y,0.,1.)))*(uShine/13.);
   g=mix(g,vec3(1.),clamp(edgeGlint,0.,.76));
   float rimLine=exp(-pow((bd/uDpr-.5)/.7,2.));
   g*=1.-rimLine*.10*(.4+.6*clamp(n.y,0.,1.))*(1.-upperLeft);
@@ -136,7 +136,7 @@ function collect() {
     if (rot) { const w = el.offsetWidth, hh = el.offsetHeight, cx = r.left + r.width / 2, cy = r.top + r.height / 2; rectArr.set([(cx - w / 2) * DPR, (cy - hh / 2) * DPR, w * DPR, hh * DPR], n * 4); }
     else rectArr.set([r.left * DPR, r.top * DPR, r.width * DPR, r.height * DPR], n * 4);
     rotArr[n] = rot;
-    radArr[n] = (parseFloat(st.borderTopLeftRadius) || 0) * DPR; bendArr[n] = (+el.dataset.bend || 0) * DPR; whiteArr[n] = +st.getPropertyValue('--gl-white') || 0; n++;
+    radArr[n] = (parseFloat(st.borderTopLeftRadius) || 0) * DPR; bendArr[n] = (+el.dataset.bend || 0) * DPR; whiteArr[n] = +st.getPropertyValue('--gl-white') || 0; rimArr[n] = +st.getPropertyValue('--gl-rim') || 0; n++;
   }
   return n;
 }
@@ -153,7 +153,7 @@ function frame() {
     const n = collect();
     gl.viewport(0, 0, glc.width, glc.height);
     gl.uniform1i(U.uBg, 0); gl.uniform2f(U.uRes, glc.width, glc.height); gl.uniform1f(U.uDpr, DPR); gl.uniform1f(U.uT, (performance.now() - t0) / 1000);
-    gl.uniform4fv(U.uRect, rectArr); gl.uniform1fv(U.uRad, radArr); gl.uniform1fv(U.uBend, bendArr); gl.uniform1fv(U.uRot, rotArr); gl.uniform1fv(U.uWhite, whiteArr); gl.uniform1i(U.uN, n);
+    gl.uniform4fv(U.uRect, rectArr); gl.uniform1fv(U.uRad, radArr); gl.uniform1fv(U.uBend, bendArr); gl.uniform1fv(U.uRot, rotArr); gl.uniform1fv(U.uWhite, whiteArr); gl.uniform1fv(U.uRimAll, rimArr); gl.uniform1i(U.uN, n);
     gl.uniform1f(U.uRefract, P.refract); gl.uniform1f(U.uTint, P.tint); gl.uniform1f(U.uBlur, P.blur);
     gl.uniform1f(U.uEdge, P.edge); gl.uniform1f(U.uShine, P.shine); gl.uniform1f(U.uWobble, P.wobble);
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
@@ -166,7 +166,7 @@ function setupGL() {
   prog = gl.createProgram(); gl.attachShader(prog, sh(gl.VERTEX_SHADER, VS)); gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, FS)); gl.linkProgram(prog); gl.useProgram(prog);
   const buf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, buf); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
   const a = gl.getAttribLocation(prog, 'a'); gl.enableVertexAttribArray(a); gl.vertexAttribPointer(a, 2, gl.FLOAT, false, 0, 0);
-  ['uBg', 'uRes', 'uDpr', 'uT', 'uRect', 'uRad', 'uBend', 'uRot', 'uWhite', 'uN', 'uRefract', 'uTint', 'uBlur', 'uEdge', 'uShine', 'uWobble'].forEach(k => U[k] = gl.getUniformLocation(prog, k));
+  ['uBg', 'uRes', 'uDpr', 'uT', 'uRect', 'uRad', 'uBend', 'uRot', 'uWhite', 'uRimAll', 'uN', 'uRefract', 'uTint', 'uBlur', 'uEdge', 'uShine', 'uWobble'].forEach(k => U[k] = gl.getUniformLocation(prog, k));
   tex = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, tex);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
