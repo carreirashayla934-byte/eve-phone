@@ -46,7 +46,12 @@ const uid = () => 'h' + Date.now().toString(36) + Math.random().toString(36).sli
 export default {
   id: 'persona', title: '人设', sub: 'home',
   render(el, p, { head, entry, page }) {
-    const grid = h('div.ph'); el.append(grid);
+    // home pages: swipe left/right; a page holds ROWS rows, a new page opens when one fills up (user 2026-12-30)
+    const grid = h('div.ph-pages'), dots = h('div.ph-dots'); el.append(grid, dots);
+    let ROWS = 6, grids = [];
+    const calcRows = () => { const cell = Math.floor((Math.min(innerWidth, 520) - 24 - 12 - 30) / 4); ROWS = Math.max(4, Math.floor((innerHeight - 230 + 16) / (cell + 16))); };
+    calcRows();
+    grid.addEventListener('scroll', () => { const i = Math.round(grid.scrollLeft / Math.max(1, grid.clientWidth)); [...dots.children].forEach((d, k) => d.classList.toggle('on', k === i)); }, { passive: true });
     let items = [], editing = false, c = null, data = {};
     const bar = h('div.ph-edit', {},
       h('button.ph-eb', { onclick: () => openAdd() }, icon('plus', 18), '小组件'),
@@ -152,20 +157,21 @@ export default {
     // free placement on a 4-column grid: app 1×1, square 2×2, wide 4×2; empty cells allowed
     const dim = it => it.app ? [1, 1] : ({ wide: [4, 2], big: [4, 3] }[it.sz || CATALOG[it.t]?.size] || [2, 2]);
     const hits = (a, ax, ay, b) => { const [aw, ah] = dim(a), [bw, bh] = dim(b); return ax < b.x + bw && ax + aw > b.x && ay < b.y + bh && ay + ah > b.y; };
-    const fits = (it, x, y, skip) => { const [w] = dim(it); return x >= 0 && y >= 0 && x + w <= 4 && !items.some(o => o !== it && o !== skip && o.x != null && hits(it, x, y, o)); };
-    function place(it) { for (let y = 0; y < 200; y++) for (let x = 0; x < 4; x++) if (fits(it, x, y)) { it.x = x; it.y = y; return; } }
-    function layout() { const need = items.filter(o => o.x == null); need.forEach(o => { delete o.x; }); for (const o of items) if (o.x == null) place(o); }
+    const fits = (it, x, y, skip, pg = it.pg || 0) => { const [w, hh] = dim(it); return x >= 0 && y >= 0 && x + w <= 4 && y + hh <= ROWS && !items.some(o => o !== it && o !== skip && o.x != null && (o.pg || 0) === pg && hits(it, x, y, o)); };
+    function place(it) { for (let pg = 0; pg < 40; pg++) for (let y = 0; y < ROWS; y++) for (let x = 0; x < 4; x++) if (fits(it, x, y, null, pg)) { it.pg = pg; it.x = x; it.y = y; return; } }
+    function layout() { for (const o of items) if (o.x != null && o.y + dim(o)[1] > ROWS) o.x = null; for (const o of items) if (o.x == null) place(o); }
     function paint() {
       layout();
-      const rows = Math.max(0, ...items.map(o => o.y + dim(o)[1]));
-      grid.style.gridTemplateRows = `repeat(${rows + (editing ? 3 : 0)}, var(--cell))`;
-      grid.replaceChildren(...items.map(tile).filter(Boolean)); grid.classList.toggle('editing', editing);
+      const n = Math.max(1, ...items.map(o => (o.pg || 0) + 1)) + (editing ? 1 : 0);
+      grids = Array.from({ length: n }, (_, k) => h('div.ph', { 'data-pg': k, style: { gridTemplateRows: `repeat(${ROWS}, var(--cell))` } }, ...items.filter(o => (o.pg || 0) === k).map(tile).filter(Boolean)));
+      grid.replaceChildren(...grids); grid.classList.toggle('editing', editing);
+      dots.replaceChildren(...(n > 1 ? grids.map((_, k) => h('i', { class: k === Math.round(grid.scrollLeft / Math.max(1, grid.clientWidth)) ? 'on' : '' })) : []));
     }
-    new ResizeObserver(() => grid.style.setProperty('--cell', Math.floor((grid.clientWidth - 12 - 3 * 10) / 4) + 'px')).observe(grid);
+    new ResizeObserver(() => { grid.style.setProperty('--cell', Math.floor((grid.clientWidth - 12 - 3 * 10) / 4) + 'px'); const r = ROWS; calcRows(); if (r !== ROWS && items.length) paint(); }).observe(grid);
     const save = () => kvSet(KEY, items.map(({ _bg, _ph, _who, _av, _fp, ...r }) => r));
 
     // long-press → wiggle + pick up; drag follows the finger; drop onto another tile = take its place
-    let dragEl = null;
+    let dragEl = null, flipT = 0;
     function bindDrag(cell) {
       let timer = null, sx = 0, sy = 0, gx = 0, gy = 0, moved = false;
       const cancel = () => { clearTimeout(timer); timer = null; };
@@ -180,18 +186,24 @@ export default {
         if (dragEl !== cell) return;
         cell.style.transform = ''; const r = cell.getBoundingClientRect();
         cell.style.transform = `translate(${e.clientX - gx - r.left}px,${e.clientY - gy - r.top}px) scale(1.06)`;
+        // hold at a screen edge to flip to the neighbouring page
+        const edge = e.clientX < 26 ? -1 : e.clientX > innerWidth - 26 ? 1 : 0;
+        if (edge && !flipT) flipT = setTimeout(() => { flipT = 0; if (dragEl !== cell) return; if (edge > 0 && Math.round(grid.scrollLeft / grid.clientWidth) >= grids.length - 1) { grids.push(h('div.ph', { 'data-pg': grids.length, style: { gridTemplateRows: `repeat(${ROWS}, var(--cell))` } })); grid.append(grids[grids.length - 1]); } grid.scrollBy({ left: edge * grid.clientWidth, behavior: 'smooth' }); }, 520);
+        if (!edge && flipT) { clearTimeout(flipT); flipT = 0; }
       });
       const up = e => {
         cancel(); if (dragEl !== cell) return;
         dragEl = null; cell.classList.remove('drag'); cell.style.transform = '';
         if (!moved) return;
-        const it = items.find(x => x.id === cell.dataset.id); const g = grid.getBoundingClientRect(); const step = (g.width - 12) / 4 + 2.5;
+        clearTimeout(flipT); flipT = 0;
+        const it = items.find(x => x.id === cell.dataset.id); const pg = Math.round(grid.scrollLeft / Math.max(1, grid.clientWidth));
+        const gEl = grids[pg] || grids[0]; const g = gEl.getBoundingClientRect(); const step = (g.width - 12) / 4 + 2.5, cellPx = parseFloat(getComputedStyle(grid).getPropertyValue('--cell')) || step, stepY = cellPx + 16;
         const [w, hh2] = dim(it); const left = e.clientX - gx - g.left - 6, top = e.clientY - gy - g.top;
-        const nx = Math.max(0, Math.min(4 - w, Math.round(left / step))), ny = Math.max(0, Math.round(top / step));
-        if (fits(it, nx, ny)) { it.x = nx; it.y = ny; }
+        const nx = Math.max(0, Math.min(4 - w, Math.round(left / step))), ny = Math.max(0, Math.min(ROWS - hh2, Math.round(top / stepY)));
+        if (fits(it, nx, ny, null, pg)) { it.pg = pg; it.x = nx; it.y = ny; }
         else { // swap with one same-size item sitting exactly there
-          const o = items.find(o => o !== it && o.x === nx && o.y === ny && dim(o)[0] === w && dim(o)[1] === hh2);
-          if (o) { o.x = it.x; o.y = it.y; it.x = nx; it.y = ny; }
+          const o = items.find(o => o !== it && (o.pg || 0) === pg && o.x === nx && o.y === ny && dim(o)[0] === w && dim(o)[1] === hh2);
+          if (o) { o.x = it.x; o.y = it.y; o.pg = it.pg || 0; it.pg = pg; it.x = nx; it.y = ny; }
         }
         save(); paint();
       };
@@ -200,8 +212,8 @@ export default {
       cell.addEventListener('contextmenu', e => e.preventDefault());
       cell.addEventListener('click', e => { if (moved) { e.stopPropagation(); moved = false; } }, true);
     }
-    function startEdit() { if (editing) return; editing = true; grid.classList.add('editing'); bar.classList.add('show'); }
-    function stopEdit() { editing = false; grid.classList.remove('editing'); bar.classList.remove('show'); }
+    function startEdit() { if (editing) return; editing = true; grid.classList.add('editing'); bar.classList.add('show'); const keep = grid.scrollLeft; requestAnimationFrame(() => { if (!dragEl) { paint(); grid.scrollLeft = keep; } else { const k = grids.length; grids.push(h('div.ph', { 'data-pg': k, style: { gridTemplateRows: `repeat(${ROWS}, var(--cell))` } })); grid.append(grids[k]); } }); }
+    function stopEdit() { editing = false; grid.classList.remove('editing'); bar.classList.remove('show'); const keep = grid.scrollLeft; paint(); grid.scrollLeft = Math.min(keep, (grids.length - 1) * grid.clientWidth); }
 
     // 添加小组件: iOS-style gallery (after lover) — dark sheet, search, live previews, tap to drop it on the home
     function openAdd() {
@@ -231,7 +243,7 @@ export default {
       function pick(btn, add) {
         if (closing) return; btn.classList.add('picked'); try { navigator.vibrate?.(8); } catch {}
         const it = add(); save(); window.eveBeep?.('widgetAdd');
-        setTimeout(() => close(() => { paint(); const el2 = grid.querySelector(`[data-id="${it.id}"]`); el2 && el2.classList.add('fresh'); if (EDITABLE[it.t]) setTimeout(() => editItem0(it), 380); }), 260);
+        setTimeout(() => close(() => { paint(); const el2 = grid.querySelector(`[data-id="${it.id}"]`); el2 && el2.classList.add('fresh'); el2 && grid.scrollTo({ left: (it.pg || 0) * grid.clientWidth, behavior: 'smooth' }); if (EDITABLE[it.t]) setTimeout(() => editItem0(it), 380); }), 260);
       }
       // drag the top (or the list when scrolled to top) down to dismiss
       const top = sh.querySelector('.gal-top'), body = sh.querySelector('.gal-body'); let d = null;

@@ -486,9 +486,9 @@ input,textarea,[contenteditable]{-webkit-user-select:text;user-select:text;-webk
 .ph-bub p{margin:0;font-family:var(--serif);font-size:16px;line-height:1.5;letter-spacing:.5px;display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}
 .ph-x{position:absolute;left:-6px;top:-6px;z-index:3;width:24px;height:24px;border-radius:50%;background:rgba(40,40,44,.78);color:#fff;display:none;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
 .ph-x svg.i{stroke:#fff}
-.ph.editing .ph-x{display:flex}
-.ph.editing .ph-cell:not(.drag){animation:ph-wig .22s ease-in-out infinite alternate}
-.ph.editing .ph-cell:nth-child(2n):not(.drag){animation-delay:-.11s}
+.ph-pages.editing .ph-x{display:flex}
+.ph-pages.editing .ph-cell:not(.drag){animation:ph-wig .22s ease-in-out infinite alternate}
+.ph-pages.editing .ph-cell:nth-child(2n):not(.drag){animation-delay:-.11s}
 @keyframes ph-wig{from{transform:rotate(-1.4deg)}to{transform:rotate(1.4deg)}}
 .ph-cell.drag{z-index:30;opacity:.94;transition:none;filter:drop-shadow(0 14px 24px rgba(0,0,0,.18))}
 .ph-edit{position:fixed;left:50%;top:calc(var(--safe-t) + 10px);z-index:12;display:flex;gap:8px;transform:translate(-50%,-160%);opacity:0;transition:transform .4s cubic-bezier(.32,.72,0,1),opacity .25s;pointer-events:none}
@@ -605,7 +605,7 @@ svg.i.di{stroke-width:1.8}
 .ph-cell{min-height:0}
 .ph-cell.sq .ph-w,.ph-cell.wide .ph-w{height:100%;box-sizing:border-box;overflow:hidden}
 .ph-cell.app{align-items:center}
-.ph.editing{transition:padding .3s}
+.ph-pages.editing{transition:padding .3s}
 /* update pill */
 .upd-pill{position:fixed;left:50%;top:calc(var(--safe-t) + 10px);z-index:60;transform:translate(-50%,-180%);display:flex;flex-direction:column;gap:6px;padding:9px 18px 10px;border-radius:999px;font-size:12px;letter-spacing:.5px;color:var(--ink);transition:transform .45s cubic-bezier(.32,.72,0,1)}
 .upd-pill.show{transform:translate(-50%,0)}
@@ -922,12 +922,12 @@ svg.i.di{stroke-width:1.8}
 .dos-photo>*{width:100%!important;height:100%!important;border-radius:0!important;font-size:34px}
 .dos-photo img{width:100%;height:100%;object-fit:cover}
 .dos-id{flex:1;min-width:0;text-align:right;padding-bottom:4px}
-.dos-id small{display:block;font:500 11px/1 var(--en);letter-spacing:3px;color:var(--ink-3)}
+.dos-id small{display:block;font:500 11px/1 ui-monospace,"SF Mono",Menlo,monospace;letter-spacing:3px;color:var(--ink-3)}
 .dos-name{display:block;margin-top:10px;font:600 38px/1.08 var(--serif);letter-spacing:4px;color:var(--ink);word-break:break-all}
 .dos-en{display:block;font:400 22px/1.1 var(--script);color:var(--ink-3);font-style:normal;margin-top:2px}
 .dos-rule{display:block;height:0;border-top:1px dashed rgba(0,0,0,.18);margin:18px 0 12px}
 .dos-row{display:grid;grid-template-columns:72px 1fr;gap:10px;padding:6px 0;font-size:14px;line-height:1.6;color:var(--ink-2)}
-.dos-row small{font:500 10.5px/2 var(--en);letter-spacing:2.4px;color:var(--ink-3)}
+.dos-row small{font:500 10.5px/2 ui-monospace,"SF Mono",Menlo,monospace;letter-spacing:2.4px;color:var(--ink-3)}
 .dos-row span{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
 .dos-card{padding:16px 16px 6px;margin-top:14px}
 .dos-ct{display:flex;align-items:baseline;justify-content:space-between;gap:10px;padding:0 2px 10px;border-bottom:1px solid rgba(0,0,0,.06);margin-bottom:4px}
@@ -944,3 +944,10 @@ textarea.dos-in{min-height:46px}
 .dos-btns{display:flex;gap:10px;margin-top:12px}
 .dos-btns .btn{flex:1}
 .dos-del{display:block;width:100%;margin-top:18px}
+/* home pages: horizontal swipe, snap per page, dots */
+.ph-pages{display:flex;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;-webkit-overflow-scrolling:touch;scrollbar-width:none;overscroll-behavior-x:contain}
+.ph-pages::-webkit-scrollbar{display:none}
+.ph-pages>.ph{flex:0 0 100%;box-sizing:border-box;scroll-snap-align:start;scroll-snap-stop:always}
+.ph-dots{display:flex;justify-content:center;gap:7px;margin:10px 0 0;min-height:6px}
+.ph-dots i{width:6px;height:6px;border-radius:50%;background:rgba(0,0,0,.18);transition:background .25s,transform .25s}
+.ph-dots i.on{background:#111;transform:scale(1.15)}
