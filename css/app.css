@@ -851,3 +851,10 @@ svg.i.di{stroke-width:1.8}
 .vh-r{gap:8px}
 .vh-r>button{flex:none}
 .vh:has(.vh-r>button+button){grid-template-columns:96px 1fr 96px}
+
+/* his weekly schedule (#10) */
+.cal-d em i.sch{width:6px;height:1.5px;border-radius:1px;opacity:.55}
+.cal-row.sch{align-items:flex-start}
+.cal-row.sch time{flex:none;width:40px;white-space:pre-line;font-family:var(--mono,ui-monospace);font-size:10.5px;line-height:1.35;color:var(--ink-3);padding-top:2px}
+.vh-r button.busy svg{animation:calspin 1.2s linear infinite}
+@keyframes calspin{to{transform:rotate(360deg)}}

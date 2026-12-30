@@ -1,7 +1,7 @@
 // Prompt assembly: one shared pipeline for every app (chat / moments / diary).
 // A preset is an ordered list of entries. Marker entries are placeholders filled at build time.
 import { all, get, kvGet, uid } from './db.js';
-import { upcomingText } from './views/calendar.js';
+import { upcomingText, scheduleText } from './views/calendar.js';
 import { recall, catOf } from './memory.js';
 
 export const MARKERS = {
@@ -65,7 +65,7 @@ export async function build({ scene = 'chat', char, history = [], input = '' }) 
     const found = await searchChats(char.id, input, { n: 3, before: oldest || Date.now() - 6 * 36e5 }).catch(() => []);
     if (found.length) past = '【翻到的旧聊天】\n' + chatsText(found, mask.name || '你', char.name);
   }
-  const daysTxt = await upcomingText().catch(() => '');
+  const daysTxt = [await upcomingText().catch(() => ''), await scheduleText(char.id, ctx.userName).catch(() => '')].filter(Boolean).join('\n\n');
 
   const blocks = {
     user_persona: mask.persona ? `【${ctx.userName}的设定】\n${mask.persona}` : '',
