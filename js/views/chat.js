@@ -30,7 +30,7 @@ const Chat = {
     const shown_ = () => !gone && page.isConnected && !page.classList.contains('hidden') && document.visibilityState === 'visible';
     const msgs = h('div.msgs');
     el.append(msgs);
-    const ta = h('textarea', { rows: 1, placeholder: '说点什么…', enterkeyhint: 'send' });
+    const ta = h('textarea', { rows: 1, placeholder: 'iMessage', enterkeyhint: 'send' });
     const send = h('button.send', { 'aria-label': '发送', disabled: true }, icon('send', 20));
     const plus = h('button', { 'aria-label': '更多' }, icon('plus'));
     const tools = h('div.pmenu', {}, h('div.pm-bg'), h('div.pm-list'));

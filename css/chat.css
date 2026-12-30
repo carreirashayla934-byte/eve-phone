@@ -414,13 +414,7 @@ body.chat-full.dock-peek .chat.root-view .composer{padding-bottom:calc(var(--saf
 .cs-seg{display:flex;gap:2px;padding:3px;border-radius:18px;background:rgba(0,0,0,.06);box-shadow:inset 0 1px 2px rgba(0,0,0,.08)}
 .cs-seg button{border:0;background:transparent;height:30px;padding:0 13px;border-radius:15px;font:500 13px/30px inherit;font-family:inherit;color:var(--ink-3);white-space:nowrap;transition:background .2s,color .2s,box-shadow .2s}
 .cs-seg button.on{background:rgba(255,255,255,.92);color:var(--ink);box-shadow:inset 0 1px 0 #fff,0 2px 6px -2px rgba(0,0,0,.25)}
-/* v101 (user): composer bar always white frosted glass so it reads on dark wallpapers */
-.chat.root-view .composer::before{background:linear-gradient(to top,rgba(255,255,255,.55),rgba(255,255,255,.25) 55%,transparent)!important}
-.composer .bar>textarea,.composer .bar>.fld,.composer .bar>button:first-child,.composer .bar::before{
-  background:linear-gradient(180deg,rgba(255,255,255,.92),rgba(246,246,248,.84))!important;
-  -webkit-backdrop-filter:blur(20px) saturate(1.6);backdrop-filter:blur(20px) saturate(1.6);
-  border-color:rgba(255,255,255,.95)!important;box-shadow:inset 0 1px 0 #fff,0 6px 18px -8px rgba(0,0,0,.35),0 0 0 .5px rgba(0,0,0,.06)!important}
-.composer .bar>textarea,.composer .bar>.fld textarea{color:#141416!important;text-shadow:none!important}
-.composer .bar>textarea::placeholder,.composer .bar>.fld textarea::placeholder{color:rgba(20,20,22,.42)!important}
-.composer .bar .vbtn,.composer .bar .send,.composer .bar>button:first-child{color:#141416!important;filter:none!important}
-.chat .composer .bar button,.chat .composer .bar button svg,.chat .composer .bar button svg *{color:#141416!important}.chat .composer .bar button svg{stroke:currentColor}
+/* v102 (user): in chat the nav dock turns white so it reads on dark wallpapers */
+body.chat-full .dock{--gl-white:.82}
+body.chat-full .dock button{color:#2a2a2e}
+body.chat-full .dock{background:linear-gradient(180deg,rgba(255,255,255,.9),rgba(244,244,246,.82))!important;-webkit-backdrop-filter:blur(22px) saturate(1.5);backdrop-filter:blur(22px) saturate(1.5);box-shadow:inset 0 1px 0 #fff,0 10px 28px -10px rgba(0,0,0,.45),0 0 0 .5px rgba(0,0,0,.06)!important}
