@@ -961,3 +961,5 @@ textarea.dos-in{min-height:46px}
 .fr-wire{display:none}
 .fr-hc::after{content:"";position:absolute;left:50%;bottom:calc(100% + 12px);width:1px;height:240px;margin-left:-.5px;background:#5a5a62;z-index:1}
 .ph-frame.fr-hang{overflow:hidden}
+.ph-pages{position:relative;isolation:isolate;-webkit-clip-path:inset(-100vh 0 -100vh 0);clip-path:inset(-100vh 0 -100vh 0);transform:translateZ(0)}
+.ph-pages{margin-left:-16px;margin-right:-16px;-webkit-clip-path:none;clip-path:none}.ph-pages>.ph{padding-left:22px;padding-right:22px}

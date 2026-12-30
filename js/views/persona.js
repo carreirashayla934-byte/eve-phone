@@ -88,8 +88,13 @@ export default {
       if (t === 'date') return h('div.ph-w.ph-sq.ph-cal.glass', {}, h('span.ph-rings', {}, h('i'), h('i')), h('b.ph-cal-t', {}, 'today'), h('b.ph-cal-d', {}, `${now.getMonth() + 1}.${now.getDate()}`));
       if (t === 'fate') {
         const fr = h('iframe.ph-frame', { sandbox: 'allow-scripts allow-same-origin', loading: 'lazy', scrolling: 'no' });
-        const play = async () => { fr.srcdoc = await (await fetch('assets/wg/fate.html')).text(); }; play();
-        return h('div.ph-w.ph-code.dark', { onclick: e => { if (!e.currentTarget.closest('.editing')) play(); } }, fr, h('div.ph-code-shield'));
+        const P = it._fp || [], av = it._av ?? data.u, bare = it.plate === 'none';
+        const css = '<style>' + (P[0] ? `.fate-square{background:url(${P[0]}) center/cover;border-color:rgba(255,255,255,.75)!important}.fate-square:before{display:none}` : '')
+          + (P[1] ? `.fate-square:after{background:url(${P[1]}) center/cover;border-color:rgba(255,255,255,.6)!important}` : '')
+          + (av ? `.fate-circle{background:url(${av}) center/cover;border:1.5px solid rgba(255,255,255,.7)!important}.fate-circle span{opacity:0!important;animation:none!important}` : '')
+          + (bare ? 'html{filter:invert(1) hue-rotate(180deg)}' + (P[0] ? '.fate-square{filter:invert(1) hue-rotate(180deg)}' : '') + (av ? '.fate-circle{filter:invert(1) hue-rotate(180deg)}' : '') : '') + '</style>';
+        const play = async () => { fr.srcdoc = (await (await fetch('assets/wg/fate.html')).text()) + css; }; play();
+        return h('div.ph-w.ph-code' + (bare ? '.listen' : '.dark'), { onclick: e => { if (!e.currentTarget.closest('.editing')) play(); } }, fr, h('div.ph-code-shield'));
       }
       if (t === 'listen' || t === 'code') {
         const fr = h('iframe.ph-frame', { sandbox: 'allow-scripts allow-same-origin', allow: 'autoplay', loading: 'lazy', scrolling: 'no' });
@@ -148,7 +153,7 @@ export default {
         h('button.ph-x', { 'aria-label': '移除', onclick: e => { e.stopPropagation(); items = items.filter(x => x.id !== it.id); save(); paint(); window.eveBeep?.('widgetDel'); } }, icon('close', 12)));
       cell.addEventListener('click', e => {
         if (editing) { if (EDITABLE[it.t]) editItem0(it); return; }
-        if (isApp) open(it.app); else if (EDITABLE[it.t] && !['rain', 'code', 'listen', 'frame'].includes(it.t) && (it.t !== 'together' || !it.since)) editItem(it); else if (it.t === 'together') open('card'); else if (it.t === 'memory') open('memory');
+        if (isApp) open(it.app); else if (EDITABLE[it.t] && !['rain', 'code', 'listen', 'frame', 'fate'].includes(it.t) && (it.t !== 'together' || !it.since)) editItem(it); else if (it.t === 'together') open('card'); else if (it.t === 'memory') open('memory');
         else if (it.t === 'message' || it.t === 'online') window.__eveGo && window.__eveGo('chat');
       });
       bindDrag(cell);
@@ -167,7 +172,7 @@ export default {
       grid.replaceChildren(...grids); grid.classList.toggle('editing', editing);
       dots.replaceChildren(...(n > 1 ? grids.map((_, k) => h('i', { class: k === Math.round(grid.scrollLeft / Math.max(1, grid.clientWidth)) ? 'on' : '' })) : []));
     }
-    new ResizeObserver(() => { grid.style.setProperty('--cell', Math.floor((grid.clientWidth - 12 - 3 * 10) / 4) + 'px'); const r = ROWS; calcRows(); if (r !== ROWS && items.length) paint(); }).observe(grid);
+    new ResizeObserver(() => { grid.style.setProperty('--cell', Math.floor((grid.clientWidth - 44 - 3 * 10) / 4) + 'px'); const r = ROWS; calcRows(); if (r !== ROWS && items.length) paint(); }).observe(grid);
     const save = () => kvSet(KEY, items.map(({ _bg, _ph, _who, _av, _fp, ...r }) => r));
 
     // long-press → wiggle + pick up; drag follows the finger; drop onto another tile = take its place
@@ -197,8 +202,8 @@ export default {
         if (!moved) return;
         clearTimeout(flipT); flipT = 0;
         const it = items.find(x => x.id === cell.dataset.id); const pg = Math.round(grid.scrollLeft / Math.max(1, grid.clientWidth));
-        const gEl = grids[pg] || grids[0]; const g = gEl.getBoundingClientRect(); const step = (g.width - 12) / 4 + 2.5, cellPx = parseFloat(getComputedStyle(grid).getPropertyValue('--cell')) || step, stepY = cellPx + 16;
-        const [w, hh2] = dim(it); const left = e.clientX - gx - g.left - 6, top = e.clientY - gy - g.top;
+        const gEl = grids[pg] || grids[0]; const g = gEl.getBoundingClientRect(); const step = (g.width - 44) / 4 + 2.5, cellPx = parseFloat(getComputedStyle(grid).getPropertyValue('--cell')) || step, stepY = cellPx + 16;
+        const [w, hh2] = dim(it); const left = e.clientX - gx - g.left - 22, top = e.clientY - gy - g.top;
         const nx = Math.max(0, Math.min(4 - w, Math.round(left / step))), ny = Math.max(0, Math.min(ROWS - hh2, Math.round(top / stepY)));
         if (fits(it, nx, ny, null, pg)) { it.pg = pg; it.x = nx; it.y = ny; }
         else { // swap with one same-size item sitting exactly there
@@ -255,7 +260,7 @@ export default {
         if (g.dy > sh.offsetHeight / 4 || v > .9) close(); else { sh.style.transition = ''; sh.style.transform = ''; } };
       for (const el2 of [top, body]) { el2.addEventListener('pointerdown', down); el2.addEventListener('pointermove', move); el2.addEventListener('pointerup', up); el2.addEventListener('pointercancel', up); }
     }
-    const EDITABLE = { bubble: 1, countdown: 1, together: 1, rain: 1, code: 1, listen: 1, frame: 1 };
+    const EDITABLE = { fate: 1, bubble: 1, countdown: 1, together: 1, rain: 1, code: 1, listen: 1, frame: 1 };
     function choose(opts, cur) { const seg = h('div.seg'); seg.value = cur;
       const d = v => { seg.value = v; seg.replaceChildren(...opts.map(([k, n]) => h('button' + (k === v ? '.on' : ''), { type: 'button', onclick: e => { e.preventDefault(); d(k); } }, n))); }; d(cur); return seg; }
     let charList = [];
@@ -274,6 +279,11 @@ export default {
             field('底板', f.plate = choose([['dark', '深色'], ['none', '无']], it.plate || 'none'))]
         : it.t === 'rain' ? [rainPics(it), field('是谁发来的', f.charId = choose([['', '不显示'], ...charList.map(x => [x.id, x.remark || x.name])], it.charId || '')), field('大字', f.head = input(it.head || '', 'NEED YOU')), field('英文段落', f.txt = area(it.txt || '', '', 3)), field('简讯标题', f.note = input(it.note || '', '您收到了一條簡訊')),
             field('第一条简讯点开（一行一句）', f.b1 = area(it.b1 || '我们之间并不是你想象的那种关系\n真是抱歉呀宝宝\n让你有了这样的感觉', '', 3)), field('第二条简讯点开（一行一句）', f.b2 = area(it.b2 || '在哭吗？\n下楼。我抱抱你。', '', 2))]
+        : it.t === 'fate' ? [
+            field('方框里的两张图', h('div.rn-pics', {}, h('button.btn.sm', { type: 'button', onclick: async e => { const fs = await pickImages(2); if (!fs || !fs.length) return; const ids = []; for (const fl of fs.slice(0, 2)) ids.push(await saveBlob(await shrinkImage(fl, 700))); it.ph = ids; it._fp = await Promise.all(ids.map(x => bUrl(x))); save(); paint(); e.target.textContent = `已选 ${ids.length} 张`; } }, '选两张图'),
+              h('button.btn.sm.ghost', { type: 'button', onclick: e => { delete it.ph; it._fp = []; save(); paint(); e.target.textContent = '已清空'; } }, '清空'))),
+            field('圆圈里是谁', f.charId = choose([['', '当前角色'], ...charList.map(x => [x.id, x.remark || x.name]), ['none', '不放头像']], it.charId || '')),
+            field('背景', f.plate = choose([['dark', '深色'], ['none', '不要背景']], it.plate || 'dark'))]
         : it.t === 'frame' ? [
             h('div.rn-pics', {}, h('button.btn.sm', { type: 'button', onclick: async e => { const fs = await pickImages(4); if (!fs || !fs.length) return; const ids = []; for (const fl of fs) ids.push(await saveBlob(await shrinkImage(fl, 900))); it.ph = ids; it._fp = await Promise.all(ids.map(x => bUrl(x))); save(); paint(); e.target.textContent = `已选 ${ids.length} 张`; } }, '选照片'),
               h('button.btn.sm.ghost', { type: 'button', onclick: e => { delete it.ph; it._fp = []; save(); paint(); e.target.textContent = '已清空'; } }, '清空')),
@@ -285,6 +295,7 @@ export default {
         : [field('在一起的日子', f.since = input(it.since || '', '', 'date'))];
       const s = sheet(CATALOG[it.t].name, h('div', {}, ...body), { actions: [h('button.btn.ghost', { onclick: () => s.close() }, '取消'), h('button.btn.dark', { onclick: () => {
         for (const k in f) it[k] = k === 'html' || k === 'note2' ? f[k].value : f[k].value.trim();
+        if (it.t === 'fate') { const cc = charList.find(x => x.id === it.charId); if (it.charId === 'none') it._av = ''; else avatarUrl(cc || c).then(u => { it._av = u; paint(); }); }
         if (it.t === 'rain') { const cc = charList.find(x => x.id === it.charId); it._who = cc ? (cc.remark || cc.name) : ''; avatarUrl(cc || c).then(u => { it._av = u; paint(); }); }
         if ('sz' in f) { items = items.filter(x => x !== it); it.x = it.y = null; place(it); items.push(it); }
         save(); paint(); s.close(); } }, '完成')] });
@@ -296,6 +307,7 @@ export default {
       if (!c) { grid.replaceChildren(h('div.empty', {}, h('b', {}, '还没有人住进来'))); return; }
       { const tb = head.querySelector('.vh-t b'); if (tb) tb.textContent = c.remark || c.name || '人设'; }
       items = (await kvGet(KEY)) || DEFAULT.map(x => ({ ...x }));
+      for (const it of items) if (it.t === 'fate') { it._fp = await Promise.all((it.ph || []).map(x => bUrl(x).catch(() => ''))); const cc = it.charId && it.charId !== 'none' && (await chars()).find(x => x.id === it.charId); it._av = it.charId === 'none' ? '' : cc ? await avatarUrl(cc) : undefined; }
       for (const it of items) if (it.t === 'frame') it._fp = await Promise.all((it.ph || []).map(x => bUrl(x).catch(() => '')));
       for (const it of items) if (it.t === 'rain') { it._bg = it.bgId ? await bUrl(it.bgId).catch(() => '') : ''; it._ph = it.phId ? await bUrl(it.phId).catch(() => '') : ''; const cc = it.charId && (await chars()).find(x => x.id === it.charId); it._who = cc ? (cc.remark || cc.name) : ''; it._av = await avatarUrl(cc || c).catch(() => ''); }
       { const map = (await kvGet('appIcons', {})) || {}; const { blobUrl } = await import('../db.js'); customIc = {}; for (const k in map) { try { customIc[k] = await blobUrl(map[k]); } catch {} } }
