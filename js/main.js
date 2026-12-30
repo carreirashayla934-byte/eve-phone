@@ -20,7 +20,7 @@ const TABS = [
 ];
 const START = 2;
 
-const VERSION = 'v103';
+const VERSION = 'v104';
 async function boot() {
   const splash = runSplash();
   const upd = watchUpdates(splash);
@@ -136,6 +136,10 @@ function buildDock() {
   const cap = h('div.cap.glass.off');
   document.body.append(dock, cap);
   const sel = dock.querySelector('.sel');
+  // icons adapt to what's behind the dock: white over dark wallpaper / chat, ink over light (material untouched)
+  const adapt = () => { const r = dock.getBoundingClientRect(); let l = 0; for (let k = 1; k <= 5; k++) l += lumAt(r.left + r.width * k / 6, r.top + r.height / 2); l /= 5;
+    dock.classList.toggle('inv', document.body.classList.contains('chat-full') || l < .5); };
+  setInterval(adapt, 700); adapt();
   let active = START, x = 0, vx = 0, target = 0, lift = 0, liftT = 0, liftV = 0, stretch = 0, dragging = false, lastPX = 0, lastT = 0, landTimer = null, downAt = 0, moved = 0;
   const geo = () => { const d = dock.getBoundingClientRect(); const pad = 4, slot = (d.width - pad * 2) / tabs.length; return { d, pad, slot, centers: tabs.map((_, i) => d.left + pad + slot * (i + .5)) }; };
   const nearest = px => { const g = geo(); let b = 0, bd = 1e9; g.centers.forEach((c, i) => { const dd = Math.abs(c - px); if (dd < bd) { bd = dd; b = i; } }); return b; };
