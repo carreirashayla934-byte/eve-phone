@@ -753,8 +753,11 @@ export const ChatTab = {
     const te = e => { if (y0 == null) return; if (y0 - e.changedTouches[0].clientY > 30) peek(); y0 = null; };
     const tap = e => { if (document.body.classList.contains('dock-peek') && !e.target.closest('#dock')) hide(); };
     document.body.classList.add('chat-full'); hide();
+    // status bar (time / signal / battery) flips to white in chat: tint theme-color to the dark top of the chat backdrop
+    const tc = document.querySelector('meta[name=theme-color]'), tc0 = tc?.content || '#f5f5f6';
+    import('../glass.js').then(G => { let l = 1; try { l = G.lumAt(innerWidth / 2, 20); } catch {} if (tc && l < .72) { const v = Math.round(Math.max(18, Math.min(70, l * 80))); tc.content = `rgb(${v},${v},${v + 2})`; } else if (tc) tc.content = '#2a2a2d'; }).catch(() => { if (tc) tc.content = '#2a2a2d'; });
     addEventListener('touchstart', ts, { passive: true }); addEventListener('touchend', te, { passive: true }); addEventListener('pointerdown', tap, true);
-    const offFull = () => { clearTimeout(hideT); document.body.classList.remove('chat-full', 'dock-peek'); dock && dock.classList.remove('hid');
+    const offFull = () => { clearTimeout(hideT); if (tc) tc.content = tc0; document.body.classList.remove('chat-full', 'dock-peek'); dock && dock.classList.remove('hid');
       removeEventListener('touchstart', ts); removeEventListener('touchend', te); removeEventListener('pointerdown', tap, true); vv?.removeEventListener('resize', onVV); };
     (async () => {
       const { activeChar } = await import('../store.js');

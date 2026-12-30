@@ -414,7 +414,3 @@ body.chat-full.dock-peek .chat.root-view .composer{padding-bottom:calc(var(--saf
 .cs-seg{display:flex;gap:2px;padding:3px;border-radius:18px;background:rgba(0,0,0,.06);box-shadow:inset 0 1px 2px rgba(0,0,0,.08)}
 .cs-seg button{border:0;background:transparent;height:30px;padding:0 13px;border-radius:15px;font:500 13px/30px inherit;font-family:inherit;color:var(--ink-3);white-space:nowrap;transition:background .2s,color .2s,box-shadow .2s}
 .cs-seg button.on{background:rgba(255,255,255,.92);color:var(--ink);box-shadow:inset 0 1px 0 #fff,0 2px 6px -2px rgba(0,0,0,.25)}
-/* v102 (user): in chat the nav dock turns white so it reads on dark wallpapers */
-body.chat-full .dock{--gl-white:.82}
-body.chat-full .dock button{color:#2a2a2e}
-body.chat-full .dock{background:linear-gradient(180deg,rgba(255,255,255,.9),rgba(244,244,246,.82))!important;-webkit-backdrop-filter:blur(22px) saturate(1.5);backdrop-filter:blur(22px) saturate(1.5);box-shadow:inset 0 1px 0 #fff,0 10px 28px -10px rgba(0,0,0,.45),0 0 0 .5px rgba(0,0,0,.06)!important}
