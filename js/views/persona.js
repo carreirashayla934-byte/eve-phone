@@ -72,7 +72,7 @@ export default {
       const t = it.t, now = new Date();
       if (t === 'together') return h('div.ph-w.ph-wide.glass', {},
         h('div.ph-top', {}, av('.lg'), h('div.ph-id', {}, h('b', {}, c.remark || c.name), c.enName ? h('em', {}, c.enName) : null), h('small', {}, 'TOGETHER')),
-        h('div.ph-num', {}, h('b', {}, String(it.since ? Math.max(1, Math.floor((Date.now() - new Date(it.since).getTime()) / 864e5) + 1) : data.days)), h('span', {}, '天')),
+        h('div.ph-num', {}, h('b', {}, String(it.since ? Math.max(1, Math.floor((Date.now() - new Date(it.since).getTime()) / 864e5) + 1) : (data.days ?? 1))), h('span', {}, '天')),
         h('div.ph-foot', {}, h('span', {}, data.lastTxt), h('em', {}, c.mode === 'offline' ? '线下' : '线上')));
       if (t === 'online') return h('div.ph-w.ph-sq.ph-on.glass', {}, h('div.ph-onav', {}, av(), h('i.ph-dot')), h('b', {}, c.mood || '——'),
         h('div.ph-pills', {}, h('span.ph-pill', {}, c.doing || '在等你'), data.last ? h('span.ph-pill.dk', {}, fmtTime(data.last.at)) : null));
@@ -219,7 +219,8 @@ export default {
     function openAdd() {
       const have = new Set(items.filter(x => x.app).map(x => x.app));
       const pv = { text: 'miss you', label: '期末考试', date: '' };
-      const cards = Object.entries(CATALOG).map(([t, m], i) => {
+      const NEW = ['frame', 'listen', 'rain', 'fate', 'code']; // newest first so they are seen without scrolling
+      const cards = Object.entries(CATALOG).sort(([a], [b]) => (NEW.includes(b) ? 1 : 0) - (NEW.includes(a) ? 1 : 0) || NEW.indexOf(a) - NEW.indexOf(b)).map(([t, m], i) => {
         const b = h('button.gal-item.' + m.size, { style: { '--i': i }, 'data-q': m.name + m.sub },
           h('div.gal-pv', {}, widget({ id: 'pv', t, ...pv })), h('b', {}, m.name), h('small', {}, m.sub));
         b.onclick = () => pick(b, () => { const it = { id: uid(), t }; if (t === 'bubble') it.text = 'miss you'; items.push(it); place(it); return it; });
