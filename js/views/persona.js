@@ -3,7 +3,7 @@
 import { h, icon, push, sheet, toast, input, field, area } from '../ui.js';
 import { activeChar, avatarUrl, messages, kvGet, kvSet, chars } from '../store.js';
 import { saveBlob, blobUrl as bUrl } from '../db.js';
-import { pickImage, shrinkImage } from '../ui.js';
+import { pickImage, pickImages, shrinkImage } from '../ui.js';
 import { counts } from '../memory.js';
 import { fmtTime } from '../prompt.js';
 import { CharEdit } from './character.js';
@@ -31,6 +31,7 @@ const CATALOG = {
   listen: { size: 'wide', name: '一起听', sub: '双人听歌' },
   code: { size: 'big', name: '代码组件', sub: '粘贴一段 HTML' },
   fate: { size: 'big', name: '命运', sub: '红线' },
+  frame: { size: 'sq', name: '相框', sub: '拍立得、胶片、信封、夹子' },
 };
 export const APPS = {
   card: { name: '人设卡', icon: 'edit' }, memory: { name: '记忆', icon: 'spark' },
@@ -96,6 +97,7 @@ export default {
         const w = h('div.ph-w.ph-code' + (t === 'listen' ? '.listen' : '.glass') + (it.plate === 'dark' ? '.dark' : ''), {}, fr, h('div.ph-code-shield'));
         return w;
       }
+      if (t === 'frame') return frameWidget(it);
       if (t === 'rain') {
         const b1 = (it.b1 || '我们之间并不是你想象的那种关系\n真是抱歉呀宝宝\n让你有了这样的感觉').split('\n').filter(Boolean);
         const b2 = (it.b2 || '在哭吗？\n下楼。我抱抱你。').split('\n').filter(Boolean);
@@ -115,6 +117,20 @@ export default {
       if (t === 'memory') return h('div.ph-w.ph-sq.ph-bub.glass', {}, h('small', {}, 'REMEMBER'), h('p', {}, data.memTxt || '还没有记住什么'));
       return h('div');
     }
+    // 相框 (user's frame materials, redrawn in eve's mono): polaroid stack, hanging clips, film strip, envelope + note, binder clip
+    function frameWidget(it) {
+      const st = it.fs || 'polaroid', wide = (it.sz || 'sq') === 'wide', P = it._fp || [];
+      const pic = (i, cls = '') => h('div.fr-pic' + cls, { style: P[i] ? { backgroundImage: `url(${P[i]})` } : {} });
+      const cap = it.cap || '';
+      const clip = () => h('i.fr-clip');
+      let inner;
+      if (st === 'polaroid') inner = h('div.fr-pol', {}, ...(wide ? [0, 1, 2] : [0, 1]).map(i => h('div.fr-card' + ` .c${i}`.replace(' ', ''), {}, pic(i), i === (wide ? 2 : 1) ? h('em', {}, cap) : null)), h('i.fr-pclip'));
+      else if (st === 'hang') inner = h('div.fr-hang', {}, h('i.fr-wire'), ...(wide ? [0, 1, 2, 3] : [0, 1]).map(i => h('div.fr-hc' + ` .h${i}`.replace(' ', ''), {}, clip(), pic(i))));
+      else if (st === 'film') inner = h('div.fr-film', {}, h('div.fr-reel', {}, ...[0, 1, 2, 3, 0, 1, 2, 3].slice(0, wide ? 8 : 6).map(i => pic(i % Math.max(1, Math.min(4, P.length || 4))))), cap ? h('em', {}, cap) : null);
+      else if (st === 'letter') inner = h('div.fr-let', {}, h('div.fr-env', {}, h('i')), h('div.fr-note', {}, ...(it.note2 || 'I love you\nI will always\nto my lover.').split('\n').slice(0, 4).map(l => h('p', {}, l))), h('div.fr-card.solo', {}, pic(0), cap ? h('em', {}, cap) : null));
+      else inner = h('div.fr-board', {}, h('i.fr-bclip'), h('div.fr-sheet', {}, pic(0, '.gloss'), cap ? h('em', {}, cap) : null));
+      return h('div.ph-w.ph-frame.fr-' + st + (wide ? '.wide' : ''), {}, inner);
+    }
     function tile(it) {
       const isApp = !!it.app; const meta = isApp ? APPS[it.app] : CATALOG[it.t];
       if (!meta) return null;
@@ -127,7 +143,7 @@ export default {
         h('button.ph-x', { 'aria-label': '移除', onclick: e => { e.stopPropagation(); items = items.filter(x => x.id !== it.id); save(); paint(); window.eveBeep?.('widgetDel'); } }, icon('close', 12)));
       cell.addEventListener('click', e => {
         if (editing) { if (EDITABLE[it.t]) editItem0(it); return; }
-        if (isApp) open(it.app); else if (EDITABLE[it.t] && !['rain', 'code', 'listen'].includes(it.t) && (it.t !== 'together' || !it.since)) editItem(it); else if (it.t === 'together') open('card'); else if (it.t === 'memory') open('memory');
+        if (isApp) open(it.app); else if (EDITABLE[it.t] && !['rain', 'code', 'listen', 'frame'].includes(it.t) && (it.t !== 'together' || !it.since)) editItem(it); else if (it.t === 'together') open('card'); else if (it.t === 'memory') open('memory');
         else if (it.t === 'message' || it.t === 'online') window.__eveGo && window.__eveGo('chat');
       });
       bindDrag(cell);
@@ -146,7 +162,7 @@ export default {
       grid.replaceChildren(...items.map(tile).filter(Boolean)); grid.classList.toggle('editing', editing);
     }
     new ResizeObserver(() => grid.style.setProperty('--cell', Math.floor((grid.clientWidth - 12 - 3 * 10) / 4) + 'px')).observe(grid);
-    const save = () => kvSet(KEY, items.map(({ _bg, _ph, _who, _av, ...r }) => r));
+    const save = () => kvSet(KEY, items.map(({ _bg, _ph, _who, _av, _fp, ...r }) => r));
 
     // long-press → wiggle + pick up; drag follows the finger; drop onto another tile = take its place
     let dragEl = null;
@@ -226,7 +242,7 @@ export default {
         if (g.dy > sh.offsetHeight / 4 || v > .9) close(); else { sh.style.transition = ''; sh.style.transform = ''; } };
       for (const el2 of [top, body]) { el2.addEventListener('pointerdown', down); el2.addEventListener('pointermove', move); el2.addEventListener('pointerup', up); el2.addEventListener('pointercancel', up); }
     }
-    const EDITABLE = { bubble: 1, countdown: 1, together: 1, rain: 1, code: 1, listen: 1 };
+    const EDITABLE = { bubble: 1, countdown: 1, together: 1, rain: 1, code: 1, listen: 1, frame: 1 };
     function choose(opts, cur) { const seg = h('div.seg'); seg.value = cur;
       const d = v => { seg.value = v; seg.replaceChildren(...opts.map(([k, n]) => h('button' + (k === v ? '.on' : ''), { type: 'button', onclick: e => { e.preventDefault(); d(k); } }, n))); }; d(cur); return seg; }
     let charList = [];
@@ -245,10 +261,17 @@ export default {
             field('底板', f.plate = choose([['dark', '深色'], ['none', '无']], it.plate || 'none'))]
         : it.t === 'rain' ? [rainPics(it), field('是谁发来的', f.charId = choose([['', '不显示'], ...charList.map(x => [x.id, x.remark || x.name])], it.charId || '')), field('大字', f.head = input(it.head || '', 'NEED YOU')), field('英文段落', f.txt = area(it.txt || '', '', 3)), field('简讯标题', f.note = input(it.note || '', '您收到了一條簡訊')),
             field('第一条简讯点开（一行一句）', f.b1 = area(it.b1 || '我们之间并不是你想象的那种关系\n真是抱歉呀宝宝\n让你有了这样的感觉', '', 3)), field('第二条简讯点开（一行一句）', f.b2 = area(it.b2 || '在哭吗？\n下楼。我抱抱你。', '', 2))]
+        : it.t === 'frame' ? [
+            h('div.rn-pics', {}, h('button.btn.sm', { type: 'button', onclick: async e => { const fs = await pickImages(4); if (!fs || !fs.length) return; const ids = []; for (const fl of fs) ids.push(await saveBlob(await shrinkImage(fl, 900))); it.ph = ids; it._fp = await Promise.all(ids.map(x => bUrl(x))); save(); paint(); e.target.textContent = `已选 ${ids.length} 张`; } }, '选照片'),
+              h('button.btn.sm.ghost', { type: 'button', onclick: e => { delete it.ph; it._fp = []; save(); paint(); e.target.textContent = '已清空'; } }, '清空')),
+            field('样式', f.fs = choose([['polaroid', '拍立得'], ['hang', '夹子'], ['film', '胶片'], ['letter', '信封'], ['board', '画板']], it.fs || 'polaroid')),
+            field('大小', f.sz = choose([['sq', '2×2'], ['wide', '4×2']], it.sz || 'sq')),
+            field('小字', f.cap = input(it.cap || '', 'Sweet Nothings')),
+            field('信纸（信封样式，一行一句）', f.note2 = area(it.note2 || 'I love you\nI will always\nto my lover.', '', 3))]
         : it.t === 'countdown' ? [field('叫什么', f.label = input(it.label || '', '比如：期末考试')), field('哪一天', f.date = input(it.date || '', '', 'date'))]
         : [field('在一起的日子', f.since = input(it.since || '', '', 'date'))];
       const s = sheet(CATALOG[it.t].name, h('div', {}, ...body), { actions: [h('button.btn.ghost', { onclick: () => s.close() }, '取消'), h('button.btn.dark', { onclick: () => {
-        for (const k in f) it[k] = k === 'html' ? f[k].value : f[k].value.trim();
+        for (const k in f) it[k] = k === 'html' || k === 'note2' ? f[k].value : f[k].value.trim();
         if (it.t === 'rain') { const cc = charList.find(x => x.id === it.charId); it._who = cc ? (cc.remark || cc.name) : ''; avatarUrl(cc || c).then(u => { it._av = u; paint(); }); }
         if ('sz' in f) { items = items.filter(x => x !== it); it.x = it.y = null; place(it); items.push(it); }
         save(); paint(); s.close(); } }, '完成')] });
@@ -260,6 +283,7 @@ export default {
       if (!c) { grid.replaceChildren(h('div.empty', {}, h('b', {}, '还没有人住进来'))); return; }
       { const tb = head.querySelector('.vh-t b'); if (tb) tb.textContent = c.remark || c.name || '人设'; }
       items = (await kvGet(KEY)) || DEFAULT.map(x => ({ ...x }));
+      for (const it of items) if (it.t === 'frame') it._fp = await Promise.all((it.ph || []).map(x => bUrl(x).catch(() => '')));
       for (const it of items) if (it.t === 'rain') { it._bg = it.bgId ? await bUrl(it.bgId).catch(() => '') : ''; it._ph = it.phId ? await bUrl(it.phId).catch(() => '') : ''; const cc = it.charId && (await chars()).find(x => x.id === it.charId); it._who = cc ? (cc.remark || cc.name) : ''; it._av = await avatarUrl(cc || c).catch(() => ''); }
       { const map = (await kvGet('appIcons', {})) || {}; const { blobUrl } = await import('../db.js'); customIc = {}; for (const k in map) { try { customIc[k] = await blobUrl(map[k]); } catch {} } }
       const msgs = (await messages(c.id)).filter(m => m.kind !== 'sys'); const last = msgs[msgs.length - 1];
