@@ -413,14 +413,76 @@ export const BackupView = {
   id: 'backup', title: '备份与存储', sub: 'backup',
   render(el) {
     const box = h('div.wrap'); el.append(box);
-    let withKeys = false;
-    const info = h('p.note');
-    usage().then(u => { if (u) info.textContent = `已用 ${(u.usage / 1048576).toFixed(1)} MB / 可用约 ${(u.quota / 1048576 / 1024).toFixed(1)} GB`; });
-    box.append(
-      card(h('div.kv', {}, h('span', {}, '导出时包含 API 密钥'), toggle(false, v => { withKeys = v; })),
-        h('div.btns', {}, h('button.btn.dark', { onclick: async () => { const d = await exportAll({ includeKeys: withKeys }); download(`eve-backup-${new Date().toISOString().slice(0, 10)}.json`, d); } }, '导出全部'),
-          h('button.btn', { onclick: async () => { const j = await pickJson(); if (!j) return; if (!(await confirmBox('导入会覆盖这台设备上的全部数据，确定吗？', '覆盖导入', true))) return; try { await importAll(j); toast('导入完成，正在重启'); setTimeout(() => location.reload(), 800); } catch (e) { toast(e.message); } } }, '导入备份')),
-        info));
+    (async () => {
+      const S = await import('../storage.js');
+      const chars = await all('characters');
+      const seg = (opts, cur, on) => { const w = h('div.cs-seg'); const draw = v => { w.replaceChildren(...opts.map(([k, t]) => h('button' + (k === v ? '.on' : ''), { onclick: () => { draw(k); on(k); } }, t))); }; draw(cur); return w; };
+      const chips = (items, sel) => h('div.memcats.bk-chips', {}, ...items.map(([k, t]) => { const b = h('button.mc' + (sel.has(k) ? '.on' : ''), { onclick: () => { sel.has(k) ? sel.delete(k) : sel.add(k); b.classList.toggle('on', sel.has(k)); } }, t); return b; }));
+      const kv = (label, right) => h('div.kv', {}, h('span', {}, label), right);
+      const head = t => h('h3.bk-h', {}, t);
+      const busy = async (btn, fn) => { if (btn.disabled) return; btn.disabled = true; const t = btn.textContent; btn.textContent = '…'; try { await fn(); } catch (e) { toast(e.message || '出错了'); } btn.disabled = false; btn.textContent = t; };
+      let cfg = await S.storeCfg();
+
+      // 存储
+      const use = h('p.bk-use'), bars = h('div.bk-rows');
+      const drawUse = async () => {
+        const u = await usage(); use.textContent = u ? `已用 ${S.fmtBytes(u.usage)} · 可用约 ${(u.quota / 1073741824).toFixed(1)} GB` : '';
+        const z = await S.sizes(); const mx = Math.max(1, ...z.map(x => x.bytes));
+        bars.replaceChildren(...z.map(x => h('div.bk-row', {}, h('span', {}, x.name), h('i', {}, h('b', { style: { width: Math.max(2, x.bytes / mx * 100) + '%' } })), h('em', {}, S.fmtBytes(x.bytes)))));
+      };
+      drawUse();
+
+      // 导出
+      const gSel = new Set(S.GROUPS.map(g => g.id)), cSel = new Set();
+      let withKeys = false;
+      const exp = h('button.btn.dark', { onclick: e => busy(e.currentTarget, async () => {
+        if (!gSel.size) return toast('至少选一项');
+        const d = await S.exportSel({ groups: [...gSel], charIds: cSel.size ? [...cSel] : null, includeKeys: withKeys });
+        const who = cSel.size === 1 ? '-' + (chars.find(c => cSel.has(c.id))?.name || '') : '';
+        download(`eve-backup${who}-${new Date().toISOString().slice(0, 10)}.json`, d); }) }, '导出所选');
+
+      // 导入
+      let mode = 'merge';
+      const imp = h('button.btn', { onclick: e => busy(e.currentTarget, async () => {
+        const j = await pickJson(); if (!j) return;
+        if (mode === 'overwrite' && !(await confirmBox('覆盖会先清空备份里包含的那几类数据，确定吗？', '覆盖导入', true))) return;
+        const n = await S.importSel(j, mode); toast(`导入了 ${n} 条，正在重启`); setTimeout(() => location.reload(), 900); }) }, '选择备份文件');
+
+      // 快照
+      const snapList = h('div.bk-snaps');
+      const drawSnaps = async () => { const L = await S.listSnaps();
+        snapList.replaceChildren(...L.map(x => h('div.bk-snap', {}, h('div', {}, h('b', {}, new Date(x.at).toLocaleString('zh-CN', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })), h('span', {}, x.label + ' · ' + S.fmtBytes(x.bytes))),
+          h('button.mc', { onclick: async () => { if (!(await confirmBox('用这份快照替换现在的文字数据？图片不受影响。', '恢复', true))) return; try { await S.restoreSnap(x.key); toast('已恢复，正在重启'); setTimeout(() => location.reload(), 900); } catch (e) { toast(e.message); } } }, '恢复'),
+          h('button.mc', { onclick: async () => { await S.dropSnap(x.key); drawSnaps(); drawUse(); } }, '删除')))); };
+      drawSnaps();
+      const snapNow = h('button.btn', { onclick: e => busy(e.currentTarget, async () => { await S.snapshot('手动'); await drawSnaps(); drawUse(); toast('已存一份'); }) }, '现在存一份');
+
+      // 清理
+      const unusedTxt = h('span.bk-sub', {}, '…');
+      const drawUnused = async () => { const u = await S.unusedBlobs(); unusedTxt.textContent = u.length ? `${u.length} 张 · ${S.fmtBytes(u.reduce((a, r) => a + r.bytes, 0))}` : '没有'; };
+      drawUnused();
+      const cleanBtn = h('button.btn', { onclick: e => busy(e.currentTarget, async () => { const r = await S.cleanBlobs(); await S.saveStoreCfg({ lastClean: Date.now() }); toast(r.n ? `清掉 ${r.n} 张，省出 ${S.fmtBytes(r.bytes)}` : '没有可清理的图片'); drawUnused(); drawUse(); }) }, '清理无用图片');
+      const zipBtn = h('button.btn', { onclick: e => busy(e.currentTarget, async () => { const r = await S.compressImages(); toast(r.n ? `压缩了 ${r.n} 张，省出 ${S.fmtBytes(r.bytes)}` : '没有需要压缩的大图'); drawUse(); }) }, '压缩大图');
+      const EV = [['off', '关'], ['1d', '每天'], ['7d', '每周'], ['30d', '每月']];
+
+      box.append(
+        head('Storage'), card(use, bars),
+        head('Export'), card(
+          chips(S.GROUPS.map(g => [g.id, g.name]), gSel),
+          chars.length > 1 ? h('div.bk-lab', {}, '角色（不选 = 全部）') : null,
+          chars.length > 1 ? chips(chars.map(c => [c.id, c.remark || c.name]), cSel) : null,
+          kv('包含 API 密钥', toggle(false, v => { withKeys = v; })),
+          h('div.btns', {}, exp)),
+        head('Import'), card(kv('方式', seg([['merge', '合并'], ['overwrite', '覆盖']], mode, v => { mode = v; })), h('div.btns', {}, imp)),
+        head('Snapshot'), card(
+          kv('自动快照', seg(EV, cfg.snap, v => S.saveStoreCfg({ snap: v }))),
+          kv('保留份数', seg([[3, '3'], [5, '5'], [10, '10']], cfg.keep, v => S.saveStoreCfg({ keep: v }))),
+          snapList, h('div.btns', {}, snapNow)),
+        head('Clean'), card(
+          kv('无用图片', unusedTxt),
+          kv('定时清理', seg(EV, cfg.clean, v => S.saveStoreCfg({ clean: v }))),
+          h('div.btns', {}, cleanBtn, zipBtn)));
+    })();
   },
 };
 

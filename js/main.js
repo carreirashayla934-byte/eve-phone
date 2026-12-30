@@ -20,7 +20,7 @@ const TABS = [
 ];
 const START = 2;
 
-const VERSION = 'v109';
+const VERSION = 'v110';
 async function boot() {
   const splash = runSplash();
   const upd = watchUpdates(splash);
@@ -42,6 +42,7 @@ async function boot() {
   splash.set(92, '打开聊天'); go(START);
   await upd.settle();
   splash.done();
+  setTimeout(() => import('./storage.js').then(x => x.upkeep()).catch(() => {}), 20000);
 }
 
 // real update progress: the service worker precaches every file of a new version and reports each one;
