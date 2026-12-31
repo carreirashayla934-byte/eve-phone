@@ -43,7 +43,6 @@ export default {
     const drawKeep = async () => { saved = await listenList(); keep.replaceChildren(...saved.map(s => row(s, saved, true))); keepSec.style.display = saved.length ? '' : 'none'; drawRes(); };
     const run = async () => {
       q = sq.value.trim(); if (!q) { results = []; drawRes(); return; }
-      if (!(await apiBase())) { apiSheet(run); return; }
       res.replaceChildren(h('div.mu-wait', {}, h('span'), h('span'), h('span')));
       try { results = await search(q, src); drawRes(); if (!results.length) res.replaceChildren(h('div.mu-empty', {}, '没有找到')); }
       catch (e) { res.replaceChildren(h('div.mu-empty', {}, e.message)); }
