@@ -177,7 +177,7 @@ const Chat = {
       const rail = e.target.closest('.rail'); if (!rail) return; const row = rail.closest('.m'); if (!row || row.classList.contains('me')) return;
       let n = row.nextElementSibling;
       while (n && !n.classList.contains('st-card') && !(n.classList.contains('m') && n.querySelector('.who'))) n = n.nextElementSibling;
-      if (n && n.classList.contains('st-card')) { n.classList.toggle('shown'); if (n.classList.contains('shown')) setTimeout(() => n.scrollIntoView({ block: 'nearest', behavior: 'smooth' }), 80); }
+      if (n && n.classList.contains('st-card')) { n.classList.toggle('shown'); if (n.classList.contains('shown')) setTimeout(() => n.scrollIntoView({ block: 'nearest', behavior: 'smooth' }), 80); } else if (c.innerVoice !== false) innerCard();
     });
     function findSheet() {
       const q = input('', '搜索聊天记录', 'search'); const out = h('div.find-l');
@@ -687,6 +687,8 @@ const Chat = {
           const rest = full.split('\n').slice(done).map(s => s.trim()).filter(Boolean);
           for (const ln of rest) await emitLine(ln);
         }
+        // a long reply can run out of tokens before </状态>: keep what came through
+        if (inSt) { inSt = false; if (stBuf.length) await takeState(stBuf.join('\n')); }
         if (!shown.length && !searchQ) throw new Error('他没有回复（返回为空），换个模型或重试');
         if (pendingState && shown.length) { const lastM = shown[shown.length - 1]; lastM.state = pendingState; await updateMessage(lastM); const n = stateCard(lastM); if (n) (scene === 'offline' ? typingScene : typing).before(live(n)); pendingState = null; scrollEnd(); }
         if (searchQ && !opt.found) return { q: searchQ };
