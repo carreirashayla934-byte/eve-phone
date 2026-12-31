@@ -35,8 +35,7 @@ const Chat = {
     const send = h('button.send', { 'aria-label': '发送', disabled: true }, icon('send', 20));
     const plus = h('button', { 'aria-label': '更多' }, icon('plus'));
     const tools = h('div.pmenu', {}, h('div.pm-bg'), h('div.pm-list'));
-    const vbtn = h('button.vbtn', { 'aria-label': '语音', onclick: () => toast('语音待接') }, icon('wave', 20));
-    const composer = h('div.composer', {}, h('div.bar', {}, plus, h('div.fld', {}, ta), vbtn, send));
+    const composer = h('div.composer', {}, h('div.bar', {}, plus, h('div.fld', {}, ta), send));
     page.append(tools, composer);
     head.querySelectorAll('.glass').forEach(x => x.classList.remove('glass'));
     const title = head.querySelector('.vh-t');
@@ -100,9 +99,6 @@ const Chat = {
         t('pin', '位置', () => cardSheet('loc')),
         t('wave', '分享音乐', () => cardSheet('music')),
         t('orbit', '发动态', async () => { toast('他在想发什么…'); try { await postMoment(c); toast('他发了一条动态'); } catch (e) { toast(e.message); } }),
-        t('refresh', '重回', regenAsk),
-        t('phone', '语音通话', () => toast('语音通话还没接上，需要先在设置里配置语音 API'), true),
-        t('tool', '工具箱', () => toast('工具箱待接：之后可接天气、搜索、MCP'), true),
         t('search', '查找', findSheet),
         t('trash', '清空', clearAll),
       );
@@ -191,7 +187,7 @@ const Chat = {
     }
 
     // ---------- 聊天设置 (star, top-right) ----------
-    function openSettings() {
+    async function openSettings() {
       const row = (label, ctrl) => h('div.cs-row', {}, h('span', {}, label), ctrl);
       const num = (v, min, max, step = 1) => { const i = h('input.in.cs-num', { type: 'number', value: v, min, max, step, inputmode: 'decimal' }); return i; };
       const f = {
@@ -206,6 +202,8 @@ const Chat = {
       f.freq = h('select.in.cs-sel', {}, ...[['hi', '高 · 5–15 分钟'], ['mid', '中 · 30–90 分钟'], ['lo', '低 · 5–8 小时']].map(([v, n]) => h('option', { value: v, selected: (c.autoFreq || 'mid') === v }, n)));
       f.sleepS = h('input.in.cs-sel', { type: 'time', value: c.sleepS ?? '00:30' }); f.sleepE = h('input.in.cs-sel', { type: 'time', value: c.sleepE ?? '08:00' });
       f.autoCap = num(c.autoCap || 6, 1, 30);
+      const bi0 = c.bi || await kvGet('bilingual', { on: false, lang: '英语' }); let biOn = !!bi0.on;
+      f.biLang = h('select.in.cs-sel', {}, ...['英语', '日语', '韩语', '法语', '德语', '西班牙语', '俄语', '粤语'].map(l => h('option', { value: l, selected: (bi0.lang || '英语') === l }, l)));
       let vision = c.vision !== false; let showTime = c.showTime !== false, timeSense = c.timeSense !== false, innerVoice = c.innerVoice !== false, showNums = c.showNums !== false;
       f.city = input(c.city || '', '和你同一座城市');
       const TZ = [['', '和我一样'], ['Asia/Shanghai', '北京'], ['Asia/Tokyo', '东京'], ['Asia/Seoul', '首尔'], ['Europe/London', '伦敦'], ['Europe/Paris', '巴黎'], ['America/New_York', '纽约'], ['America/Los_Angeles', '洛杉矶'], ['Australia/Sydney', '悉尼']];
@@ -214,6 +212,7 @@ const Chat = {
       const s = sheet('聊天设置', h('div.cs', {},
         sec('Display', field('备注名', f.remark), field('标题小字', f.subtitle), field('他头像旁', f.cap1), field('你头像旁', f.capMe)),
         sec('Reply', row('回复方式', f.rmode), row('一次最多回几条', f.maxLines), row('等几秒再回', f.delay), row('上下文条数', f.ctx)),
+        sec('Bilingual', row('双语回复', toggle(biOn, v => biOn = v)), row('他说的语言', f.biLang)),
         sec('Time', row('时间感知', toggle(timeSense, v => timeSense = v)), row('显示消息时间', toggle(showTime, v => showTime = v)), field('他在哪座城市', f.city), row('他的时区', f.tz)),
         sec('Inner', row('让他看图', toggle(vision, v => vision = v)), row('心声与状态', toggle(innerVoice, v => innerVoice = v)), row('显示具体数值', toggle(showNums, v => showNums = v))),
         sec('Auto', row('自主生成', toggle(autoOn, v => autoOn = v)), row('频率', f.freq), row('他几点睡', f.sleepS), row('几点醒', f.sleepE), row('每天最多', f.autoCap)),
@@ -222,7 +221,7 @@ const Chat = {
         { actions: [h('button.btn.ghost', { onclick: () => s.close() }, '取消'), h('button.btn.dark', { onclick: async () => {
           Object.assign(c, { remark: f.remark.value.trim(), subtitle: f.subtitle.value.trim(), cap1: f.cap1.value.trim(), capMe: f.capMe.value.trim(),
             maxLines: Math.max(1, Math.min(10, +f.maxLines.value || 5)), delaySec: Math.max(0, Math.min(30, +f.delay.value)), ctxN: Math.max(6, Math.min(80, +f.ctx.value || 24)),
-            fontSize: Math.max(12, Math.min(20, +f.font.value || 14)), vision, showTime, timeSense, innerVoice, showNums, autoOn, autoFreq: f.freq.value, sleepS: f.sleepS.value, sleepE: f.sleepE.value, autoCap: Math.max(1, Math.min(30, +f.autoCap.value || 6)), city: f.city.value.trim(), tz: f.tz.value, replyMode: f.rmode.value });
+            fontSize: Math.max(12, Math.min(20, +f.font.value || 14)), vision, showTime, timeSense, innerVoice, showNums, autoOn, autoFreq: f.freq.value, sleepS: f.sleepS.value, sleepE: f.sleepE.value, autoCap: Math.max(1, Math.min(30, +f.autoCap.value || 6)), city: f.city.value.trim(), tz: f.tz.value, replyMode: f.rmode.value, bi: { on: biOn, lang: f.biLang.value } });
           await saveChar(c); s.close(); await load(); ensureKo(); syncSend();
         } }, '保存')] });
     }
@@ -637,7 +636,7 @@ const Chat = {
           prompt.push({ role: 'system', content: `（视角铁律：你只是${c.name}，只写${c.name}自己发出的消息。绝对不要替${you}说话、不要写${you}的回复或台词、不要模仿${you}的口吻（比如用${you}对你的称呼来叫你自己），也不要替${you}做决定。${you}还没回复时，就以${c.name}的身份继续或者安静等待。）` }); }
         if (!input) prompt.push({ role: 'user', content: `（${mask.name && mask.name !== '你' ? mask.name : '对方'}这会儿还没回复。你是${c.name}，如果想主动说点什么就发，不想就只输出状态块。）` });
         if (scene === 'chat') prompt.push({ role: 'system', content: '（现在是线上：你们隔着手机在发消息，你看不到对方，对方也看不到你。只输出要发出去的文字消息本身。严禁出现任何括号里的动作、神态、旁白或场景描写，不要写（）、()、【】或*…*，哪怕之前见面时这样写过。偶尔（很少）发出一句话又后悔，可以单独一行写 [撤回] 那句话，它会发出去几秒后被你撤回。想的时候也可以单独一行发：[红包] 金额|祝福、[亲属卡] 每月额度|备注、[位置] 地点|详细地址、[分享音乐] 歌名|歌手；对方给你的红包或亲属卡你想收，就单独一行写 [收下]。都按需、很少用。）' });
-        const bi = await kvGet('bilingual', { on: false, lang: '英语' });
+        const bi = c.bi || await kvGet('bilingual', { on: false, lang: '英语' });
         if (bi.on && scene === 'chat') prompt.push({ role: 'system', content: `（双语模式：每条消息都写成「${bi.lang}原文 // 中文翻译」，特殊行除外。）` });
         if (opt.hint) prompt.push({ role: 'system', content: `（重新回复这一轮，围绕这个方向/关键词来回：${opt.hint}。保持你的性格和说话方式，不要提到这是重写。）` });
         if (opt.anxious) {

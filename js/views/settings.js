@@ -124,17 +124,12 @@ export const SettingsHome = {
       box.replaceChildren(
         h('div.section-t', { style: { marginTop: '4px' } }, 'Connection'),
         listCard(row('link', 'API 配置', api ? `${api.name} · ${api.model || '未选模型'}` : '未连接', () => push(ApiPage))),
-        h('div.section-t', {}, 'Bilingual'),
-        card(h('div.kv', {}, h('span', {}, '双语回复'), toggle(bi.on, async v => { bi.on = v; await kvSet('bilingual', bi); })),
-          langSeg),
         h('div.section-t', {}, 'Anxious'),
         card(h('div.kv', {}, h('span', {}, '焦虑连发'), toggle(ax.on, async v => { ax.on = v; await kvSet('anxious', ax); })),
                     num('wait', '多久没回开始', '分钟'), num('count', '最多连发几轮', '轮')),
         h('div.section-t', {}, 'Prompt'),
         listCard(row('doc', '预设', '', () => push(PresetEditor)), row('regex', '正则美化', '', () => push(RegexList))),
-        h('div.section-t', {}, 'Voice'),
-        listCard(row('wave', '语音', '', () => toast('语音待接'), h('span.badge', {}, '待接'))),
-        h('p.note', { style: { textAlign: 'center', marginTop: '24px' } }, 'eve · v0.3'));
+        );
     };
     entry.reload = draw; draw();
   },
