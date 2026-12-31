@@ -12,6 +12,8 @@ import DiaryView from './diary.js';
 import Moments from './moments.js';
 import CalendarView from './calendar.js';
 import LettersView from './letters.js';
+import MusicView from './music.js';
+import { widgetTracks } from '../music.js';
 
 const WK = ['SUNDAY', 'MONDAY', 'TUESDAY', 'WEDNESDAY', 'THURSDAY', 'FRIDAY', 'SATURDAY'];
 const KEY = 'homeLayout';
@@ -36,7 +38,7 @@ const CATALOG = {
 export const APPS = {
   card: { name: '人设卡', icon: 'edit' }, memory: { name: '记忆', icon: 'spark' },
   diary: { name: '日记', icon: 'diary' }, moments: { name: '动态', icon: 'orbit' },
-  calendar: { name: '日历', icon: 'cal' }, letters: { name: '慢递', icon: 'mail' },
+  calendar: { name: '日历', icon: 'cal' }, letters: { name: '慢递', icon: 'mail' }, music: { name: '音乐', icon: 'music' },
 };
 const DEFAULT = [{ id: 'w1', t: 'together' }, { id: 'w2', t: 'online' }, { id: 'w3', t: 'today' },
   { id: 'a1', app: 'card' }, { id: 'a2', app: 'memory' }, { id: 'a3', app: 'diary' }, { id: 'a4', app: 'moments' }, { id: 'a5', app: 'calendar' }, { id: 'a6', app: 'letters' }];
@@ -64,6 +66,7 @@ export default {
       else if (app === 'diary') push(DiaryView, { charId: c.id });
       else if (app === 'calendar') push(CalendarView, { charId: c.id });
       else if (app === 'letters') push(LettersView, { charId: c.id });
+      else if (app === 'music') push(MusicView);
       else if (app === 'moments') push({ ...Moments, header: undefined, title: '动态', sub: 'moments' });
     };
     const av = (cls = '') => { const d = h('i.ph-av' + cls); if (data.u) d.style.backgroundImage = `url(${data.u})`; else d.textContent = c.name.slice(0, 1); return d; };
@@ -102,6 +105,7 @@ export default {
           if (t === 'listen' && data.u) src = src.replace('https://pic.imgdd.cc/item/69c1224b130ccf01302d4be6.jpg', data.u);
           if (t === 'listen') { const mk = await kvGet('mask', {}); const mu = mk?.avatar ? await bUrl(mk.avatar) : ''; if (mu) src = src.replace('https://pic.imgdd.cc/item/69c12215130ccf01302d4ba1.jpg', mu); }
           if (!/<body/i.test(src)) src = '<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><body style="margin:0;background:transparent">' + src;
+          if (t === 'listen') { const tr = await widgetTracks().catch(() => []); if (tr.length) src = src.replace(/const playlistData = \[[\s\S]*?\];/, 'const playlistData = ' + JSON.stringify(tr).replace(/</g, '\\u003c') + ';'); }
           if (t === 'listen') src += '<style>html,body{height:100%;overflow:hidden;margin:0}#censy-listen-wrapper{transform-origin:top center;height:240px!important;padding-top:14px;box-sizing:border-box}.censy-listen-data{margin-top:8px!important;gap:8px!important}.censy-design-tag{display:none}.censy-ctrl-btn{width:32px!important;height:32px!important}.censy-ctrl-btn svg{width:18px!important;height:18px!important}.censy-ctrl-btn.main-btn{width:48px!important;height:48px!important;border:1.5px solid rgba(255,255,255,.75)!important;background:rgba(255,255,255,.2)!important;color:#fff!important;box-shadow:0 2px 10px rgba(0,0,0,.35)}.censy-ctrl-btn.main-btn svg{width:22px!important;height:22px!important}</style><script>(function(){function f(){var w=document.getElementById("censy-listen-wrapper");if(!w)return;var s=Math.min(1.5,innerHeight/240,innerWidth/300);w.style.transform="scale("+s+")";w.style.width=(100/s)+"%";w.style.marginLeft=((1-1/s)*50)+"%"}addEventListener("load",f);addEventListener("resize",f);setTimeout(f,30)})()<\/script>';
           fr.srcdoc = src; })();
         const w = h('div.ph-w.ph-code' + (t === 'listen' ? '.listen' : '.glass') + (it.plate === 'dark' ? '.dark' : ''), {}, fr, h('div.ph-code-shield'));
@@ -307,6 +311,7 @@ export default {
       if (!c) { grid.replaceChildren(h('div.empty', {}, h('b', {}, '还没有人住进来'))); return; }
       { const tb = head.querySelector('.vh-t b'); if (tb) tb.textContent = c.remark || c.name || '人设'; }
       items = (await kvGet(KEY)) || DEFAULT.map(x => ({ ...x }));
+      if (!items.some(x => x.app === 'music') && !(await kvGet('musicAppAdded'))) { items.push({ id: uid(), app: 'music' }); kvSet('musicAppAdded', 1); kvSet(KEY, items); }
       for (const it of items) if (it.t === 'fate') { it._fp = await Promise.all((it.ph || []).map(x => bUrl(x).catch(() => ''))); const cc = it.charId && it.charId !== 'none' && (await chars()).find(x => x.id === it.charId); it._av = it.charId === 'none' ? '' : cc ? await avatarUrl(cc) : undefined; }
       for (const it of items) if (it.t === 'frame') it._fp = await Promise.all((it.ph || []).map(x => bUrl(x).catch(() => '')));
       for (const it of items) if (it.t === 'rain') { it._bg = it.bgId ? await bUrl(it.bgId).catch(() => '') : ''; it._ph = it.phId ? await bUrl(it.phId).catch(() => '') : ''; const cc = it.charId && (await chars()).find(x => x.id === it.charId); it._who = cc ? (cc.remark || cc.name) : ''; it._av = await avatarUrl(cc || c).catch(() => ''); }
