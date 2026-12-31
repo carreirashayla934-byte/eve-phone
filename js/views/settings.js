@@ -3,6 +3,7 @@ import { all, get, put, del, uid, kvGet, kvSet, exportAll, importAll, usage, sav
 import { listModels, testProfile } from '../api.js';
 import { MARKERS, SCENES, defaultPreset } from '../prompt.js';
 import { ApiPage } from './apiface.js';
+import * as TTS from '../tts.js';
 import { DEFAULTS as GLASS_DEF, setParams, params as glassParams, setWallpaper } from '../glass.js';
 
 const card = (...k) => h('section.card.glass', {}, ...k);
@@ -110,6 +111,29 @@ export const MaskEdit = {
   },
 };
 
+/* ================= 语音 (TTS, after lover's tts.js) ================= */
+export const VoicePage = {
+  id: 'voice', title: '语音', sub: 'voice',
+  render(el, p, { entry }) {
+    const box = h('div.wrap'); el.append(box);
+    (async () => {
+      const cfg = await TTS.getCfg(); let prov = cfg.provider || 'system';
+      const f = { key: input(cfg.apiKey || '', 'API Key', 'password'), base: input(cfg.baseUrl || '', ''), model: input(cfg.model || '', ''), group: input(cfg.groupId || '', 'Group ID'), voice: input(cfg.defaultVoice || '', '') };
+      const seg = h('div.seg'); const body = h('div');
+      const draw = () => {
+        seg.replaceChildren(...Object.entries(TTS.PROVIDERS).map(([k, v]) => h('button' + (prov === k ? '.on' : ''), { onclick: () => { prov = k; draw(); } }, v.label)));
+        const P = TTS.PROVIDERS[prov]; f.base.placeholder = P.base || ''; f.model.placeholder = P.model || ''; f.voice.placeholder = P.voiceHint || '';
+        body.replaceChildren(...(P.needKey ? [card(field('API Key', f.key), field('接口地址', f.base), field('模型', f.model), prov === 'minimax' ? field('Group ID', f.group) : null, field('默认音色', f.voice))] : []));
+      };
+      const save = async () => TTS.setCfg({ provider: prov, apiKey: f.key.value.trim(), baseUrl: f.base.value.trim(), model: f.model.value.trim(), groupId: f.group.value.trim(), defaultVoice: f.voice.value.trim() });
+      const test = h('input.in', { value: '早点睡，别熬了，我在呢。' });
+      box.append(h('div.section-t', { style: { marginTop: '4px' } }, 'Provider'), seg, body,
+        h('div.section-t', {}, 'Try'), card(test, h('div.btns', {}, h('button.btn', { onclick: async () => { await save(); TTS.unlock(); TTS.speak(test.value, {}); } }, '试听'), h('button.btn.dark', { onclick: async () => { await save(); toast('存好了'); pop(); } }, '保存'))));
+      draw();
+    })();
+  },
+};
+
 /* ================= SETTINGS HOME (tab) ================= */
 export const SettingsHome = {
   id: 'settings', title: '设置', sub: 'settings',
@@ -119,6 +143,7 @@ export const SettingsHome = {
       const api = await (await import('../api.js')).profileFor('chat');
       const bi = await kvGet('bilingual', { on: false, lang: '英语' });
       const ax = await kvGet('anxious', { on: false, wait: 5, count: 3 });
+      const tts = await TTS.getCfg();
       const langSeg = h('div.seg', { style: { marginTop: '10px' } }, ...['英语', '韩语', '日语', '法语'].map(l => { const b = h('button' + (bi.lang === l ? '.on' : ''), { onclick: async () => { bi.lang = l; await kvSet('bilingual', bi); langSeg.querySelectorAll('button').forEach(x => x.classList.remove('on')); b.classList.add('on'); } }, l); return b; }));
       const num = (k, label, unit) => { const i = h('input.in', { type: 'number', value: ax[k], min: 1, style: { width: '72px', textAlign: 'center', padding: '8px' } }); i.onchange = async () => { ax[k] = Math.max(1, +i.value || 1); await kvSet('anxious', ax); }; return h('div.kv', {}, h('span', {}, label), h('div', { style: { display: 'flex', alignItems: 'center', gap: '6px' } }, i, h('span', {}, unit))); };
       box.replaceChildren(
@@ -129,6 +154,8 @@ export const SettingsHome = {
                     num('wait', '多久没回开始', '分钟'), num('count', '最多连发几轮', '轮')),
         h('div.section-t', {}, 'Prompt'),
         listCard(row('doc', '预设', '', () => push(PresetEditor)), row('regex', '正则美化', '', () => push(RegexList))),
+        h('div.section-t', {}, 'Voice'),
+        listCard(row('wave', '语音', TTS.PROVIDERS[tts.provider]?.label || '手机自带', () => push(VoicePage))),
         );
     };
     entry.reload = draw; draw();

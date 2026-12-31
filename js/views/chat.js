@@ -7,6 +7,9 @@ import { CharEdit } from './character.js';
 import MemoryView from './memory.js';
 import { postMoment } from './moments.js';
 import { saveBlob, blobUrl as bUrl, blobSrc as bSrc } from '../db.js';
+import * as TTS from '../tts.js';
+import * as STT from '../stt.js';
+import { TOOLS, weather } from '../tools.js';
 
 // replies keep generating after you leave the chat; one generation per character at a time
 const inflight = new Map(); // charId -> Promise
@@ -35,7 +38,18 @@ const Chat = {
     const send = h('button.send', { 'aria-label': '发送', disabled: true }, icon('send', 20));
     const plus = h('button', { 'aria-label': '更多' }, icon('plus'));
     const tools = h('div.pmenu', {}, h('div.pm-bg'), h('div.pm-list'));
-    const composer = h('div.composer', {}, h('div.bar', {}, plus, h('div.fld', {}, ta), send));
+    // 语音输入: tap to speak, words land in the box; tap again to stop
+    let micCtl = null;
+    const vbtn = h('button.vbtn', { 'aria-label': '语音输入', onclick: async () => {
+      if (micCtl) { micCtl.abort(); return; }
+      if (!STT.hasSTT()) { toast('这台手机不支持语音识别'); return; }
+      const base = ta.value; micCtl = new AbortController(); vbtn.classList.add('on');
+      const r = await STT.listen({ lang: 'zh-CN', maxMs: 15000, signal: micCtl.signal, interim: t => { ta.value = base + t; ta.dispatchEvent(new Event('input')); } });
+      micCtl = null; vbtn.classList.remove('on');
+      if (r.text) { ta.value = base + r.text; ta.dispatchEvent(new Event('input')); ta.focus(); }
+      else if (r.reason === 'deaf' || r.reason === 'error') toast('没听到声音');
+    } }, icon('mic', 19));
+    const composer = h('div.composer', {}, h('div.bar', {}, plus, h('div.fld', {}, ta), vbtn, send));
     page.append(tools, composer);
     head.querySelectorAll('.glass').forEach(x => x.classList.remove('glass'));
     const title = head.querySelector('.vh-t');
@@ -88,6 +102,24 @@ const Chat = {
       }
     }
 
+    async function callNow() {
+      const { startCall } = await import('./call.js');
+      startCall({ c, onLogged: async m => { const prev = list[list.length - 1]; list.push(m); msgs.append(live(await node(m, prev))); linkRails(); scrollEnd(); } });
+    }
+    function toolSheet() {
+      const on = { ...(c.tools || {}) };
+      const out = h('p.tb-out');
+      const s = sheet('工具箱', h('div.cs', {}, h('div.cs-card', {}, ...TOOLS.map(([k, n]) => h('div.cs-row', {}, h('span', {}, n), toggle(!!on[k], v => on[k] = v)))),
+        h('div.btns', {}, h('button.btn', { onclick: async () => { out.textContent = '…'; try { out.textContent = await weather(c.city || ''); } catch (e) { out.textContent = e.message; } } }, '看看' + (c.city || '他那边') + '的天气')), out),
+        { actions: [h('button.btn.ghost', { onclick: () => s.close() }, '取消'), h('button.btn.dark', { onclick: async () => { c.tools = on; await saveChar(c); s.close(); } }, '保存')] });
+    }
+    function callEl(m) {
+      const mine = m.role === 'user', d = m.call?.duration || 0, miss = !d;
+      const wrap = h('div.cardx'); wrap.innerHTML = `<button class="cc-call${miss ? ' is-miss' : ''}"><span class="cc-call__ico"><svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor"><path d="M6.6 2.8c.6-.3 1.3-.1 1.6.5l1.9 3.4c.3.6.2 1.3-.3 1.7L8.4 9.6c1.1 2.4 3.4 4.8 6 6l1.2-1.4c.4-.5 1.1-.6 1.7-.3l3.4 1.9c.6.3.8 1 .5 1.6l-1 2c-.5 1-1.6 1.6-2.7 1.4C10.4 19.8 4.2 13.6 3.2 6.5c-.2-1.1.4-2.2 1.4-2.7z"/></svg></span><span class="cc-call__txt"><b>语音通话</b><span>${miss ? (mine ? '已取消' : '未接') : String(Math.floor(d / 60)).padStart(2, '0') + ':' + String(d % 60).padStart(2, '0')}</span></span><span class="cc-call__src">${mine ? '你打给' + (c.remark || c.name) : (c.remark || c.name) + ' 打来'}</span></button>`;
+      wrap.onclick = () => { const tr = m.call?.transcript || []; if (!tr.length) { callNow(); return; }
+        sheet('通话记录', h('div.find-l', {}, ...tr.map(x => h('div.find-r', {}, h('time', {}, x.who === 'me' ? (mask.name || '我') : (c.remark || c.name)), h('p', {}, x.text))))); };
+      return wrap;
+    }
     function buildTools() {
       let i = 0; const t = (ic, label, fn) => h('button.pm-row', { style: { '--i': i++ }, onclick: () => { pmClose(); fn(); } }, h('span.pm-ic', {}, icon(ic, 22)), h('span', {}, label));
       tools.querySelector('.pm-list').replaceChildren(
@@ -99,6 +131,8 @@ const Chat = {
         t('pin', '位置', () => cardSheet('loc')),
         t('wave', '分享音乐', () => cardSheet('music')),
         t('orbit', '发动态', async () => { toast('他在想发什么…'); try { await postMoment(c); toast('他发了一条动态'); } catch (e) { toast(e.message); } }),
+        t('phone', '语音通话', callNow),
+        t('tool', '工具箱', toolSheet),
         t('search', '查找', findSheet),
         t('trash', '清空', clearAll),
       );
@@ -204,6 +238,7 @@ const Chat = {
       f.autoCap = num(c.autoCap || 6, 1, 30);
       const bi0 = c.bi || await kvGet('bilingual', { on: false, lang: '英语' }); let biOn = !!bi0.on;
       f.biLang = h('select.in.cs-sel', {}, ...['英语', '日语', '韩语', '法语', '德语', '西班牙语', '俄语', '粤语'].map(l => h('option', { value: l, selected: (bi0.lang || '英语') === l }, l)));
+      f.voice = input(c.voice || '', '音色 ID');
       let vision = c.vision !== false; let showTime = c.showTime !== false, timeSense = c.timeSense !== false, innerVoice = c.innerVoice !== false, showNums = c.showNums !== false;
       f.city = input(c.city || '', '和你同一座城市');
       const TZ = [['', '和我一样'], ['Asia/Shanghai', '北京'], ['Asia/Tokyo', '东京'], ['Asia/Seoul', '首尔'], ['Europe/London', '伦敦'], ['Europe/Paris', '巴黎'], ['America/New_York', '纽约'], ['America/Los_Angeles', '洛杉矶'], ['Australia/Sydney', '悉尼']];
@@ -212,6 +247,7 @@ const Chat = {
       const s = sheet('聊天设置', h('div.cs', {},
         sec('Display', field('备注名', f.remark), field('标题小字', f.subtitle), field('他头像旁', f.cap1), field('你头像旁', f.capMe)),
         sec('Reply', row('回复方式', f.rmode), row('一次最多回几条', f.maxLines), row('等几秒再回', f.delay), row('上下文条数', f.ctx)),
+        sec('Voice', field('他的音色', f.voice)),
         sec('Bilingual', row('双语回复', toggle(biOn, v => biOn = v)), row('他说的语言', f.biLang)),
         sec('Time', row('时间感知', toggle(timeSense, v => timeSense = v)), row('显示消息时间', toggle(showTime, v => showTime = v)), field('他在哪座城市', f.city), row('他的时区', f.tz)),
         sec('Inner', row('让他看图', toggle(vision, v => vision = v)), row('心声与状态', toggle(innerVoice, v => innerVoice = v)), row('显示具体数值', toggle(showNums, v => showNums = v))),
@@ -221,7 +257,7 @@ const Chat = {
         { actions: [h('button.btn.ghost', { onclick: () => s.close() }, '取消'), h('button.btn.dark', { onclick: async () => {
           Object.assign(c, { remark: f.remark.value.trim(), subtitle: f.subtitle.value.trim(), cap1: f.cap1.value.trim(), capMe: f.capMe.value.trim(),
             maxLines: Math.max(1, Math.min(10, +f.maxLines.value || 5)), delaySec: Math.max(0, Math.min(30, +f.delay.value)), ctxN: Math.max(6, Math.min(80, +f.ctx.value || 24)),
-            fontSize: Math.max(12, Math.min(20, +f.font.value || 14)), vision, showTime, timeSense, innerVoice, showNums, autoOn, autoFreq: f.freq.value, sleepS: f.sleepS.value, sleepE: f.sleepE.value, autoCap: Math.max(1, Math.min(30, +f.autoCap.value || 6)), city: f.city.value.trim(), tz: f.tz.value, replyMode: f.rmode.value, bi: { on: biOn, lang: f.biLang.value } });
+            fontSize: Math.max(12, Math.min(20, +f.font.value || 14)), vision, showTime, timeSense, innerVoice, showNums, autoOn, autoFreq: f.freq.value, sleepS: f.sleepS.value, sleepE: f.sleepE.value, autoCap: Math.max(1, Math.min(30, +f.autoCap.value || 6)), city: f.city.value.trim(), tz: f.tz.value, replyMode: f.rmode.value, bi: { on: biOn, lang: f.biLang.value }, voice: f.voice.value.trim() });
           await saveChar(c); s.close(); await load(); ensureKo(); syncSend();
         } }, '保存')] });
     }
@@ -275,6 +311,8 @@ const Chat = {
       row.append(h('div.rail', {}, h('i')));
       if (m.kind === 'photos') {
         row.append(await photoStack(m));
+      } else if (m.kind === 'call') {
+        row.append(callEl(m));
       } else if (CARDS[m.kind]) {
         row.append(cardEl(m));
       } else if (m.kind === 'ticket') {
@@ -341,7 +379,7 @@ const Chat = {
       const lastAI = [...list].reverse().find(x => x.role === 'assistant' && x.kind !== 'sys');
       const isLatest = lastAI && list.indexOf(m) >= list.findLastIndex(x => x.role === 'user');
       const btn = (ic, fn) => h('button', { onclick: e => { e.stopPropagation(); fn(); } }, icon(ic, 15));
-      const speak = () => { const u = new SpeechSynthesisUtterance(String(m.content || '')); u.lang = 'zh-CN'; speechSynthesis.cancel(); speechSynthesis.speak(u); };
+      const speak = () => { TTS.unlock(); TTS.speak(String(m.content || '').split(/\s*\/\/\s*/)[0], { voice: c.voice || '' }); };
       const qt = h('div.qt', {}, isLatest && !busy ? btn('refresh', () => { qt.remove(); regenAsk(); }) : null, btn('wave', speak),
         btn('doc', () => { navigator.clipboard?.writeText(m.content); toast('已复制'); qt.remove(); }), btn('more', () => { qt.remove(); menu(m); }));
       row.append(qt);
@@ -557,6 +595,8 @@ const Chat = {
         prevAt = m.at;
         if (m.kind === 'recall') { out.push({ role: m.role === 'user' ? 'user' : 'assistant', content: m.role === 'user' ? '[撤回了一条消息]' : `[你发了又撤回的话：${m.recalled || ''}]`, at: m.at }); continue; }
         if (CARDS[m.kind]) { out.push({ role: m.role === 'user' ? 'user' : 'assistant', content: cardText(m), at: m.at }); continue; }
+        if (m.kind === 'call') { const tr = (m.call?.transcript || []).slice(-8).map(x => (x.who === 'me' ? '对方' : '你') + '：' + x.text).join(' / ');
+          out.push({ role: 'user', content: `[${m.content}${tr ? '，电话里说了：' + tr : ''}]`, at: m.at }); continue; }
         if (m.kind === 'photos') { out.push({ role: 'user', content: `[发了${(m.imgs || []).length}张图片]` + (i >= src.length - 8 ? `⟦img:${(m.imgs || []).join(',')}⟧` : ''), at: m.at }); continue; }
         let content = m.kind === 'ticket' ? `[转账 ¥${m.content.split('|')[0]} ${m.content.split('|')[1] || ''}]` : m.content;
         if (m.mode === 'offline' && c.mode !== 'offline') content = '[当时在线下见面] ' + content;
@@ -615,7 +655,7 @@ const Chat = {
           if (close) { inSt = false; await takeState(stBuf.join('\n')); }
           return;
         }
-        if (scene === 'chat' && !/^\[(心情|状态|记住|动态|转账|心声|翻记录|撤回|红包|亲属卡|位置|分享音乐|收下)\]/.test(line)) { line = line.replace(/（[^）]*）|\([^)]*\)|\*[^*]+\*|＊[^＊]+＊/g, '').trim(); if (!line) return; }
+        if (scene === 'chat' && !/^\[(心情|状态|记住|动态|转账|心声|翻记录|天气|撤回|红包|亲属卡|位置|分享音乐|收下)\]/.test(line)) { line = line.replace(/（[^）]*）|\([^)]*\)|\*[^*]+\*|＊[^＊]+＊/g, '').trim(); if (!line) return; }
         if (scene === 'chat' && shown.length >= (c.maxLines || 5) && !/^\[/.test(line)) return;
         const r = await handleSpecial(line); if (r === null) return;
         const m = await addMessage({ charId: c.id, role: 'assistant', content: r.content, kind: r.kind, mode: c.mode || 'online', ...(opt.auto ? { auto: true } : {}) });
@@ -645,7 +685,10 @@ const Chat = {
           anxRound++;
           prompt.push({ role: 'system', content: `（${mask.name || '对方'}已经${mins}分钟没回你了，这是你第${anxRound}次忍不住发消息。按你的性格再发 1~3 条：可以追问、撒娇、生闷气、担心，或者假装不在意。不要重复之前说过的话。）` });
         }
+        if (!opt.found && c.tools?.weather) prompt.push({ role: 'system', content: `（想知道某地天气时，单独一行写 [天气] 城市名${c.city ? '（你在' + c.city + '）' : ''}，会把实时天气给你，你再接着回。）` });
         if (!opt.found) prompt.push({ role: 'system', content: '（你可以翻你们以前的聊天记录：想不起某件事、想确认对方以前说过什么时，单独一行写 [翻记录] 关键词，会把找到的原文给你，你再接着回。记不清的事不要编。用 [记住] 时可以在末尾加 #重要度(1-10) #情绪词，例如：[记住] 她怕打雷 #7 #担心）' });
+        else if (String(opt.found.q).startsWith('⛅')) { let w = ''; try { w = await weather(opt.found.q.slice(1)); } catch (e) { w = '没查到：' + e.message; }
+          prompt.push({ role: 'system', content: `（你查到的天气：${w} 自然地接着回，不要说“我查了天气”，也不要再写 [天气]。）` }); }
         else { const { searchChats, chatsText } = mem; const found = await searchChats(c.id, opt.found.q, { n: 6 });
           prompt.push({ role: 'system', content: found.length ? `（你翻到了这些以前的聊天原文，自然地接着回，不要说“我查了记录”，也不要再写 [翻记录]：\n${chatsText(found, mask.name || '你', c.name)}）` : '（你翻了翻，没找到相关的记录。记不清就照实说，不要编，也不要再写 [翻记录]。）' }); }
         if (opt.auto) {
@@ -706,6 +749,8 @@ const Chat = {
     // special lines: [心情] [记住] [动态] [转账]
     let searchQ = '';
     async function handleSpecial(line) {
+      const wq = line.match(/^\[天气\]\s*(.*)$/);
+      if (wq) { if (!searchQ && c.tools?.weather) { searchQ = '⛅' + (wq[1].trim() || c.city || '').slice(0, 20); const m = await addMessage({ charId: c.id, role: 'system', kind: 'sys', system: true, content: '他看了看天气' }); list.push(m); msgs.lastElementChild.before(sysNote(m)); } return null; }
       const sq = line.match(/^\[翻记录\]\s*(.+)$/);
       if (sq) { if (!searchQ) { searchQ = sq[1].trim().slice(0, 30); const m = await addMessage({ charId: c.id, role: 'system', kind: 'sys', system: true, content: '他翻了翻以前的聊天' }); list.push(m); msgs.lastElementChild.before(sysNote(m)); } return null; }
       const rc = line.match(/^\[撤回\]\s*(.*)$/); if (rc) { const t = rc[1].trim();

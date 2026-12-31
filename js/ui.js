@@ -38,6 +38,7 @@ const P = {
   gear: '<circle cx="11" cy="12" r="2.8"/><path d="M11 3.5v2.2M11 18.3v2.2M2.5 12h2.2M17.3 12h2.2M5 6l1.6 1.6M15.4 16.4L17 18M5 18l1.6-1.6M15.4 7.6L17 6"/>',
   send: '<path d="M4.5 11.5L19.5 4.5 13 19.5l-2.3-6.2z"/><path d="M10.7 13.3l3.8-3.8"/>',
   wave: '<path d="M3 10.5v3M7 7v10M11 4v16M15 8v8M19 10.5v3"/>',
+  mic: '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/>',
   trash: '<path d="M4.5 7h14M9.5 7V4.5h4V7M6.5 7l1 13h8l1-13"/><path d="M10 11v5M13 11v5"/>',
   edit: '<path d="M4 20h4L18.5 9.5l-4-4L4 16z"/><path d="M12.5 7.5l4 4"/>',
   check: '<path d="M5 12.5l4.5 4.5L19 7"/>',
