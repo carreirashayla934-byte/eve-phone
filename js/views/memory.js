@@ -5,6 +5,7 @@ import * as mem from '../memory.js';
 import { fmtTime } from '../prompt.js';
 
 const TABS = [['candidate', '待确认'], ['core', '核心'], ['long', '长期'], ['event', '事件流'], ['summary', '回顾']];
+const EN = { candidate: 'Pending', core: 'Core', long: 'Long', event: 'Events', summary: 'Recap' };
 const HINT = {
   candidate: '他想记住、或整理旧对话时提出的事。点 ✓ 才会放进长期记忆；和已有记忆相似的会标出来，不会自动合并。',
   core: '每次说话都会带上：你们是什么关系、绝对不能忘的事。',
@@ -18,7 +19,21 @@ export default {
   render(el, { charId }, { head }) {
     let tab = 'candidate'; let cat = '';
     head.querySelector('.vh-r').append(h('button.glass', { 'aria-label': '记忆工具', onclick: () => tools() }, icon('more')), h('button.glass', { 'aria-label': '新增', onclick: () => editor() }, icon('plus')));
-    const seg = h('div.seg');
+    // folders on an isometric floor (cover flow): the one in front is the layer you read below
+    const flow = h('div.mflow'), floor = h('i.mf-floor'), stage = h('div.mf-stage');
+    flow.append(floor, stage);
+    const cap = h('div.mf-cap'), nav = h('div.mf-nav');
+    const seg = h('div.mf-head', {}, flow, cap, nav);
+    let fx = 0, dragX = null;
+    const pos = (f) => stage.querySelectorAll('.mfd').forEach((n, i) => { const d = i - f, a = Math.abs(d), s = Math.sign(d);
+      n.style.transform = `perspective(900px) translate3d(${d * 72}px, ${-d * 26 - (a < .5 ? 18 * (1 - a * 2) : 0)}px, ${-a * 70}px) rotateY(${Math.max(-1, Math.min(1, d)) * -40}deg) scale(${Math.max(.62, 1.12 - a * .16)})`;
+      n.style.zIndex = String(100 - Math.round(a * 10)); n.style.opacity = a > 3.2 ? '0' : String(1 - Math.max(0, a - 2.2) * .8);
+      n.classList.toggle('front', a < .5); });
+    flow.addEventListener('pointerdown', e => { dragX = { x: e.clientX, f: fx, moved: false }; try { flow.setPointerCapture(e.pointerId); } catch {} stage.classList.add('drag'); });
+    flow.addEventListener('pointermove', e => { if (!dragX) return; const dx = e.clientX - dragX.x; if (Math.abs(dx) > 5) dragX.moved = true; fx = Math.max(-.4, Math.min(TABS.length - .6, dragX.f - dx / 70)); pos(fx); });
+    const end = () => { if (!dragX) return; const moved = dragX.moved; dragX = null; stage.classList.remove('drag'); const i = Math.max(0, Math.min(TABS.length - 1, Math.round(fx))); if (moved) go(i); };
+    flow.addEventListener('pointerup', end); flow.addEventListener('pointercancel', end);
+    const go = i => { fx = i; pos(i); if (TABS[i][0] !== tab) { tab = TABS[i][0]; cat = ''; draw(); } };
     const list = h('div');
     const cats = h('div.memcats');
     const box = h('div.wrap', {}, seg, cats, list); el.append(box);
@@ -28,26 +43,45 @@ export default {
       head.querySelector('.vh-t b').textContent = `${c?.name || ''}的记忆`;
       const cnt = await mem.counts(charId);
       if (tab === 'candidate' && !cnt.candidate) tab = cnt.total ? 'long' : 'candidate';
-      seg.replaceChildren(...TABS.map(([k, n]) => h('button' + (tab === k ? '.on' : ''), { onclick: () => { tab = k; draw(); } }, `${n} ${cnt[k] || ''}`)));
+      const ti = TABS.findIndex(x => x[0] === tab);
+      if (!stage.children.length) {
+        for (const [i, [k, n]] of TABS.entries()) {
+          const first = (await mem.list(charId, k))[0];
+          const paper = h('div.ph', {}, first ? h('p', {}, String(first.text).slice(0, 46)) : h('b', {}, n.slice(0, 1)));
+          const fd = h('button.fd.mfd', { 'data-k': k, onclick: () => { if (dragX?.moved) return; if (i !== Math.round(fx)) { go(i); return; } fd.classList.add('open'); setTimeout(() => fd.classList.remove('open'), 900); list.scrollIntoView({ behavior: 'smooth', block: 'start' }); } },
+            h('div.fo.gf', {}, h('div.bk'), paper, h('div.fr'), h('div.gf-t', {}, h('small', {}, `${cnt[k] || 0} memories`), h('b', {}, EN[k])),
+              k !== 'summary' ? h('i.gf-add', { role: 'button', 'aria-label': '新增', onclick: e => { e.stopPropagation(); tab = k; editor(); } }) : null));
+          stage.append(fd);
+        }
+        fx = ti; requestAnimationFrame(() => pos(fx));
+      }
+      cap.replaceChildren(h('b', {}, TABS[ti][1] + '记忆'.slice(0, TABS[ti][0] === 'summary' || TABS[ti][0] === 'candidate' || TABS[ti][0] === 'event' ? 0 : 2)), h('span', {}, `${cnt[tab] || 0} 条 · ${EN[tab]}`));
+      nav.replaceChildren(...TABS.map((x, i) => h('i' + (i === ti ? '.on' : ''), { onclick: () => go(i) })));
       let rows = await mem.list(charId, tab);
       const catTab = ['candidate', 'core', 'long'].includes(tab);
       if (catTab && rows.length) {
         const cn = {}; rows.forEach(m => { const k = mem.catOf(m); cn[k] = (cn[k] || 0) + 1; });
         if (cat && !cn[cat]) cat = '';
-        const chip = (k, label) => h('button.mc' + (cat === k ? '.on' : ''), { onclick: () => { cat = k; draw(); } }, label);
+        const chip = (k, label) => h('button.mt' + (cat === k ? '.on' : ''), { onclick: () => { cat = k; draw(); } }, label);
         cats.replaceChildren(chip('', '全部'), ...mem.CATS.filter(k => cn[k]).map(k => chip(k, `${k} ${cn[k]}`)),
-          h('button.mc.ai', { onclick: async (e) => { const b = e.currentTarget; b.disabled = true; try { const n = await mem.autoCat(charId, t => { b.textContent = t; }); toast(n ? `已分好 ${n} 条` : '都分好了'); } catch (er) { toast(er.message); } draw(); } }, 'AI 分类'));
+          h('button.mt.ai', { onclick: async (e) => { const b = e.currentTarget; b.disabled = true; try { const n = await mem.autoCat(charId, t => { b.textContent = t; }); toast(n ? `已分好 ${n} 条` : '都分好了'); } catch (er) { toast(er.message); } draw(); } }, 'AI 分类'));
         cats.hidden = false;
         if (cat) rows = rows.filter(m => mem.catOf(m) === cat);
       } else cats.hidden = true;
       if (!rows.length) { list.replaceChildren(h('div.empty', {}, h('b', {}, '还没有东西'))); return; }
-      list.replaceChildren(h('section.group-card.glass', {}, ...rows.map(m => h('div.mem' + (tab === 'long' && mem.faded(m) ? '.fade' : ''), {},
-        h('div.t', {}, m.text, h('small', {}, [catTab ? mem.catOf(m) : '', fmtTime(m.createdAt), m.from, m.imp ? '#' + m.imp : '', m.feel ? '#' + m.feel : '', m.hits ? `想起 ${m.hits} 次` : '', m.conflict ? `像：「${m.conflict.slice(0, 16)}」` : ''].filter(Boolean).join(' · '))),
-        h('div.a', {},
-          tab === 'candidate' ? h('button', { 'aria-label': '记住', onclick: async () => { await mem.approve(m, 'long'); toast('已放进长期记忆'); draw(); } }, icon('check', 18)) : null,
-          tab === 'long' ? h('button', { 'aria-label': '升为核心', onclick: async () => { m.layer = 'core'; await mem.update(m); toast('升为核心记忆'); draw(); } }, icon('up', 18)) : null,
-          h('button', { 'aria-label': '编辑', onclick: () => editor(m) }, icon('edit', 18)),
-          h('button', { 'aria-label': '删除', onclick: async () => { if (await confirmBox('删掉这条记忆？', '删除', true)) { await mem.remove(m.id); draw(); } } }, icon('trash', 18)))))));
+      // memories as paper slips pulled out of the folder; tap one for its tools (same glass row as chat)
+      const act = (ic, label, fn) => h('button', { 'aria-label': label, onclick: e => { e.stopPropagation(); fn(); } }, icon(ic, 15));
+      list.replaceChildren(h('div.slips', {}, ...rows.map((m, i) => {
+        const meta = [catTab ? mem.catOf(m) : '', fmtTime(m.createdAt), m.from, m.hits ? `想起 ${m.hits} 次` : ''].filter(Boolean).join(' · ');
+        const sl = h('div.slip' + (tab === 'long' && mem.faded(m) ? '.fade' : ''), { style: { '--r': `${(i % 3 - 1) * .5}deg`, '--i': i } },
+          h('p', {}, m.text), h('small', {}, meta), m.conflict ? h('em', {}, `像：「${m.conflict}」`) : null);
+        sl.onclick = () => { const open = sl.querySelector('.qt'); list.querySelectorAll('.slip .qt').forEach(x => x.remove()); if (open) return;
+          sl.append(h('div.qt', {},
+            tab === 'candidate' ? act('check', '记住', async () => { await mem.approve(m, 'long'); toast('已放进长期记忆'); draw(); }) : null,
+            tab === 'long' ? act('up', '升为核心', async () => { m.layer = 'core'; await mem.update(m); toast('升为核心记忆'); draw(); }) : null,
+            act('edit', '编辑', () => editor(m)),
+            act('trash', '删除', async () => { if (await confirmBox('删掉这条记忆？', '删除', true)) { await mem.remove(m.id); draw(); } }))); };
+        return sl; })));
     }
     function editor(m) {
       const t = area(m?.text || '', '写下要记住的事', 4);
