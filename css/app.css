@@ -1434,5 +1434,5 @@ textarea.dos-in{min-height:46px}
 .rm-in{flex:1;min-width:0;border:0;background:transparent;font-size:14px;color:#1b1b1d;outline:none;padding:8px 0}
 .rm-in::placeholder{color:rgba(0,0,0,.38)}
 .rm-send{width:36px;height:36px;border-radius:50%;display:grid;place-items:center;flex:none}
-/* dock lens: a little inside the bar so it never pokes past the bowed ends (user 2027-01-02) */
-.dock .sel{top:9px;height:52px;border-radius:26px}
+/* dock lens: full size, nudged up so it stays inside the bowed bar (user 2027-01-02: 别缩 上移一点) */
+.dock .sel{top:0;height:62px}
