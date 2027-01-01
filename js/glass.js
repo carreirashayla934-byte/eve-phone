@@ -158,7 +158,7 @@ function frame() {
     if (dirty) { gl.bindTexture(gl.TEXTURE_2D, tex); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, bgc); dirty = false; }
     const n = collect();
     gl.viewport(0, 0, glc.width, glc.height);
-    gl.uniform1i(U.uBg, 0); gl.uniform2f(U.uRes, glc.width, glc.height); gl.uniform1f(U.uDpr, DPR); gl.uniform1f(U.uT, (performance.now() - t0) / 1000);
+    gl.uniform1i(U.uBg, 0); gl.uniform2f(U.uRes, glc.width, glc.height); gl.uniform1f(U.uDpr, DPR); gl.uniform1f(U.uT, 0); /* frozen: the moving ripple read as the dock shaking (user 2027-01-02) */
     gl.uniform4fv(U.uRect, rectArr); gl.uniform1fv(U.uRad, radArr); gl.uniform1fv(U.uBend, bendArr); gl.uniform1fv(U.uRot, rotArr); gl.uniform1fv(U.uWhite, whiteArr); gl.uniform1fv(U.uRimAll, rimArr); gl.uniform1i(U.uN, n);
     gl.uniform1f(U.uRefract, P.refract); gl.uniform1f(U.uTint, P.tint); gl.uniform1f(U.uBlur, P.blur);
     gl.uniform1f(U.uEdge, P.edge); gl.uniform1f(U.uShine, P.shine); gl.uniform1f(U.uWobble, P.wobble);
