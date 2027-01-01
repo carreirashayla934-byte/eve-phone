@@ -581,7 +581,7 @@ const Chat = {
       } }, '转给他')] });
     }
     async function toggleMode() {
-      c.mode = c.mode === 'offline' ? 'online' : 'offline'; await saveChar(c);
+      c.mode = c.mode === 'offline' ? 'online' : 'offline'; if (c.mode === 'offline') clearTimeout(anxTimer); await saveChar(c);
       const m = await addMessage({ charId: c.id, role: 'system', kind: 'sys', system: true, content: c.mode === 'offline' ? '—— 你们见面了 ——' : '—— 回到手机上 ——' });
       list.push(m); await load();
     }
@@ -676,6 +676,8 @@ const Chat = {
       return run.then(q => q && !opt.found ? new Promise(r => setTimeout(r, 400)).then(() => reply({ ...opt, found: q })) : undefined);
     }
     async function replyRun(opt = {}) {
+      // 线下 = face to face: he never sends unprompted messages (auto / anxious) while you are together (user 2027-01-02)
+      if ((opt.auto || opt.anxious) && c.mode === 'offline') return;
       busy = true; searchQ = ''; clearTimeout(preT); preTyping?.remove(); preTyping = null;
       const scene = c.mode === 'offline' ? 'offline' : 'chat';
       const hist = historyFor();
@@ -719,6 +721,7 @@ const Chat = {
         { const you = mask.name && mask.name !== '你' ? mask.name : '对方';
           prompt.push({ role: 'system', content: `（视角铁律：你只是${c.name}，只写${c.name}自己发出的消息。绝对不要替${you}说话、不要写${you}的回复或台词、不要模仿${you}的口吻（比如用${you}对你的称呼来叫你自己），也不要替${you}做决定。${you}还没回复时，就以${c.name}的身份继续或者安静等待。）` }); }
         if (!input) prompt.push({ role: 'user', content: `（${mask.name && mask.name !== '你' ? mask.name : '对方'}这会儿还没回复。你是${c.name}，如果想主动说点什么就发，不想就只输出状态块。）` });
+        if (scene === 'offline') prompt.push({ role: 'system', content: `（线下铁律：你们此刻就在同一个地方面对面，不是在发消息，没有手机聊天、没有“回我消息”这回事。紧接着上一段的场景往下写：已经发生过的动作和场景（比如已经到了、已经进门、电梯已经到了）绝对不要再写一遍，时间和位置只能往前推进；先接住${mask.name && mask.name !== '你' ? mask.name : '她'}刚说的话和刚做的事，回应要合逻辑，听懂玩笑和反问。）` });
         if (scene === 'chat') prompt.push({ role: 'system', content: '（现在是线上：你们隔着手机在发消息，你看不到对方，对方也看不到你。只输出要发出去的文字消息本身。严禁出现任何括号里的动作、神态、旁白或场景描写，不要写（）、()、【】或*…*，哪怕之前见面时这样写过。偶尔（很少）发出一句话又后悔，可以单独一行写 [撤回] 那句话，它会发出去几秒后被你撤回。想的时候也可以单独一行发：[红包] 金额|祝福、[亲属卡] 每月额度|备注、[位置] 地点|详细地址、[分享音乐] 歌名|歌手；对方给你的红包或亲属卡你想收，就单独一行写 [收下]。都按需、很少用。）' });
         const bi = c.bi || await kvGet('bilingual', { on: false, lang: '英语' });
         if (bi.on && scene === 'chat') prompt.push({ role: 'system', content: `（双语模式：每条消息都写成「${bi.lang}原文 // 中文翻译」，特殊行除外。）` });
