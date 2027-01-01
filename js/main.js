@@ -20,7 +20,7 @@ const TABS = [
 ];
 const START = 2;
 
-const VERSION = 'v135';
+const VERSION = 'v136';
 async function boot() {
   const splash = runSplash();
   const upd = watchUpdates(splash);
@@ -42,6 +42,7 @@ async function boot() {
   splash.set(92, '打开聊天'); go(START);
   await upd.settle();
   splash.done();
+  import('./music-float.js').then(m => m.initMusicFloat(async () => { const [{ push: ps }, M] = await Promise.all([import('./ui.js'), import('./views/music.js')]); ps(M.default); })).catch(() => {});
   setTimeout(() => import('./storage.js').then(x => x.upkeep()).catch(() => {}), 20000);
 }
 

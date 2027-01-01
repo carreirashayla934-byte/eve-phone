@@ -51,8 +51,14 @@ export async function list(charId, layer) {
   const rows = await byIndex('memories', 'charId', charId);
   return (layer ? rows.filter(r => r.layer === layer) : rows).sort((a, b) => b.createdAt - a.createdAt);
 }
+// memories keep real dates: 今天/明天/后天/昨天… are turned into the calendar day they meant when written (user 2027-01-02)
+export function realDates(text, at = Date.now()) {
+  const md = k => { const d = new Date(at + k * 864e5); return `${d.getMonth() + 1}月${d.getDate()}日`; };
+  const W = { '大前天': -3, '前天': -2, '昨天': -1, '昨晚': -1, '今天': 0, '今晚': 0, '今早': 0, '明天': 1, '明早': 1, '明晚': 1, '后天': 2, '大后天': 3 };
+  return String(text).replace(/(\d{1,2}月\d{1,2}日)?(大前天|前天|昨天|昨晚|今天|今晚|今早|明天|明早|明晚|大后天|后天)/g, (m, has, w) => has ? m : md(W[w]) + (/晚/.test(w) ? '晚上' : /早/.test(w) ? '早上' : ''));
+}
 export async function add(charId, layer, text, extra = {}) {
-  text = (text || '').trim(); if (!text) return null;
+  text = realDates((text || '').trim(), extra.at || Date.now()); if (!text) return null;
   // de-dup: exact or near-identical text in same layer
   const same = (await list(charId, layer)).find(m => m.text === text);
   if (same) return same;

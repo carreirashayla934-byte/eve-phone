@@ -2,7 +2,7 @@
 // and a floating mini player (Apple Music iOS 26), white monochrome Now Playing / album list, dark glass pill.
 import { h, icon, toast, sheet, input, pop } from '../ui.js';
 import { kvGet, kvSet } from '../db.js';
-import { chars, avatarUrl } from '../store.js';
+import { chars, avatarUrl, addMessage, messages } from '../store.js';
 import { complete, profileFor } from '../api.js';
 import { SOURCES, srcName, apiBase, call, search, player, play, toggle, next, prev, lyricAt, listenList, toggleListen, recentList, shuffle, importPlaylist, importFiles } from '../music.js';
 
@@ -87,7 +87,7 @@ export default {
     el.append(top, pages, dock, full);
 
     // ---- paging: pages scroll sideways, the lens follows the finger
-    const go = (i, smooth = true) => { if (i !== 1 && el.classList.contains('rooming')) leave(); pages.scrollTo({ left: i * pages.clientWidth, behavior: smooth ? 'smooth' : 'instant' }); };
+    const go = (i, smooth = true) => { if (el.classList.contains('rooming')) hideRoom(); pages.scrollTo({ left: i * pages.clientWidth, behavior: smooth ? 'smooth' : 'instant' }); };
     const syncLens = () => {
       const f = pages.scrollLeft / Math.max(1, pages.clientWidth); tab = Math.round(f);
       const w = cap.clientWidth - 8, n = TABS.length, lw = w / n;
@@ -184,7 +184,7 @@ export default {
     const CORD = '<svg class="rm-cord" viewBox="0 0 220 132"><g fill="none" stroke="#8a8a90" stroke-width="1.3" stroke-linecap="round"><path d="M44 48C26 96 76 116 110 120"/><path d="M176 48C194 96 144 116 110 120"/><path d="M110 120V132"/></g><rect x="38" y="34" width="10" height="16" rx="5" fill="#fff" stroke="rgba(0,0,0,.22)" stroke-width=".7"/><rect x="172" y="34" width="10" height="16" rx="5" fill="#fff" stroke="rgba(0,0,0,.22)" stroke-width=".7"/><circle cx="110" cy="120" r="2.2" fill="#fff" stroke="rgba(0,0,0,.25)" stroke-width=".6"/></svg>';
     let roomT = 0, roomAt = 0, roomEls = null;
     const avEl = (u, nm, cls) => { const a = h('div.rm-av' + cls); a.innerHTML = `<i>${u ? `<img src="${u}" alt="">` : `<span>${(nm || '·').slice(0, 1)}</span>`}</i><b class="rm-dots"><u></u><u></u><u></u></b>`; return a; };
-    async function joinRoom(c, from) {
+    async function joinRoom(c, from, quick = false) {
       const u = await avatarUrl(c), nm = c.remark || c.name || 'TA';
       const mk = await kvGet('mask', {}); let mu = ''; try { mu = mk.avatar ? await (await import('../db.js')).blobUrl(mk.avatar) : ''; } catch {}
       // fly the tapped bubble to the centre
@@ -196,13 +196,17 @@ export default {
       const st = h('p.rm-st', {}, `等待 ${nm} 加入…`), time = h('small.rm-time'), ttl = h('div.rm-ttl');
       const body = h('div.rm-body'), say = h('div.rm-say');
       const pair = h('div.rm-pair.wait', {}, me, him); pair.insertAdjacentHTML('beforeend', CORD);
-      room.replaceChildren(h('div.rm-top', {}, h('button', { 'aria-label': '结束一起听', onclick: leave }, svg(I.down, 24)), ttl, h('i')),
-        pair, st, say, body);
-      room.classList.add('show'); el.classList.add('rooming'); roomEls = { body, time, st, ttl, nm, c, say };
+      const log = h('div.rm-log'), ti = h('input.rm-in', { placeholder: '和' + nm + '说…', enterkeyhint: 'send' });
+      const sendB = h('button.rm-send.glass', { 'aria-label': '发送', onclick: () => roomSay() }, icon('send', 18));
+      ti.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); roomSay(); } });
+      room.replaceChildren(h('div.rm-top', {}, h('button', { 'aria-label': '收起', onclick: hideRoom }, svg(I.down, 24)), ttl, h('button', { 'aria-label': '结束一起听', onclick: leave }, icon('close', 18))),
+        pair, st, say, body, h('div.rm-chat', {}, log, h('div.rm-bar.glass', {}, ti, sendB)));
+      room.classList.add('show'); el.classList.add('rooming'); roomEls = { body, time, st, ttl, nm, c, say, log, ti, mk };
+      if (quick) { pair.classList.remove('wait'); const rm = await kvGet('listenRoom', null); roomAt = rm?.at || Date.now(); stLine(); drawRoom(); clearInterval(roomT); roomT = setInterval(() => { stLine(); roomTick(); }, 1000); drawMini(); return; }
       setTimeout(async () => {
         if (!room.classList.contains('show')) return;
         pair.classList.remove('wait'); st.textContent = `${nm} 已加入`; window.eveBeep?.('send');
-        roomAt = Date.now(); await kvSet('listenRoom', { cid: c.id, at: roomAt });
+        roomAt = Date.now(); await kvSet('listenRoom', { cid: c.id, at: roomAt }); drawMini(); dispatchEvent(new CustomEvent('eve-music'));
         if (!player.cur) { const q = saved.length ? saved : recent; if (q[0]) play(q[0], q); }
         setTimeout(() => { stLine(); drawRoom(); hisLine(); }, 900);
         clearInterval(roomT); roomT = setInterval(() => { stLine(); roomTick(); }, 1000);
@@ -218,7 +222,26 @@ export default {
         if (line && roomEls === R) { R.say.replaceChildren(h('p', {}, line)); R.say.classList.add('show'); }
       } catch {}
     }
-    async function leave() { clearInterval(roomT); cancelAnimationFrame(dRaf); room.classList.remove('show'); el.classList.remove('rooming'); roomEls = null; await kvSet('listenRoom', null); }
+    async function leave() { clearInterval(roomT); cancelAnimationFrame(dRaf); room.classList.remove('show'); el.classList.remove('rooming'); roomEls = null; await kvSet('listenRoom', null); drawMini(); dispatchEvent(new CustomEvent('eve-music')); }
+    // the room keeps going when you look elsewhere; the player and the mini bar bring it back
+    function hideRoom() { room.classList.remove('show'); el.classList.remove('rooming'); drawMini(); }
+    function showRoom() { if (!roomEls) return false; closeFull(); room.classList.add('show'); el.classList.add('rooming'); drawRoom(); return true; }
+    // 一起听聊天: talk while the song plays; both sides also land in the normal chat so he remembers
+    async function roomSay() {
+      const R = roomEls; if (!R) return; const t = R.ti.value.trim(); if (!t || R.busy) return; R.ti.value = ''; R.busy = true;
+      const add = (who, txt) => { R.log.append(h('p.rm-m' + (who === 'me' ? '.me' : ''), {}, txt)); while (R.log.childElementCount > 6) R.log.firstChild.remove(); R.log.scrollTop = R.log.scrollHeight; };
+      add('me', t); await addMessage({ charId: R.c.id, role: 'user', content: t, at: Date.now() }).catch(() => {});
+      const dots = h('p.rm-m.dots', {}, '…'); R.log.append(dots);
+      try {
+        const p = await profileFor('chat'); const s0 = player.cur;
+        const hist = (await messages(R.c.id)).filter(m => m.kind !== 'sys' && typeof m.content === 'string').slice(-12).map(m => ({ role: m.role === 'user' ? 'user' : 'assistant', content: String(m.content).split(/\s*\/\/\s*/)[0].slice(0, 300) }));
+        const out = await complete(p, [{ role: 'system', content: `你是「${R.c.name}」。${R.c.persona ? '你的设定：' + String(R.c.persona).slice(0, 600) : ''}\n你们正戴着同一副耳机一起听${s0 ? '《' + s0.name + '》- ' + arts(s0) : '歌'}，边听边聊。像平时发消息那样回她 1~2 句，短、自然，只输出要说的话，不要动作、括号、引号和状态块。` }, ...hist], { stream: false, max_tokens: 300, feature: '一起听' });
+        const line = String(out || '').replace(/<状态>[\s\S]*$/, '').replace(/[（(][^）)]*[）)]/g, '').split('\n').map(x => x.trim()).filter(Boolean).slice(0, 2).join(' ').slice(0, 80);
+        dots.remove();
+        if (line && roomEls === R) { add('ta', line); R.say.replaceChildren(h('p', {}, line)); R.say.classList.add('show'); await addMessage({ charId: R.c.id, role: 'assistant', content: line, at: Date.now() }).catch(() => {}); }
+      } catch (e) { dots.remove(); toast('他没接上：' + (e.message || '')); }
+      R.busy = false;
+    }
     let rProg = null, rTA = null, rTB = null, rLyr = null;
     function drawRoom() {
       if (!roomEls) return; const s = player.cur, a = player.audio;
@@ -235,7 +258,7 @@ export default {
           h('button', { 'aria-label': '上一首', onclick: () => prev() }, svg(I.prev, 30)),
           h('button.mu-fpp', { 'aria-label': '播放', onclick: () => toggle() }, svg(a.paused ? I.play : I.pause, 30)),
           h('button', { 'aria-label': '下一首', onclick: () => next() }, svg(I.next, 30)),
-          h('button', { 'aria-label': '一起听列表', onclick: () => { leave(); go(1); } }, svg(I.star, 20))));
+          h('button', { 'aria-label': '一起听列表', onclick: () => { hideRoom(); go(1); } }, svg(I.star, 20))));
       roomTick();
     }
     // the record: turns on its own while the song plays; a finger can grab and turn it
@@ -276,8 +299,9 @@ export default {
       const pp = h('button' + (miniBig ? '.mb-pp' : ''), { 'aria-label': '播放', onclick: e => { e.stopPropagation(); toggle(); } }, svg(a.paused ? I.play : I.pause, miniBig ? 26 : 24));
       const listB = h('button', { 'aria-label': '列表', onclick: e => { e.stopPropagation(); go(1); } }, svg('<path fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" d="M4 6.5h16M4 12h11M4 17.5h9M17 15v5l3.5-2.5z"/>', 24));
       if (!miniBig) {
-        const t = `${s.name}${arts(s) ? ' - ' + arts(s) : ''}`;
-        mini.replaceChildren(h('div.mu-mi', { onclick: () => { miniBig = true; drawMini(); } }, cover(s, 'mu-mcv'), h('div.mq', {}, h('span', {}, t + '\u2003\u2003\u2003' + t))), heart, pp, listB);
+        const t = (roomEls ? `与 ${roomEls.nm} 一起听 · ` : '') + `${s.name}${arts(s) ? ' - ' + arts(s) : ''}`;
+        mini.classList.toggle('together', !!roomEls);
+        mini.replaceChildren(h('div.mu-mi', { onclick: () => { if (roomEls) { showRoom(); return; } miniBig = true; drawMini(); } }, cover(s, 'mu-mcv'), h('div.mq', {}, h('span', {}, t + '\u2003\u2003\u2003' + t))), heart, pp, listB);
         return;
       }
       mProg = h('div.mb-bar', {}, h('i'), h('b')); mTA = h('small'); mTB = h('small'); mLyr = h('p.mb-lyr');
@@ -317,7 +341,7 @@ export default {
       const k = Math.round(p * wave.length); [...waveEl.children].forEach((b, i) => b.classList.toggle('on', i < k));
       tA.textContent = player.loading ? '加载中' : mmss(a.currentTime); tB.textContent = mmss(d); lyr.textContent = player.err || lyricAt() || '';
     };
-    const openFull = () => { fullOpen = true; drawFull(); full.classList.add('show'); };
+    const openFull = () => { if (showRoom()) return; fullOpen = true; drawFull(); full.classList.add('show'); };
     const closeFull = () => { fullOpen = false; full.classList.remove('show'); };
     let fy = null; full.addEventListener('touchstart', e => { fy = e.touches[0].clientY; }, { passive: true });
     full.addEventListener('touchend', e => { if (fy != null && e.changedTouches[0].clientY - fy > 90 && e.target.closest('.mu-fh,.mu-fcv')) closeFull(); fy = null; }, { passive: true });
@@ -328,8 +352,10 @@ export default {
     player.audio.addEventListener('timeupdate', onTime);
     addEventListener('eve-music', onMusic); addEventListener('eve-listen', onList);
     drawSeg(); onList().then(() => requestAnimationFrame(syncLens));
+    kvGet('listenRoom', null).then(async rm => { if (!rm?.cid || roomEls) return; const c = (await chars()).find(x => x.id === rm.cid); if (c) { await joinRoom(c, null, true); hideRoom(); } });
+    window.eveOpenRoom = () => showRoom();
     if (!player.cur) kvGet('musicNow').then(s => { if (s && !player.cur) { player.cur = s; drawMini(); } });
     addEventListener('resize', syncLens);
-    return () => { player.audio.removeEventListener('timeupdate', onTime); removeEventListener('eve-music', onMusic); removeEventListener('eve-listen', onList); removeEventListener('resize', syncLens); };
+    return () => { clearInterval(roomT); window.eveOpenRoom = null; player.audio.removeEventListener('timeupdate', onTime); removeEventListener('eve-music', onMusic); removeEventListener('eve-listen', onList); removeEventListener('resize', syncLens); };
   },
 };
