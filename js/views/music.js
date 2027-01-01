@@ -78,7 +78,7 @@ export default {
     pages.append(...pg);
     // ---- bottom: mini player + lens capsule + search circle
     const mini = h('div.mu-mini.glass');
-    const lens = h('i.mu-lens');
+    const lens = h('i.mu-lens.glass');
     const tabBtns = TABS.map(([id, n, d], i) => h('button.mu-tb', { 'data-i': i }, svg(d, 22), h('span', {}, n)));
     const cap = h('div.mu-cap.glass', {}, lens, ...tabBtns);
     const sbtn = h('button.mu-sc.glass', { 'aria-label': '搜索', onclick: () => go(3) }, svg(I.search, 22));
