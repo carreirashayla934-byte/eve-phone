@@ -367,12 +367,9 @@ const Chat = {
     const live = f => { for (const x of (f.children || [f])) x.classList?.add('enter'); return f; };
     function scrollEnd(smooth = true) { requestAnimationFrame(() => el.scrollTo({ top: el.scrollHeight, behavior: smooth ? 'smooth' : 'auto' })); }
     function bindPress(node, m) {
-      let t = null;
-      let lp = 0; const start = () => { t = setTimeout(() => { lp = Date.now(); menu(m); }, 480); };
-      const end = () => clearTimeout(t);
-      node.addEventListener('touchstart', start, { passive: true }); node.addEventListener('touchend', end); node.addEventListener('touchmove', end, { passive: true });
-      node.addEventListener('contextmenu', e => { e.preventDefault(); menu(m); });
-      if (m.role !== 'user') node.addEventListener('click', e => { const b = e.target.closest('.b'); if (b && !b.classList.contains('typing') && Date.now() - lp > 700) quickTools(b, m); });
+      // one entry: tap a bubble (his or yours) for the tool row; no long-press menu
+      node.addEventListener('contextmenu', e => e.preventDefault());
+      node.addEventListener('click', e => { const b = e.target.closest('.b'); if (b && !b.classList.contains('typing') && !e.target.closest('.qt,a,button,img,.card')) quickTools(b, m); });
     }
     // tap his bubble: a small row under it — 重回 (latest reply only), 朗读, 复制, 更多; tap again to hide
     function quickTools(b, m) {
@@ -389,9 +386,9 @@ const Chat = {
         if (grp && qt.classList.contains('open')) { qt.classList.remove('open'); grp.style.maxWidth = '0px'; const g = grp; grp = null; setTimeout(() => g.remove(), 420); return; }
         grp = h('span.qx-g', {}, ...more().filter(Boolean)); qt.insertBefore(grp, moreBtn);
         const w = grp.scrollWidth; grp.style.maxWidth = '0px'; grp.getBoundingClientRect(); qt.classList.add('open'); grp.style.maxWidth = w + 'px';
-        setTimeout(() => qt.scrollTo({ left: qt.scrollWidth, behavior: 'smooth' }), 200);
+        setTimeout(() => qt.scrollTo({ left: qt.scrollWidth, behavior: 'smooth' }), 200); reveal(qt);
       };
-      let qt; qt = h('div.qt', {}, isLatest && !busy ? btn('refresh', () => { qt.remove(); regenAsk(); }) : null, btn('wave', speak),
+      let qt; qt = h('div.qt', {}, m.role === 'assistant' && isLatest && !busy ? btn('refresh', () => { qt.remove(); regenAsk(); }) : null, m.role === 'assistant' ? btn('wave', speak) : null,
         btn('doc', () => { navigator.clipboard?.writeText(m.content); toast('已复制'); close(); }), moreBtn);
       const close = () => row.querySelectorAll('.qt,.qt2').forEach(x => x.remove());
       // 更多: the rest slide into the same row, same glass, no sheet
@@ -400,18 +397,14 @@ const Chat = {
         btn('heart', async () => { close(); m.fav = !m.fav; await updateMessage(m); row.classList.toggle('fav', !!m.fav); toast(m.fav ? '收藏了' : '取消收藏'); }),
         btn('edit', () => { close(); edit(m); }),
         m.role === 'assistant' ? btn('spark', async () => { close(); await mem.add(c.id, 'long', m.content, { from: '手动' }); toast('已存进长期记忆'); }) : null,
+        m.role === 'user' && m.kind !== 'recall' ? btn('refresh', () => { close(); recall(m); }) : null,
         btn('trash', async () => { close(); await removeMessage(m.id); list = list.filter(x => x.id !== m.id); renderAll(); })];
-      row.append(qt);
+      row.append(qt); reveal(qt);
     }
-    function menu(m) {
-      const s = sheet(null, h('div.group-card', { style: { marginTop: 0 } },
-        h('button.row', { onclick: () => { s.close(); setQuote(m); } }, icon('reply', 20), h('div.t', {}, h('b', {}, '引用'))),
-        h('button.row', { onclick: () => { navigator.clipboard?.writeText(m.content); toast('已复制'); s.close(); } }, icon('doc'), h('div.t', {}, h('b', {}, '复制'))),
-        h('button.row', { onclick: async () => { s.close(); m.fav = !m.fav; await updateMessage(m); msgs.querySelector(`[data-id="${m.id}"]`)?.classList.toggle('fav', !!m.fav); toast(m.fav ? '收藏了' : '取消收藏'); } }, icon('heart'), h('div.t', {}, h('b', {}, m.fav ? '取消收藏' : '收藏'))),
-        h('button.row', { onclick: () => { s.close(); edit(m); } }, icon('edit'), h('div.t', {}, h('b', {}, '编辑'))),
-        m.role === 'user' && m.kind !== 'recall' ? h('button.row', { onclick: () => { s.close(); recall(m); } }, icon('refresh'), h('div.t', {}, h('b', {}, '撤回'))) : null,
-        m.role === 'assistant' ? h('button.row', { onclick: async () => { s.close(); await mem.add(c.id, 'long', m.content, { from: '手动' }); toast('已存进长期记忆'); } }, icon('spark'), h('div.t', {}, h('b', {}, '记住这句'))) : null,
-        h('button.row', { onclick: async () => { s.close(); await removeMessage(m.id); list = list.filter(x => x.id !== m.id); renderAll(); } }, icon('trash'), h('div.t', {}, h('b', {}, '删除')))));
+    // keep the tool row above the composer: scroll down just enough when it opens or grows
+    function reveal(node) {
+      requestAnimationFrame(() => { const lim = composer.getBoundingClientRect().top - 12, r = node.getBoundingClientRect();
+        if (r.bottom > lim) el.scrollBy({ top: r.bottom - lim, behavior: 'smooth' }); });
     }
     function edit(m) {
       const i = h('textarea.in', { value: m.content, rows: 4 });

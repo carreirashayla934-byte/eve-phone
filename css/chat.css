@@ -525,3 +525,4 @@ body.chat-full.dock-peek .chat.root-view .composer{padding-bottom:calc(var(--saf
 .qmore .qm-b{opacity:0;transform:rotate(-90deg) scale(.6)}
 .qt.open .qmore .qm-a{opacity:0;transform:rotate(90deg) scale(.6)}
 .qt.open .qmore .qm-b{opacity:1;transform:none}
+.m .b{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
