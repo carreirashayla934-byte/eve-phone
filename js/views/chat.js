@@ -167,7 +167,7 @@ const Chat = {
       c.state = nx; if (thought) { c.thought = thought.slice(0, 80); c.thoughtAt = Date.now(); } if (surface) c.mood = surface.split(/[、，,\s]/)[0].slice(0, 8);
       await saveChar(c);
       const snap = { at: Date.now(), ...nx, delta, surface, deep, thought };
-      const arr = (await kvGet('states:' + c.id)) || []; arr.push(snap); await kvSet('states:' + c.id, arr.slice(-80));
+      const arr = (await kvGet('states:' + c.id)) || []; arr.push(snap); await kvSet('states:' + c.id, arr.slice(-400));
       pendingState = snap;
     }
     function bars(st, delta = {}) {
@@ -188,7 +188,11 @@ const Chat = {
     async function innerCard() {
       const arr = ((await kvGet('states:' + c.id)) || []).slice().reverse();
       const old = ((await kvGet('thoughts:' + c.id)) || []).slice().reverse().map(x => ({ at: x.at, thought: x.text, surface: x.mood }));
-      const stream = [...arr, ...old].filter(x => x.thought).slice(0, 30);
+      // every reply's 心声 ever saved on the messages themselves, plus the state log (user 2027-01-02: 大卡片保存每一句的心声)
+      let allMsgs = []; try { allMsgs = await messages(c.id); } catch { allMsgs = list; }
+      const onMsgs = allMsgs.filter(m => m.state?.thought).map(m => ({ ...m.state, at: m.state.at || m.at }));
+      const seen = new Set(); const stream = [...arr, ...onMsgs, ...old].filter(x => x.thought).sort((a, b) => (b.at || 0) - (a.at || 0))
+        .filter(x => { const k = x.thought + '|' + Math.round((x.at || 0) / 5000); if (seen.has(k)) return false; seen.add(k); return true; }).slice(0, 200);
       const st = c.state || { aff: 30, anx: 10, pos: 10, des: 10 };
       sheet(null, h('div.inner', {},
         h('div.inner-h', {}, h('small', {}, 'INNER VOICE'), h('b', {}, c.thought || '……'), h('span', {}, [c.mood, c.doing, c.thoughtAt ? fmtTime(c.thoughtAt) : ''].filter(Boolean).join(' · '))),
