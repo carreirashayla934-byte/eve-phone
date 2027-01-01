@@ -76,7 +76,8 @@ const Read = {
     (async () => {
       const all = await list(); const l = all.find(x => x.id === id); if (!l) return;
       const mine = l.from === 'me'; const mask = await kvGet('mask', {});
-      if (!mine && !l.read) { l.read = true; await save(all); }
+      const fresh = !mine && !l.read;
+      if (fresh) { l.read = true; await save(all); }
       const rep = l.replyId && all.find(x => x.id === l.replyId), orig = l.replyTo && all.find(x => x.id === l.replyTo);
       box.replaceChildren(
         h('article.lt-paper.glass', {}, postmark(mine ? l.sentAt : l.deliverAt), l.title ? h('h2', {}, l.title) : null,
@@ -87,6 +88,8 @@ const Read = {
         rep && rep.status === 'arrived' ? h('button.lt-link.glass', { onclick: () => push(Read, { id: rep.id, c, url }) }, icon('mail', 18), h('span', {}, '他的回信')) : '',
         !mine ? h('button.btn.dark.block', { onclick: () => push(Write, { c, url, replyTo: l.id }) }, icon('pen', 18), '回一封信') : '',
         h('button.lt-del', { 'aria-label': '删除', onclick: async () => { if (!(await confirmBox('删掉这封信？', '删除', true))) return; await save((await list()).filter(x => x.id !== id)); pop(); } }, icon('trash', 16)));
+      // a letter from him that was never opened: tear the envelope first (user 2027-01-01)
+      if (fresh) import('../envelope.js').then(m => m.tearOpen({ title: l.title, body: l.body + (l.ps ? '\nP.S. ' + l.ps : ''), sign: l.sign || c?.name, date: fD(l.sentAt) })).catch(() => {});
     })();
   },
 };
