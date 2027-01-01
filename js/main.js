@@ -1,4 +1,4 @@
-import { initGlass, setParams, setWallpaper, lumAt, beforeFrame } from './glass.js';
+import { initGlass, setParams, setWallpaper, lumAt } from './glass.js';
 import { initRouter, push, depth, h, icon } from './ui.js';
 import { ensureDefaults, kvGet } from './store.js';
 import { get } from './db.js';
@@ -20,7 +20,7 @@ const TABS = [
 ];
 const START = 2;
 
-const VERSION = 'v148';
+const VERSION = 'v149';
 async function boot() {
   const splash = runSplash();
   const upd = watchUpdates(splash);
@@ -163,12 +163,12 @@ function buildDock() {
   const adapt = () => { const r = dock.getBoundingClientRect(); let l = 0; for (let k = 1; k <= 5; k++) l += lumAt(r.left + r.width * k / 6, r.top + r.height / 2); l /= 5;
     dock.classList.toggle('inv', document.body.classList.contains('chat-full') || l < .5); };
   setInterval(adapt, 700); adapt();
-  let restF = 0, active = START, x = 0, vx = 0, target = 0, lift = 0, liftT = 0, liftV = 0, stretch = 0, dragging = false, lastPX = 0, lastT = 0, landTimer = null, downAt = 0, moved = 0;
+  let active = START, x = 0, vx = 0, target = 0, lift = 0, liftT = 0, liftV = 0, stretch = 0, dragging = false, lastPX = 0, lastT = 0, landTimer = null, downAt = 0, moved = 0;
   const geo = () => { const d = dock.getBoundingClientRect(); const pad = 4, slot = (d.width - pad * 2) / tabs.length; return { d, pad, slot, centers: tabs.map((_, i) => d.left + pad + slot * (i + .5)) }; };
   const nearest = px => { const g = geo(); let b = 0, bd = 1e9; g.centers.forEach((c, i) => { const dd = Math.abs(c - px); if (dd < bd) { bd = dd; b = i; } }); return b; };
   const mark = i => tabs.forEach((t, k) => t.classList.toggle('on', k === i));
-  dockApi = { set(i) { restF = 0; active = i; mark(i); const g = geo(); if (!dragging) { target = g.centers[i]; if (!x) x = target; } } };
-  addEventListener('resize', () => { const g = geo(); x = target = g.centers[active]; restF = 0; });
+  dockApi = { set(i) { active = i; mark(i); const g = geo(); if (!dragging) { target = g.centers[i]; if (!x) x = target; } } };
+  addEventListener('resize', () => { const g = geo(); x = target = g.centers[active]; });
   dock.addEventListener('pointerdown', e => {
     const g = geo(); clearTimeout(landTimer); dragging = true; downAt = performance.now(); moved = 0;
     lastPX = e.clientX; lastT = downAt; const i = nearest(e.clientX);
@@ -179,7 +179,7 @@ function buildDock() {
     moved += Math.abs(e.clientX - lastPX);
     target = Math.min(Math.max(e.clientX, g.d.left + g.slot * .5), g.d.right - g.slot * .5);
     const v = (e.clientX - lastPX) / dt * 1000; lastPX = e.clientX; lastT = now;
-    stretch += (Math.min(.15, Math.abs(v) / 800 * .15) - stretch) * .12; // smoothed: raw finger speed is noisy
+    stretch += (Math.min(.15, Math.abs(v) / 800 * .15) - stretch) * .35;
   });
   const up = () => {
     if (!dragging) return; dragging = false;
@@ -191,28 +191,26 @@ function buildDock() {
   // backgrounding mid-press never sends pointerup: drop the lifted capsule back into place
   const settle = () => { dragging = false; liftT = 0; lift = 0; liftV = 0; stretch = 0; vx = 0; target = x = geo().centers[active]; };
   document.addEventListener('visibilitychange', settle); addEventListener('pageshow', settle); addEventListener('blur', settle);
-  document.addEventListener('route', e => { restF = 0; dock.classList.toggle('away', e.detail.depth > 1); });
+  document.addEventListener('route', e => dock.classList.toggle('away', e.detail.depth > 1));
   let prev = performance.now();
-  function step(now) {
+  (function step(now) {
     const dt = Math.min(.033, (now - prev) / 1000); prev = now;
-    // at rest nothing moves: stop rewriting styles every frame
-    if (!dragging && !liftT && Math.abs(target - x) < .05 && Math.abs(vx) < .05 && Math.abs(lift) < .002 && stretch < .001) { if (restF++ > 2) return; } else restF = 0;
-    const k = dragging ? 520 : 260, c = dragging ? 46 : 33; // critically damped: no bounce-back wobble
+    const k = dragging ? 520 : 260, c = dragging ? 44 : 26;
     vx += (k * (target - x) - c * vx) * dt; x += vx * dt;
-    const kl = liftT ? 900 : 700, cl = liftT ? 60 : 53; liftV += (kl * (liftT - lift) - cl * liftV) * dt; lift += liftV * dt;
+    const kl = liftT ? 900 : 700, cl = liftT ? 48 : 46; liftV += (kl * (liftT - lift) - cl * liftV) * dt; lift += liftV * dt;
     if (!dragging) stretch += (Math.min(.15, Math.abs(vx) / 800 * .15) - stretch) * .25;
     const g = geo(), u = Math.max(0, Math.min(1.15, lift));
     const restW = g.slot, restH = 62 - 8;
     const w = (restW + 18 * u) * (1 + stretch * u);
     const hh = (restH + (62 + 14 - restH) * u) * (1 - 1.4 * stretch * u);
-    const selW = restW; sel.style.width = selW + 'px'; const tt = Math.max(-1, Math.min(1, (x - g.d.left - g.d.width / 2) / (g.d.width / 2))); const dy = BEND * tt * tt; const ang = Math.atan(2 * BEND * tt / (g.d.width / 2));
-    sel.style.transform = `translate(${x - g.d.left - 4 - selW / 2}px,${dy}px) rotate(${ang}rad)`; sel.style.opacity = u > .25 ? 0 : 1;
+    sel.style.width = restW + 'px'; const tt = Math.max(-1, Math.min(1, (x - g.d.left - g.d.width / 2) / (g.d.width / 2))); const dy = BEND * tt * tt; const ang = Math.atan(2 * BEND * tt / (g.d.width / 2));
+    sel.style.transform = `translate(${x - g.d.left - 4 - restW / 2}px,${dy}px) rotate(${ang}rad)`; sel.style.opacity = u > .25 ? 0 : 1;
     const away = dock.classList.contains('away') || dock.classList.contains('hid');
     if (u > .02 && !away) { cap.classList.remove('off'); cap.style.width = w + 'px'; cap.style.height = hh + 'px'; cap.style.transform = `translate(${x - w / 2}px,${g.d.top + 35 + dy - hh / 2}px) rotate(${ang}rad)`; cap.dataset.rot = ang.toFixed(4); }
     else cap.classList.add('off');
     tabs.forEach((t, i) => t.classList.toggle('mag', u > .4 && Math.abs(g.centers[i] - x) < g.slot * .5));
-  }
-  beforeFrame(step);
+    requestAnimationFrame(step);
+  })(prev);
 }
 
 function runSplash() {

@@ -10,10 +10,6 @@ const rectArr = new Float32Array(MAX * 4), radArr = new Float32Array(MAX), bendA
 export function setParams(p) { Object.assign(P, p); }
 export function params() { return { ...P }; }
 export function markDirty() { dirty = true; }
-// animations that move glass (the dock capsule) run inside the glass frame, before it reads rects — no one-frame lag / judder
-const PRE = []; export function beforeFrame(fn) { PRE.push(fn); }
-// the .glass list is cached and refreshed only when the DOM changes (querying it every frame was costly)
-let GL = [], glDirty = true; new MutationObserver(() => { glDirty = true; }).observe(document.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ['class'] });
 export function supported() { return ok; }
 export async function setWallpaper(blob) {
   if (!blob) { wallImg = null; drawBg(); return; }
@@ -129,8 +125,7 @@ function sh(t, s) { const o = gl.createShader(t); gl.shaderSource(o, s); gl.comp
 
 function collect() {
   let n = 0;
-  if (glDirty) { GL = [...document.querySelectorAll('.glass')]; glDirty = false; }
-  for (const el of GL) {
+  for (const el of document.querySelectorAll('.glass')) {
     if (n >= MAX) break;
     if (el.closest('.view.hidden,.off,[hidden]')) continue;
     const r = el.getBoundingClientRect();
@@ -153,12 +148,11 @@ function fullH() {
 function resize() { DPR = Math.min(devicePixelRatio || 1, 2); W = innerWidth; H = fullH(); for (const c of [bgc, glc]) if (c) c.style.height = H + 'px'; if (glc) { glc.width = W * DPR; glc.height = H * DPR; } drawBg(); }
 const t0 = performance.now();
 function frame() {
-  const now = performance.now(); for (const f of PRE) { try { f(now); } catch (e) { if (!f._w) { f._w = 1; console.warn('frame hook', e); } } }
   if (ok && !document.hidden) {
     if (dirty) { gl.bindTexture(gl.TEXTURE_2D, tex); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, bgc); dirty = false; }
     const n = collect();
     gl.viewport(0, 0, glc.width, glc.height);
-    gl.uniform1i(U.uBg, 0); gl.uniform2f(U.uRes, glc.width, glc.height); gl.uniform1f(U.uDpr, DPR); gl.uniform1f(U.uT, 0); /* frozen: the moving ripple read as the dock shaking (user 2027-01-02) */
+    gl.uniform1i(U.uBg, 0); gl.uniform2f(U.uRes, glc.width, glc.height); gl.uniform1f(U.uDpr, DPR); gl.uniform1f(U.uT, (performance.now() - t0) / 1000);
     gl.uniform4fv(U.uRect, rectArr); gl.uniform1fv(U.uRad, radArr); gl.uniform1fv(U.uBend, bendArr); gl.uniform1fv(U.uRot, rotArr); gl.uniform1fv(U.uWhite, whiteArr); gl.uniform1fv(U.uRimAll, rimArr); gl.uniform1i(U.uN, n);
     gl.uniform1f(U.uRefract, P.refract); gl.uniform1f(U.uTint, P.tint); gl.uniform1f(U.uBlur, P.blur);
     gl.uniform1f(U.uEdge, P.edge); gl.uniform1f(U.uShine, P.shine); gl.uniform1f(U.uWobble, P.wobble);
