@@ -382,8 +382,17 @@ const Chat = {
       const isLatest = lastAI && list.indexOf(m) >= list.findLastIndex(x => x.role === 'user');
       const btn = (ic, fn) => h('button', { onclick: e => { e.stopPropagation(); fn(); } }, icon(ic, 15));
       const speak = () => { TTS.unlock(); TTS.speak(String(m.content || '').split(/\s*\/\/\s*/)[0], { voice: c.voice || '' }); };
-      const qt = h('div.qt', {}, isLatest && !busy ? btn('refresh', () => { qt.remove(); regenAsk(); }) : null, btn('wave', speak),
-        btn('doc', () => { navigator.clipboard?.writeText(m.content); toast('已复制'); close(); }), btn('more', () => { const o = qt.querySelectorAll('.qx'); if (o.length) { o.forEach(x => x.remove()); return; } more().forEach((x, i) => { if (!x) return; x.classList.add('qx'); x.style.animationDelay = i * 30 + 'ms'; qt.append(x); }); qt.scrollTo({ left: qt.scrollWidth, behavior: 'smooth' }); }));
+      // 更多: the extras open in the same row and the button rides to the end as ×; closing slides it back (inline overflow bar)
+      const moreBtn = h('button.qmore', { 'aria-label': '更多', onclick: e => { e.stopPropagation(); toggleMore(); } }, h('span.qm-a', {}, icon('more', 15)), h('span.qm-b', {}, icon('close', 14)));
+      let grp = null;
+      const toggleMore = () => {
+        if (grp && qt.classList.contains('open')) { qt.classList.remove('open'); grp.style.maxWidth = '0px'; const g = grp; grp = null; setTimeout(() => g.remove(), 420); return; }
+        grp = h('span.qx-g', {}, ...more().filter(Boolean)); qt.insertBefore(grp, moreBtn);
+        const w = grp.scrollWidth; grp.style.maxWidth = '0px'; grp.getBoundingClientRect(); qt.classList.add('open'); grp.style.maxWidth = w + 'px';
+        setTimeout(() => qt.scrollTo({ left: qt.scrollWidth, behavior: 'smooth' }), 200);
+      };
+      let qt; qt = h('div.qt', {}, isLatest && !busy ? btn('refresh', () => { qt.remove(); regenAsk(); }) : null, btn('wave', speak),
+        btn('doc', () => { navigator.clipboard?.writeText(m.content); toast('已复制'); close(); }), moreBtn);
       const close = () => row.querySelectorAll('.qt,.qt2').forEach(x => x.remove());
       // 更多: the rest slide into the same row, same glass, no sheet
       const more = () => [

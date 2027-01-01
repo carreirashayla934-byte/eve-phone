@@ -514,7 +514,14 @@ body.chat-full.dock-peek .chat.root-view .composer{padding-bottom:calc(var(--saf
 .pnum::after{content:"";position:absolute;inset:-1px;border-radius:inherit;padding:1px;pointer-events:none;background:linear-gradient(135deg,rgba(255,255,255,.85),transparent 25%,transparent 75%,rgba(255,255,255,.6));
   -webkit-mask:linear-gradient(#fff 0 0) content-box,linear-gradient(#fff 0 0);-webkit-mask-composite:xor;mask:linear-gradient(#fff 0 0) content-box,linear-gradient(#fff 0 0);mask-composite:exclude}
 .pstack.multi .pcard{transition:transform .42s cubic-bezier(.2,.9,.25,1.05),opacity .25s}
-.qt{overflow-x:auto;scrollbar-width:none;max-width:calc(100vw - 80px);padding:2px}.qt::-webkit-scrollbar{display:none}
+.qt{overflow-x:auto;scrollbar-width:none;max-width:calc(100vw - 58px);padding:2px}.qt::-webkit-scrollbar{display:none}
 .qt button{flex:none}
-.qt .qx{animation:qx-in .28s cubic-bezier(.2,1.2,.3,1) both}
-@keyframes qx-in{from{opacity:0;transform:translateX(-8px) scale(.7)}to{opacity:1;transform:none}}
+.qx-g{display:flex;gap:6px;overflow:hidden;flex:none;max-width:0;opacity:0;margin-right:-6px;transition:max-width .42s cubic-bezier(.23,1,.32,1),opacity .28s ease,margin .42s cubic-bezier(.23,1,.32,1)}
+.qt.open .qx-g{opacity:1;margin-right:0}
+.qx-g button{transform:scale(.6);opacity:0;transition:transform .36s cubic-bezier(.2,1.3,.35,1),opacity .22s}
+.qt.open .qx-g button{transform:none;opacity:1}
+.qt.open .qx-g button:nth-child(2){transition-delay:.03s}.qt.open .qx-g button:nth-child(3){transition-delay:.06s}.qt.open .qx-g button:nth-child(4){transition-delay:.09s}.qt.open .qx-g button:nth-child(5){transition-delay:.12s}
+.qmore>span{position:absolute;inset:0;display:grid;place-items:center;transition:transform .36s cubic-bezier(.2,1.2,.3,1),opacity .2s}
+.qmore .qm-b{opacity:0;transform:rotate(-90deg) scale(.6)}
+.qt.open .qmore .qm-a{opacity:0;transform:rotate(90deg) scale(.6)}
+.qt.open .qmore .qm-b{opacity:1;transform:none}
