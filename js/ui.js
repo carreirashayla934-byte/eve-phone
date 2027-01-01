@@ -258,9 +258,16 @@ export function setLumSource(fn) { lumFn = fn; scheduleAdapt(); }
 export function scheduleAdapt() { clearTimeout(adaptT); adaptT = setTimeout(adaptIcons, 90); }
 function adaptIcons() {
   if (!lumFn) return;
+  // every page: its text follows the wallpaper behind it (average over the visible page)
+  for (const v of document.querySelectorAll('.view .vb')) {
+    const r = v.getBoundingClientRect(); if (!r.width || r.bottom < 0 || r.top > innerHeight) continue;
+    let l = 0, n = 0; for (let y = 1; y <= 5; y++) for (let x = 1; x <= 3; x++) { l += lumFn(r.left + r.width * x / 4, Math.max(0, r.top) + (Math.min(innerHeight, r.bottom) - Math.max(0, r.top)) * y / 6); n++; }
+    const dark = l / n < 0.48; v.classList.toggle('ink-light', dark); v.classList.toggle('ink-dark', !dark);
+  }
   for (const e of document.querySelectorAll('.glass:not(.dock):not(.drawer):not(.sheet), .section-t, .vh-t, .fd .lb, .empty, .stat, .ph-name, .mf-cap, .memcats, .mf-nav')) {
     const r = e.getBoundingClientRect(); if (!r.width || r.bottom < 0 || r.top > innerHeight) continue;
-    e.classList.toggle('ink-light', lumFn(r.left + r.width / 2, r.top + Math.min(r.height / 2, 40)) < 0.48);
+    const dark = lumFn(r.left + r.width / 2, r.top + Math.min(r.height / 2, 40)) < 0.48;
+    e.classList.toggle('ink-light', dark); e.classList.toggle('ink-dark', !dark);
   }
   for (const s of document.querySelectorAll('svg.i')) {
     if (s.closest('.btn.dark,.send,.m.me,.tg,.toast')) { s.classList.remove('on-dark'); continue; }
