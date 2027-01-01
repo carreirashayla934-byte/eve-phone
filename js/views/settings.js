@@ -98,17 +98,35 @@ export const MaskEdit = {
       const { masks, saveMask, useMask } = await import('../store.js');
       const list = await masks(); const act = await kvGet('activeMask');
       const m = create ? { name: '', persona: '' } : { ...(list.find(x => x.id === (id || act)) || list[0] || {}) };
-      const f = { name: input(m.name || '', '他怎么称呼你'), persona: area(m.persona || '', '你是谁、你们是什么关系、他应该知道的关于你的事……', 7) };
-      const avEl = async () => { const u = m.avatar ? await blobUrl(m.avatar) : ''; const d = h('div.av.lg'); if (u) d.style.backgroundImage = `url(${u})`; else d.textContent = (m.name || '我').slice(0, 1); return d; };
-      const avBtn = h('button', { style: { margin: '8px auto 0', display: 'flex' }, onclick: async () => { const file = await pickImage(); if (!file) return; try { m.avatar = await saveBlob(await shrinkImage(file, 512)); avBtn.replaceChildren(await avEl()); toast('头像已更换，记得保存'); } catch (e) { toast('换头像失败：' + (e.message || e)); } } }, await avEl());
-      // 给谁用: everyone (follows the mask you wear) or bound to some characters — a bound mask is used with them automatically
-      const chars = await all('characters'); const pick = new Set(m.charIds || []); const whoRow = h('div.wb-who', {});
-      const drawWho = () => whoRow.replaceChildren(h('button' + (!pick.size ? '.on' : ''), { type: 'button', onclick: () => { pick.clear(); drawWho(); } }, '所有人'),
-        ...chars.map(c => h('button' + (pick.has(c.id) ? '.on' : ''), { type: 'button', onclick: () => { pick.has(c.id) ? pick.delete(c.id) : pick.add(c.id); drawWho(); } }, c.remark || c.name))); drawWho();
-      box.append(avBtn,
-        card(field('你的名字', f.name)),
-        chars.length ? card(h('span.fl', {}, '给谁用'), whoRow) : '',
-        card(field('你的设定', f.persona, '会作为「你的面具」放进预设。不同的面具可以是不同的你。')),
+      // ID-card layout (user 2027-01-02: 面具也改一下ui, folders unchanged): photo with tape, big name, stamps, lined paper
+      const f = { name: h('input.mk-name', { value: m.name || '', placeholder: '名字', maxLength: 16 }), persona: h('textarea.mk-txt', { rows: 9, placeholder: '你是谁、你们是什么关系……' }) };
+      f.persona.value = m.persona || '';
+      const no = String([...(m.id || 'new')].reduce((a, ch) => (a * 31 + ch.charCodeAt(0)) % 100000, 7)).padStart(5, '0');
+      const photo = h('button.mk-photo', { type: 'button', 'aria-label': '换照片' });
+      const paintPhoto = async () => { const u = m.avatar ? await blobUrl(m.avatar) : ''; photo.style.backgroundImage = u ? `url(${u})` : ''; photo.replaceChildren(u ? '' : h('b', {}, (m.name || '我').slice(0, 1)), h('i.mk-tape.a'), h('i.mk-tape.b')); };
+      photo.onclick = async () => { const file = await pickImage(); if (!file) return; try { m.avatar = await saveBlob(await shrinkImage(file, 512)); await paintPhoto(); } catch (e) { toast('换照片失败：' + (e.message || e)); } };
+      await paintPhoto();
+      // 给谁用
+      const chars = await all('characters'); const pick = new Set(m.charIds || []); const whoRow = h('div.mk-stamps', {});
+      const forTxt = h('span.mk-for');
+      const drawWho = () => { whoRow.replaceChildren(h('button' + (!pick.size ? '.on' : ''), { type: 'button', onclick: () => { pick.clear(); drawWho(); } }, 'ALL · 所有人'),
+        ...chars.map(c => h('button' + (pick.has(c.id) ? '.on' : ''), { type: 'button', onclick: () => { pick.has(c.id) ? pick.delete(c.id) : pick.add(c.id); drawWho(); } }, c.remark || c.name)));
+        forTxt.textContent = pick.size ? '→ ' + chars.filter(c => pick.has(c.id)).map(c => c.remark || c.name).join(' · ') : '→ EVERYONE'; }; drawWho();
+      const bars = h('span.mk-bar', {}, ...Array.from({ length: 26 }, (_, k) => h('i', { style: { width: ((no.charCodeAt(k % 5) + k * 7) % 3 + 1) + 'px' } })));
+      const card0 = h('section.mk-id.glass', {},
+        h('div.mk-top', {}, h('span', {}, 'PERSONA ID'), h('span', {}, 'No.' + no), bars),
+        h('div.mk-mid', {}, photo, h('div.mk-who', {},
+          h('small', {}, 'NAME · 이름'), f.name,
+          h('small', {}, 'STATUS'), h('span.mk-pill', {}, create ? 'NEW' : (m.id === act ? 'WEARING' : 'IN ARCHIVE')),
+          forTxt)),
+        h('div.mk-foot', {}, h('span', {}, 'eve · starbound'), h('span', {}, '♡ ' + (new Date().getFullYear()) + ' ♡')));
+      // a little tilt that follows the finger
+      card0.addEventListener('pointermove', e => { const r = card0.getBoundingClientRect(); const x = (e.clientX - r.left) / r.width - .5, y = (e.clientY - r.top) / r.height - .5; card0.style.transform = `perspective(700px) rotateY(${x * 6}deg) rotateX(${-y * 6}deg)`; });
+      card0.addEventListener('pointerleave', () => { card0.style.transform = ''; });
+      box.classList.add('mk');
+      box.append(card0,
+        chars.length ? h('div.mk-sec', {}, h('div.mk-lab', {}, h('b', {}, 'TO'), h('span', {}, '给谁用')), whoRow) : '',
+        h('section.mk-paper', {}, h('div.mk-lab', {}, h('b', {}, 'ABOUT ME'), h('span', {}, '你的设定')), f.persona),
         h('div.btns', {},
           !create && list.length > 1 ? h('button.btn.danger', { onclick: async () => { if (await confirmBox('删除这个面具？', '删除', true)) { const { removeMask } = await import('../store.js'); await removeMask(m.id); pop(); } } }, '删除') : null,
           h('button.btn.dark', { onclick: async () => { Object.assign(m, { name: f.name.value.trim(), persona: f.persona.value.trim(), charIds: [...pick] });
