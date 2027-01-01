@@ -43,6 +43,8 @@ const Chat = {
     let micCtl = null;
     const vbtn = h('button.vbtn', { 'aria-label': '语音输入', onclick: async () => {
       if (micCtl) { micCtl.abort(); return; }
+      // words already in the box: send them as a voice message instead (user 2027-01-02 发文字假装是语音)
+      if (ta.value.trim()) { doSend('voice'); return; }
       if (!STT.hasSTT()) { toast('这台手机不支持语音识别'); return; }
       const base = ta.value; micCtl = new AbortController(); vbtn.classList.add('on');
       const r = await STT.listen({ lang: 'zh-CN', maxMs: 15000, signal: micCtl.signal, interim: t => { ta.value = base + t; ta.dispatchEvent(new Event('input')); } });
@@ -333,6 +335,15 @@ const Chat = {
         row.append(callEl(m));
       } else if (CARDS[m.kind]) {
         row.append(cardEl(m));
+      } else if (m.kind === 'voice') {
+        // a "voice" message: a bar with a wave and seconds; 转文字 shows what was said
+        const sec = Math.max(1, Math.min(60, Math.ceil(String(m.content).length / 4)));
+        const t = h('p.vc-t', {}, m.content);
+        const b = h('div.b.vc', { style: { width: Math.min(100, 38 + sec * 2.4) + '%' } },
+          h('span.vc-wave', {}, ...[6, 12, 9, 15].map(px => h('i', { style: { height: px + 'px' } }))), h('span.vc-s', {}, sec + '″'),
+          h('button.vc-tx', { type: 'button', onclick: e => { e.stopPropagation(); b.classList.toggle('open'); } }, '转文字'), t);
+        if (m.quote) row.append(h('div.qref', {}, m.quote.who + '：' + m.quote.text));
+        row.append(b);
       } else if (m.kind === 'ticket') {
         const [amt, note] = (m.content || '').split('|');
         row.append(h('div.ticket', {}, h('div.amt', {}, h('small', {}, '¥'), amt || '0'), h('div.tn', {}, note || (isMe ? '给你的' : '拿去花')), h('div.ts', {}, isMe ? 'TRANSFER · SENT' : 'TRANSFER · FOR YOU')));
@@ -428,15 +439,15 @@ const Chat = {
     }
 
     // ---------- sending ----------
-    async function doSend() {
+    async function doSend(kind) {
       const v = ta.value.trim(); if (!v) return;
       msgs.querySelectorAll('.vsw').forEach(x => x.remove());
       await ready;
       ta.value = ''; ta.style.height = 'auto'; syncSend();
       clearTimeout(anxTimer); anxRound = 0;
-      const lines = c.mode === 'offline' ? [v] : v.split('\n').filter(Boolean);
+      const lines = c.mode === 'offline' || kind === 'voice' ? [v] : v.split('\n').filter(Boolean);
       for (const line of lines) {
-        const m = await addMessage({ charId: c.id, role: 'user', content: line, mode: c.mode || 'online', ...(quoting ? { quote: quoting } : {}) });
+        const m = await addMessage({ charId: c.id, role: 'user', content: line, mode: c.mode || 'online', ...(kind === 'voice' ? { kind: 'voice' } : {}), ...(quoting ? { quote: quoting } : {}) });
         quoting && setQuote(null); window.eveBeep?.('send');
         const prev = list[list.length - 1]; list.push(m); msgs.append(live(await node(m, prev)));
       }
@@ -648,7 +659,7 @@ const Chat = {
         if (m.kind === 'call') { const tr = (m.call?.transcript || []).slice(-8).map(x => (x.who === 'me' ? '对方' : '你') + '：' + x.text).join(' / ');
           out.push({ role: 'user', content: `[${m.content}${tr ? '，电话里说了：' + tr : ''}]`, at: m.at }); continue; }
         if (m.kind === 'photos') { out.push({ role: 'user', content: `[发了${(m.imgs || []).length}张图片]` + (i >= src.length - 8 ? `⟦img:${(m.imgs || []).join(',')}⟧` : ''), at: m.at }); continue; }
-        let content = m.kind === 'ticket' ? `[转账 ¥${m.content.split('|')[0]} ${m.content.split('|')[1] || ''}]` : m.content;
+        let content = m.kind === 'ticket' ? `[转账 ¥${m.content.split('|')[0]} ${m.content.split('|')[1] || ''}]` : m.kind === 'voice' ? `[语音] ${m.content}` : m.content;
         if (m.mode === 'offline' && c.mode !== 'offline') content = '[当时在线下见面] ' + content;
         if (m.quote) content = `「引用 ${m.quote.who}：${i < cut ? String(m.quote.text).slice(0, 30) : m.quote.text}」\n` + content;
         if (i < cut && content.length > 160) content = content.slice(0, 150) + '…';

@@ -571,3 +571,15 @@ body.chat-full.dock-peek .chat.root-view .composer{padding-bottom:calc(var(--saf
 .view.chat:has(.vb.ink-dark) .scene .nm,.view.chat:has(.vb.ink-dark) .scene.me .nm{color:rgba(0,0,0,.55)}
 .view.chat:has(.vb.ink-dark) .scene,.view.chat:has(.vb.ink-dark) .scene.me{color:#1b1b1d}
 .view.chat:has(.vb.ink-dark) .pview span{color:rgba(0,0,0,.6)}
+/* fake voice message (typed words sent as 语音) */
+.m .b.vc{display:flex;flex-wrap:wrap;align-items:center;gap:10px;min-width:96px;max-width:74%;cursor:default}
+.m.me .b.vc{flex-direction:row-reverse}
+.m .b.vc .vc-wave{display:inline-flex!important;align-items:center;gap:3px;height:16px;flex:none}
+.m .b.vc .vc-wave i{display:block!important;position:static!important;flex:none;width:3px!important;min-width:3px;border-radius:2px;background:#1b1b1d!important;opacity:.8}
+.view.chat:not(:has(.vb.ink-dark)) .m .b.vc .vc-wave i{background:#fff!important}
+.m.me .vc-wave{transform:scaleX(-1)}
+.vc-s{font-size:13px;opacity:.75;font-variant-numeric:tabular-nums}
+.vc-tx{margin-left:auto;font-size:10.5px;letter-spacing:.04em;padding:3px 8px;border-radius:99px;color:inherit;opacity:.7;box-shadow:inset 0 0 0 1px currentColor}
+.m.me .vc-tx{margin-left:0;margin-right:auto}
+.vc-t{display:none;flex-basis:100%;margin:2px 0 0;padding-top:8px;border-top:1px solid currentColor;border-top-color:rgba(127,127,127,.25);font-size:14px;line-height:1.5}
+.b.vc.open .vc-t{display:block}
