@@ -20,7 +20,7 @@ const TABS = [
 ];
 const START = 2;
 
-const VERSION = 'v147';
+const VERSION = 'v148';
 async function boot() {
   const splash = runSplash();
   const upd = watchUpdates(splash);
@@ -179,7 +179,7 @@ function buildDock() {
     moved += Math.abs(e.clientX - lastPX);
     target = Math.min(Math.max(e.clientX, g.d.left + g.slot * .5), g.d.right - g.slot * .5);
     const v = (e.clientX - lastPX) / dt * 1000; lastPX = e.clientX; lastT = now;
-    stretch += (Math.min(.15, Math.abs(v) / 800 * .15) - stretch) * .35;
+    stretch += (Math.min(.15, Math.abs(v) / 800 * .15) - stretch) * .12; // smoothed: raw finger speed is noisy
   });
   const up = () => {
     if (!dragging) return; dragging = false;
@@ -197,9 +197,9 @@ function buildDock() {
     const dt = Math.min(.033, (now - prev) / 1000); prev = now;
     // at rest nothing moves: stop rewriting styles every frame
     if (!dragging && !liftT && Math.abs(target - x) < .05 && Math.abs(vx) < .05 && Math.abs(lift) < .002 && stretch < .001) { if (restF++ > 2) return; } else restF = 0;
-    const k = dragging ? 520 : 260, c = dragging ? 44 : 26;
+    const k = dragging ? 520 : 260, c = dragging ? 46 : 33; // critically damped: no bounce-back wobble
     vx += (k * (target - x) - c * vx) * dt; x += vx * dt;
-    const kl = liftT ? 900 : 700, cl = liftT ? 48 : 46; liftV += (kl * (liftT - lift) - cl * liftV) * dt; lift += liftV * dt;
+    const kl = liftT ? 900 : 700, cl = liftT ? 60 : 53; liftV += (kl * (liftT - lift) - cl * liftV) * dt; lift += liftV * dt;
     if (!dragging) stretch += (Math.min(.15, Math.abs(vx) / 800 * .15) - stretch) * .25;
     const g = geo(), u = Math.max(0, Math.min(1.15, lift));
     const restW = g.slot, restH = 62 - 8;
