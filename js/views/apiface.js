@@ -83,6 +83,24 @@ export const ApiPage = {
         param('top_p', 'TOP P', 0, 1, .05, 1, v => Number(v).toFixed(2)),
         param('max_tokens', 'MAX TOKENS 最长输出', 256, 4096, 64, 1200, v => String(v))) : null;
 
+      box.replaceChildren(
+        cardEl,
+        h('div.section-t', {}, 'Interfaces', h('span', { style: { fontFamily: 'var(--mono)', fontSize: '10px', letterSpacing: '2px' } }, `${list.length}`)),
+        h('section.aif-list.glass', {}, ...slots, h('button.aif-slot.add', { onclick: () => push(ApiEdit, {}) }, h('span.aif-ssq', {}, '+'), h('span.aif-smain', {}, h('b', {}, '新建接口'), h('small', {}, 'NEW INTERFACE')))),
+        c ? h('div.section-t', {}, 'Parameters') : '', params || '');
+    };
+    entry.reload = draw; draw();
+  },
+  onResume(b, p, e) { e.reload && e.reload(); },
+};
+
+// 调用记录 — its own card, shown at the top of 设置 (user 2027-01-02: 和入口分开)
+export function UsageCard() {
+  const wrap = h('div.tk-wrap'); let tab = 'feat';
+  const draw = async () => {
+    const list = (await kvGet('apiProfiles', [])) || []; const bind = await kvGet('binding', {});
+    const c = list.find(x => x.id === bind.chat) || list[0];
+    const { total, log } = await usageStats();
       // ---- usage (only real API-returned usage)
       const cost = c ? costOf(c.model, total.p, total.c) : null;
       const recent = log.slice(0, 24).reverse();
@@ -122,14 +140,7 @@ export const ApiPage = {
           h('div.tk-bars', {}, ...(recent.length ? recent.map((r, i) => h('i' + (i === recent.length - 1 ? '.last' : ''), { style: { height: Math.max(6, Math.round((r.p + r.c) / peak * 100)) + '%' } })) : [h('span.tk-none', {}, '——')]))),
         seg, h('div.tk-body', {}, ...body));
 
-      box.replaceChildren(
-        cardEl,
-        h('div.section-t', {}, 'Interfaces', h('span', { style: { fontFamily: 'var(--mono)', fontSize: '10px', letterSpacing: '2px' } }, `${list.length}`)),
-        h('section.aif-list.glass', {}, ...slots, h('button.aif-slot.add', { onclick: () => push(ApiEdit, {}) }, h('span.aif-ssq', {}, '+'), h('span.aif-smain', {}, h('b', {}, '新建接口'), h('small', {}, 'NEW INTERFACE')))),
-        c ? h('div.section-t', {}, 'Parameters') : '', params || '',
-        h('div.section-t', {}, 'Usage'), usage);
-    };
-    entry.reload = draw; draw();
-  },
-  onResume(b, p, e) { e.reload && e.reload(); },
-};
+    wrap.replaceChildren(usage);
+  };
+  draw(); wrap.reload = draw; return wrap;
+}

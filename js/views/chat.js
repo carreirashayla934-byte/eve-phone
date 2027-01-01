@@ -96,7 +96,7 @@ const Chat = {
       if (headless) return;
       const lastReal = list.filter(m => m.kind !== 'sys').slice(-1)[0];
       if (lastReal && lastReal.role === 'assistant') {
-        const ax = await kvGet('anxious', { on: false, wait: 5 });
+        const ax = await anxCfg();
         if (ax.on && Date.now() - lastReal.at > ax.wait * 60000 && !lastReal.anxDone) { lastReal.anxDone = true; await updateMessage(lastReal); setTimeout(() => reply({ anxious: true }), 1200); }
         else armAnxious();
       }
@@ -244,6 +244,7 @@ const Chat = {
       f.freq = h('select.in.cs-sel', {}, ...[['hi', '高 · 5–15 分钟'], ['mid', '中 · 30–90 分钟'], ['lo', '低 · 5–8 小时']].map(([v, n]) => h('option', { value: v, selected: (c.autoFreq || 'mid') === v }, n)));
       f.sleepS = h('input.in.cs-sel', { type: 'time', value: c.sleepS ?? '00:30' }); f.sleepE = h('input.in.cs-sel', { type: 'time', value: c.sleepE ?? '08:00' });
       f.autoCap = num(c.autoCap || 6, 1, 30);
+      const ax0 = await anxCfg(); let anxOn = !!ax0.on; f.anxWait = num(ax0.wait, 1, 600); f.anxCount = num(ax0.count, 1, 10);
       const bi0 = c.bi || await kvGet('bilingual', { on: false, lang: '英语' }); let biOn = !!bi0.on;
       f.biLang = h('select.in.cs-sel', {}, ...['英语', '日语', '韩语', '法语', '德语', '西班牙语', '俄语', '粤语'].map(l => h('option', { value: l, selected: (bi0.lang || '英语') === l }, l)));
       f.voice = input(c.voice || '', '音色 ID');
@@ -259,13 +260,14 @@ const Chat = {
         sec('Bilingual', row('双语回复', toggle(biOn, v => biOn = v)), row('他说的语言', f.biLang)),
         sec('Time', row('时间感知', toggle(timeSense, v => timeSense = v)), row('显示消息时间', toggle(showTime, v => showTime = v)), field('他在哪座城市', f.city), row('他的时区', f.tz)),
         sec('Inner', row('让他看图', toggle(vision, v => vision = v)), row('心声与状态', toggle(innerVoice, v => innerVoice = v)), row('显示具体数值', toggle(showNums, v => showNums = v))),
+        sec('Anxious', row('焦虑连发', toggle(anxOn, v => anxOn = v)), row('多久没回开始（分钟）', f.anxWait), row('最多连发几轮', f.anxCount)),
         sec('Auto', row('自主生成', toggle(autoOn, v => autoOn = v)), row('频率', f.freq), row('他几点睡', f.sleepS), row('几点醒', f.sleepE), row('每天最多', f.autoCap)),
         sec('Input', row('回车发送', toggle(enterSend, v => { enterSend = v; syncEnter(); kvSet('enterSend', v); }))),
         sec('Look', row('聊天字号', f.font))),
         { actions: [h('button.btn.ghost', { onclick: () => s.close() }, '取消'), h('button.btn.dark', { onclick: async () => {
           Object.assign(c, { remark: f.remark.value.trim(), subtitle: f.subtitle.value.trim(), cap1: f.cap1.value.trim(), capMe: f.capMe.value.trim(),
             maxLines: Math.max(1, Math.min(10, +f.maxLines.value || 5)), delaySec: Math.max(0, Math.min(30, +f.delay.value)), ctxN: Math.max(6, Math.min(80, +f.ctx.value || 24)),
-            fontSize: Math.max(12, Math.min(20, +f.font.value || 14)), vision, showTime, timeSense, innerVoice, showNums, autoOn, autoFreq: f.freq.value, sleepS: f.sleepS.value, sleepE: f.sleepE.value, autoCap: Math.max(1, Math.min(30, +f.autoCap.value || 6)), city: f.city.value.trim(), tz: f.tz.value, replyMode: f.rmode.value, bi: { on: biOn, lang: f.biLang.value }, voice: f.voice.value.trim() });
+            fontSize: Math.max(12, Math.min(20, +f.font.value || 14)), vision, showTime, timeSense, innerVoice, showNums, autoOn, autoFreq: f.freq.value, sleepS: f.sleepS.value, sleepE: f.sleepE.value, autoCap: Math.max(1, Math.min(30, +f.autoCap.value || 6)), anx: { on: anxOn, wait: Math.max(1, +f.anxWait.value || 5), count: Math.max(1, Math.min(10, +f.anxCount.value || 3)) }, city: f.city.value.trim(), tz: f.tz.value, replyMode: f.rmode.value, bi: { on: biOn, lang: f.biLang.value }, voice: f.voice.value.trim() });
           await saveChar(c); s.close(); await load(); ensureKo(); syncSend();
         } }, '保存')] });
     }
@@ -663,9 +665,11 @@ const Chat = {
     }
 
     let anxTimer = null, anxRound = 0;
+    // 焦虑连发 is per character (user 2027-01-02: 每个人不一样); old global kv is only the fallback
+    const anxCfg = async () => ({ on: false, wait: 5, count: 3, ...((await kvGet('anxious', null)) || {}), ...(c.anx || {}) });
     async function armAnxious() {
       clearTimeout(anxTimer);
-      const ax = await kvGet('anxious', { on: false, wait: 5, count: 3 });
+      const ax = await anxCfg();
       if (!ax.on || anxRound >= ax.count || c.mode === 'offline') return;
       anxTimer = setTimeout(() => reply({ anxious: true }), ax.wait * 60000);
     }

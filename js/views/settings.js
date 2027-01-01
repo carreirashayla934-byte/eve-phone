@@ -139,26 +139,26 @@ export const SettingsHome = {
   id: 'settings', title: '设置', sub: 'settings',
   render(el, p, { entry }) {
     const box = h('div.wrap'); el.append(box);
+    let usageEl = null;
     const draw = async () => {
       const api = await (await import('../api.js')).profileFor('chat');
+      if (!usageEl) usageEl = (await import('./apiface.js')).UsageCard(); else usageEl.reload();
       const bi = await kvGet('bilingual', { on: false, lang: '英语' });
       const ax = await kvGet('anxious', { on: false, wait: 5, count: 3 });
       const tts = await TTS.getCfg();
       const langSeg = h('div.seg', { style: { marginTop: '10px' } }, ...['英语', '韩语', '日语', '法语'].map(l => { const b = h('button' + (bi.lang === l ? '.on' : ''), { onclick: async () => { bi.lang = l; await kvSet('bilingual', bi); langSeg.querySelectorAll('button').forEach(x => x.classList.remove('on')); b.classList.add('on'); } }, l); return b; }));
       const num = (k, label, unit) => { const i = h('input.in', { type: 'number', value: ax[k], min: 1, style: { width: '72px', textAlign: 'center', padding: '8px' } }); i.onchange = async () => { ax[k] = Math.max(1, +i.value || 1); await kvSet('anxious', ax); }; return h('div.kv', {}, h('span', {}, label), h('div', { style: { display: 'flex', alignItems: 'center', gap: '6px' } }, i, h('span', {}, unit))); };
       box.replaceChildren(
-        h('div.section-t', { style: { marginTop: '4px' } }, 'Connection'),
+        usageEl,
+        h('div.section-t', {}, 'Connection'),
         listCard(row('link', 'API 配置', api ? `${api.name} · ${api.model || '未选模型'}` : '未连接', () => push(ApiPage))),
-        h('div.section-t', {}, 'Anxious'),
-        card(h('div.kv', {}, h('span', {}, '焦虑连发'), toggle(ax.on, async v => { ax.on = v; await kvSet('anxious', ax); })),
-                    num('wait', '多久没回开始', '分钟'), num('count', '最多连发几轮', '轮')),
         h('div.section-t', {}, 'Prompt'),
         listCard(row('doc', '预设', '', () => push(PresetEditor)), row('regex', '正则美化', '', () => push(RegexList))),
         h('div.section-t', {}, 'Voice'),
         listCard(row('wave', '语音', TTS.PROVIDERS[tts.provider]?.label || '手机自带', () => push(VoicePage))),
         );
     };
-    entry.reload = draw; draw();
+    entry.reload = draw; draw().catch(e => { console.error('settings draw', e); toast('设置页出错：' + e.message); });
   },
   onResume(b, p, e) { e.reload && e.reload(); },
 };
