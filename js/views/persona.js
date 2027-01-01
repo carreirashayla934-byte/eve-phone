@@ -34,6 +34,8 @@ const CATALOG = {
   code: { size: 'big', name: '代码组件', sub: '粘贴一段 HTML' },
   fate: { size: 'big', name: '命运', sub: '红线' },
   frame: { size: 'sq', name: '相框', sub: '拍立得、胶片、信封、夹子' },
+  pic: { size: 'sq', name: '图片', sub: '2×2 · 放自己的图' },
+  picw: { size: 'wide', name: '图片', sub: '4×2 · 放自己的图' },
 };
 export const APPS = {
   card: { name: '人设卡', icon: 'edit' }, memory: { name: '记忆', icon: 'spark' },
@@ -112,6 +114,10 @@ export default {
         return w;
       }
       if (t === 'frame') return frameWidget(it);
+      if (t === 'pic' || t === 'picw') { const P = (it._fp || []).filter(Boolean);
+        const w = h('div.ph-w.ph-pic' + (t === 'picw' ? '.ph-wide' : '.ph-sq'), {}, ...(P.length ? P.map((u, i) => h('i', { class: i ? '' : 'on', style: { backgroundImage: `url(${u})` } })) : [h('span.ph-pic-e', {}, icon('plus', 22))]));
+        if (P.length > 1) { let k = 0; const tm = setInterval(() => { if (!w.isConnected) return clearInterval(tm); const L = w.querySelectorAll('i'); L[k].classList.remove('on'); k = (k + 1) % L.length; L[k].classList.add('on'); }, 6000); }
+        return w; }
       if (t === 'rain') {
         const b1 = (it.b1 || '我们之间并不是你想象的那种关系\n真是抱歉呀宝宝\n让你有了这样的感觉').split('\n').filter(Boolean);
         const b2 = (it.b2 || '在哭吗？\n下楼。我抱抱你。').split('\n').filter(Boolean);
@@ -228,7 +234,7 @@ export default {
     function openAdd() {
       const have = new Set(items.filter(x => x.app).map(x => x.app));
       const pv = { text: 'miss you', label: '期末考试', date: '' };
-      const NEW = ['frame', 'listen', 'rain', 'fate', 'code']; // newest first so they are seen without scrolling
+      const NEW = ['pic', 'picw', 'frame', 'listen', 'rain', 'fate', 'code']; // newest first so they are seen without scrolling
       const cards = Object.entries(CATALOG).sort(([a], [b]) => (NEW.includes(b) ? 1 : 0) - (NEW.includes(a) ? 1 : 0) || NEW.indexOf(a) - NEW.indexOf(b)).map(([t, m], i) => {
         const b = h('button.gal-item.' + m.size, { style: { '--i': i }, 'data-q': m.name + m.sub },
           h('div.gal-pv', {}, widget({ id: 'pv', t, ...pv })), h('b', {}, m.name), h('small', {}, m.sub));
@@ -264,7 +270,7 @@ export default {
         if (g.dy > sh.offsetHeight / 4 || v > .9) close(); else { sh.style.transition = ''; sh.style.transform = ''; } };
       for (const el2 of [top, body]) { el2.addEventListener('pointerdown', down); el2.addEventListener('pointermove', move); el2.addEventListener('pointerup', up); el2.addEventListener('pointercancel', up); }
     }
-    const EDITABLE = { fate: 1, bubble: 1, countdown: 1, together: 1, rain: 1, code: 1, listen: 1, frame: 1 };
+    const EDITABLE = { fate: 1, bubble: 1, countdown: 1, together: 1, rain: 1, code: 1, listen: 1, frame: 1, pic: 1, picw: 1 };
     function choose(opts, cur) { const seg = h('div.seg'); seg.value = cur;
       const d = v => { seg.value = v; seg.replaceChildren(...opts.map(([k, n]) => h('button' + (k === v ? '.on' : ''), { type: 'button', onclick: e => { e.preventDefault(); d(k); } }, n))); }; d(cur); return seg; }
     let charList = [];
@@ -288,6 +294,9 @@ export default {
               h('button.btn.sm.ghost', { type: 'button', onclick: e => { delete it.ph; it._fp = []; save(); paint(); e.target.textContent = '已清空'; } }, '清空'))),
             field('圆圈里是谁', f.charId = choose([['', '当前角色'], ...charList.map(x => [x.id, x.remark || x.name]), ['none', '不放头像']], it.charId || '')),
             field('背景', f.plate = choose([['dark', '深色'], ['none', '不要背景']], it.plate || 'dark'))]
+        : (it.t === 'pic' || it.t === 'picw') ? [
+            h('div.rn-pics', {}, h('button.btn.sm', { type: 'button', onclick: async e => { const fs = await pickImages(6); if (!fs || !fs.length) return; const ids = []; for (const fl of fs) ids.push(await saveBlob(await shrinkImage(fl, 1200))); it.ph = ids; it._fp = await Promise.all(ids.map(x => bUrl(x))); save(); paint(); e.target.textContent = `换图（${ids.length}张）`; } }, it.ph?.length ? `换图（${it.ph.length}张）` : '选图'),
+              h('button.btn.sm.ghost', { type: 'button', onclick: e => { delete it.ph; it._fp = []; save(); paint(); e.target.textContent = '已清空'; } }, '清空'))]
         : it.t === 'frame' ? [
             h('div.rn-pics', {}, h('button.btn.sm', { type: 'button', onclick: async e => { const fs = await pickImages(4); if (!fs || !fs.length) return; const ids = []; for (const fl of fs) ids.push(await saveBlob(await shrinkImage(fl, 900))); it.ph = ids; it._fp = await Promise.all(ids.map(x => bUrl(x))); save(); paint(); e.target.textContent = `已选 ${ids.length} 张`; } }, '选照片'),
               h('button.btn.sm.ghost', { type: 'button', onclick: e => { delete it.ph; it._fp = []; save(); paint(); e.target.textContent = '已清空'; } }, '清空')),
@@ -313,7 +322,7 @@ export default {
       items = (await kvGet(KEY)) || DEFAULT.map(x => ({ ...x }));
       if (!items.some(x => x.app === 'music') && !(await kvGet('musicAppAdded'))) { items.push({ id: uid(), app: 'music' }); kvSet('musicAppAdded', 1); kvSet(KEY, items); }
       for (const it of items) if (it.t === 'fate') { it._fp = await Promise.all((it.ph || []).map(x => bUrl(x).catch(() => ''))); const cc = it.charId && it.charId !== 'none' && (await chars()).find(x => x.id === it.charId); it._av = it.charId === 'none' ? '' : cc ? await avatarUrl(cc) : undefined; }
-      for (const it of items) if (it.t === 'frame') it._fp = await Promise.all((it.ph || []).map(x => bUrl(x).catch(() => '')));
+      for (const it of items) if (it.t === 'frame' || it.t === 'pic' || it.t === 'picw') it._fp = await Promise.all((it.ph || []).map(x => bUrl(x).catch(() => '')));
       for (const it of items) if (it.t === 'rain') { it._bg = it.bgId ? await bUrl(it.bgId).catch(() => '') : ''; it._ph = it.phId ? await bUrl(it.phId).catch(() => '') : ''; const cc = it.charId && (await chars()).find(x => x.id === it.charId); it._who = cc ? (cc.remark || cc.name) : ''; it._av = await avatarUrl(cc || c).catch(() => ''); }
       { const map = (await kvGet('appIcons', {})) || {}; const { blobUrl } = await import('../db.js'); customIc = {}; for (const k in map) { try { customIc[k] = await blobUrl(map[k]); } catch {} } }
       const msgs = (await messages(c.id)).filter(m => m.kind !== 'sys'); const last = msgs[msgs.length - 1];
