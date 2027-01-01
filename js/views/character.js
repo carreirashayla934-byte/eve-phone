@@ -155,7 +155,7 @@ export const CharEdit = {
       const fieldRow = (label, enL, ctlEl) => h('label.dos-f', {}, h('span.dos-fl', {}, h('b', {}, label), h('small', {}, enL)), ctlEl);
       const nameCard = h('section.dos-card.glass', {}, h('div.dos-ct', {}, h('b', {}, '名字'), h('small', {}, 'NAME')), fieldRow('中文名', 'Chinese Name', name), fieldRow('英文名', 'English Name', en));
       const groups = FIELD_GROUPS.map(g => h('section.dos-card.glass', {}, h('div.dos-ct', {}, h('b', {}, g.title), h('small', {}, g.en)),
-        ...g.fields.filter(fd => fd.k !== 'legacy' || fl.legacy).map(fd => fieldRow(fd.label, fd.en, mk(fd)))));
+        ...g.fields.map(fd => fieldRow(fd.label, fd.en, mk(fd)))));
       for (const fd of ALL) if (!ctl[fd.k]) mk(fd); // hidden legacy keeps its value
       const own = h('section.dos-card.glass', {}, h('div.dos-ct', {}, h('b', {}, '档案归属'), h('small', {}, 'FILING')),
         fieldRow('开场白', 'Greeting', greeting), fieldRow('主页句子', 'Home Line', homeLine));
