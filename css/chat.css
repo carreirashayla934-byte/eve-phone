@@ -526,3 +526,26 @@ body.chat-full.dock-peek .chat.root-view .composer{padding-bottom:calc(var(--saf
 .qt.open .qmore .qm-a{opacity:0;transform:rotate(90deg) scale(.6)}
 .qt.open .qmore .qm-b{opacity:1;transform:none}
 .m .b{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
+/* chat: no darkening over the wallpaper (user 2027-01-02); on a light wallpaper the whole chat switches to dark ink + pale frosted bubbles */
+.view.chat{background:none}
+.view.chat:has(.vb.ink-dark){--ink:#1b1b1d;--ink-2:rgba(0,0,0,.78);--ink-3:rgba(0,0,0,.55);--ink-4:rgba(0,0,0,.38);--line:rgba(0,0,0,.12);color:#1b1b1d}
+.view.chat:has(.vb.ink-dark) svg.i{stroke:#1b1b1d}
+.view.chat:has(.vb.ink-dark) .vh .vh-t b,.view.chat:has(.vb.ink-dark) .vh .vh-t small,.view.chat:has(.vb.ink-dark) .m .who .cap1,.view.chat:has(.vb.ink-dark) .m .who .cap2{color:#1b1b1d;text-shadow:0 1px 2px rgba(255,255,255,.6)}
+.view.chat:has(.vb.ink-dark) .m .b,.view.chat:has(.vb.ink-dark) .m.me .b{color:#1b1b1d;
+  background:radial-gradient(ellipse at top left,rgba(255,255,255,.7),transparent 60%),rgba(255,255,255,.42)!important;border-color:rgba(255,255,255,.75);
+  box-shadow:0 6px 16px -8px rgba(0,0,0,.18),inset 0 0 0 .5px rgba(0,0,0,.05)!important;-webkit-backdrop-filter:blur(14px) saturate(120%);backdrop-filter:blur(14px) saturate(120%)}
+.view.chat:has(.vb.ink-dark) .m .b::after{background:linear-gradient(135deg,#fff,transparent 25%,transparent 75%,rgba(255,255,255,.9))}
+.view.chat:has(.vb.ink-dark) .m .b .tr{color:rgba(0,0,0,.5);border-top-color:rgba(0,0,0,.1)}
+.view.chat:has(.vb.ink-dark) .m .b .act{color:rgba(0,0,0,.55)}
+.view.chat:has(.vb.ink-dark) .m .b.typing span{background:#1b1b1d}
+.view.chat:has(.vb.ink-dark) .m .rail i,.view.chat:has(.vb.ink-dark) .m.me .rail i{background:#1b1b1d}
+.view.chat:has(.vb.ink-dark) .m.cont-down{--down:rgba(0,0,0,.35)}.view.chat:has(.vb.ink-dark) .m.cont-up{--up:rgba(0,0,0,.35)}
+.view.chat:has(.vb.ink-dark) .composer .bar>textarea{color:#1b1b1d;text-shadow:none}
+.view.chat:has(.vb.ink-dark) .composer .bar>textarea::placeholder{color:rgba(0,0,0,.4)}
+.view.chat:has(.vb.ink-dark) .composer .bar .vbtn,.view.chat:has(.vb.ink-dark) .composer .bar>button:first-child{filter:none}
+.view.chat:has(.vb.ink-dark) .vh .vh-t::after{color:rgba(0,0,0,.5);text-shadow:none}
+.view.chat:has(.vb.ink-dark) .st-card{color:#1b1b1d;background-image:radial-gradient(ellipse at top left,rgba(255,255,255,.7),transparent 60%);background-color:rgba(255,255,255,.42);box-shadow:inset 0 0 0 1px rgba(255,255,255,.7),0 6px 16px -8px rgba(0,0,0,.18)}
+.view.chat:has(.vb.ink-dark) .st-card *{color:inherit}
+.chat.root-view:has(.vb.ink-dark) .composer::before{background:linear-gradient(to top,rgba(255,255,255,.5),rgba(255,255,255,.2) 55%,transparent)}
+.view.chat:has(.vb.ink-dark) .composer .bar>.fld textarea,.view.chat:has(.vb.ink-dark) .composer textarea{color:#1b1b1d;text-shadow:none}
+.view.chat:has(.vb.ink-dark) .composer textarea::placeholder{color:rgba(0,0,0,.4)}
