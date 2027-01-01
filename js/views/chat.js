@@ -1,3 +1,4 @@
+import { maskFor } from '../store.js';
 import { h, icon, push, toast, sheet, confirmBox, field, input, toggle, banner, pickImages, shrinkImage } from '../ui.js';
 import { char, saveChar, messages, addMessage, updateMessage, removeMessage, avatarUrl, applyRegex, kvGet, kvSet } from '../store.js';
 import { build, fmtTime } from '../prompt.js';
@@ -75,7 +76,7 @@ const Chat = {
     let ready = Promise.resolve();
     function load() { ready = doLoad(); return ready; }
     async function doLoad() {
-      c = await char(charId); mask = await kvGet('mask', { name: '' });
+      c = await char(charId); mask = await maskFor(charId);
       if (!c) { toast('角色不存在'); return; }
       syncSend();
       page.classList.toggle('offline', c.mode === 'offline');

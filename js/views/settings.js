@@ -101,12 +101,20 @@ export const MaskEdit = {
       const f = { name: input(m.name || '', '他怎么称呼你'), persona: area(m.persona || '', '你是谁、你们是什么关系、他应该知道的关于你的事……', 7) };
       const avEl = async () => { const u = m.avatar ? await blobUrl(m.avatar) : ''; const d = h('div.av.lg'); if (u) d.style.backgroundImage = `url(${u})`; else d.textContent = (m.name || '我').slice(0, 1); return d; };
       const avBtn = h('button', { style: { margin: '8px auto 0', display: 'flex' }, onclick: async () => { const file = await pickImage(); if (!file) return; try { m.avatar = await saveBlob(await shrinkImage(file, 512)); avBtn.replaceChildren(await avEl()); toast('头像已更换，记得保存'); } catch (e) { toast('换头像失败：' + (e.message || e)); } } }, await avEl());
+      // 给谁用: everyone (follows the mask you wear) or bound to some characters — a bound mask is used with them automatically
+      const chars = await all('characters'); const pick = new Set(m.charIds || []); const whoRow = h('div.wb-who', {});
+      const drawWho = () => whoRow.replaceChildren(h('button' + (!pick.size ? '.on' : ''), { type: 'button', onclick: () => { pick.clear(); drawWho(); } }, '所有人'),
+        ...chars.map(c => h('button' + (pick.has(c.id) ? '.on' : ''), { type: 'button', onclick: () => { pick.has(c.id) ? pick.delete(c.id) : pick.add(c.id); drawWho(); } }, c.remark || c.name))); drawWho();
       box.append(avBtn,
         card(field('你的名字', f.name)),
+        chars.length ? card(h('span.fl', {}, '给谁用'), whoRow) : '',
         card(field('你的设定', f.persona, '会作为「你的面具」放进预设。不同的面具可以是不同的你。')),
         h('div.btns', {},
           !create && list.length > 1 ? h('button.btn.danger', { onclick: async () => { if (await confirmBox('删除这个面具？', '删除', true)) { const { removeMask } = await import('../store.js'); await removeMask(m.id); pop(); } } }, '删除') : null,
-          h('button.btn.dark', { onclick: async () => { Object.assign(m, { name: f.name.value.trim(), persona: f.persona.value.trim() }); await saveMask(m); if (create) await useMask(m.id); toast(create ? '已创建并戴上' : '已保存'); pop(); } }, create ? '创建并使用' : '保存')));
+          h('button.btn.dark', { onclick: async () => { Object.assign(m, { name: f.name.value.trim(), persona: f.persona.value.trim(), charIds: [...pick] });
+            // one character is bound to one mask: take them off any other mask
+            if (pick.size) for (const o of list) if (o.id !== m.id && o.charIds?.some(x => pick.has(x))) { o.charIds = o.charIds.filter(x => !pick.has(x)); await saveMask(o); }
+            await saveMask(m); if (create) await useMask(m.id); toast(create ? '已创建并戴上' : '已保存'); pop(); } }, create ? '创建并使用' : '保存')));
     })();
   },
 };

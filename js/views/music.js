@@ -1,3 +1,4 @@
+import { maskFor } from '../store.js';
 // 音乐 App — layout after the user's refs (2026-12-31): Library home + lens capsule tab bar with a separate search circle
 // and a floating mini player (Apple Music iOS 26), white monochrome Now Playing / album list, dark glass pill.
 import { h, icon, toast, sheet, input, pop } from '../ui.js';
@@ -200,7 +201,7 @@ export default {
     const avEl = (u, nm, cls) => { const a = h('div.rm-av' + cls); a.innerHTML = `<i>${u ? `<img src="${u}" alt="">` : `<span>${(nm || '·').slice(0, 1)}</span>`}</i><b class="rm-dots"><u></u><u></u><u></u></b>`; return a; };
     async function joinRoom(c, from, quick = false) {
       const u = await avatarUrl(c), nm = c.remark || c.name || 'TA';
-      const mk = await kvGet('mask', {}); let mu = ''; try { mu = mk.avatar ? await (await import('../db.js')).blobUrl(mk.avatar) : ''; } catch {}
+      const mk = await maskFor(c.id); let mu = ''; try { mu = mk.avatar ? await (await import('../db.js')).blobUrl(mk.avatar) : ''; } catch {}
       // fly the tapped bubble to the centre
       if (from) { const r = from.getBoundingClientRect(), f = from.cloneNode(true); f.className = 'rm-fly'; Object.assign(f.style, { left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: r.height + 'px' });
         document.body.append(f); requestAnimationFrame(() => { Object.assign(f.style, { left: (innerWidth / 2 - 66) + 'px', top: (innerHeight * .3 - 66) + 'px', width: '132px', height: '132px' }); });

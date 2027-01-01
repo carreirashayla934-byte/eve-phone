@@ -1,3 +1,4 @@
+import { maskFor } from '../store.js';
 // 语音通话 — ported from the user's own lover repo (js/apps/chat/call-screen.js): iPhone call screen,
 // his lines via one API call per turn (spoken words only), read aloud with his voice (tts.js), your words via speech recognition (stt.js)
 // or the keypad box. Hang up → a call card in the chat (kind 'call') so the next chat turn remembers it.
@@ -40,7 +41,7 @@ export async function startCall({ c, onLogged, incoming = false, reason = '' }) 
   TTS.unlock();
   if (!c) return;
   document.querySelectorAll('.ios-call').forEach(x => x.remove());
-  const mask = await kvGet('mask', { name: '' });
+  const mask = await maskFor(c.id);
   const name = c.remark || c.name || 'TA', me = mask.name && mask.name !== '你' ? mask.name : '我';
   const avatar = await avatarUrl(c);
   const grad = await avatarGradient(avatar);

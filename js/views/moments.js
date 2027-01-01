@@ -1,3 +1,4 @@
+import { maskFor } from '../store.js';
 import { h, icon, toast, sheet, area, push } from '../ui.js';
 import { all, put, del, uid, kvGet, blobUrl } from '../db.js';
 import { chars, activeChar, avatarEl, messages } from '../store.js';
@@ -62,7 +63,7 @@ export default {
         const post = { id: uid('p_'), author: 'me', text: t.value.trim(), at: Date.now(), likes: [], comments: [] };
         await put('moments', post); draw();
         const c = await activeChar(); if (!c) return;
-        try { const mask = await kvGet('mask', {}); const txt = await commentAs(c, post, mask); post.comments.push({ by: c.id, text: txt, at: Date.now() }); post.likes.push(c.id); await put('moments', post); await mem.add(c.id, 'event', `看到了${mask.name || '对方'}的动态「${post.text.slice(0, 30)}」并评论了`); draw(); } catch (e) { toast('他暂时没法评论：' + e.message); }
+        try { const mask = await maskFor(c.id); const txt = await commentAs(c, post, mask); post.comments.push({ by: c.id, text: txt, at: Date.now() }); post.likes.push(c.id); await put('moments', post); await mem.add(c.id, 'event', `看到了${mask.name || '对方'}的动态「${post.text.slice(0, 30)}」并评论了`); draw(); } catch (e) { toast('他暂时没法评论：' + e.message); }
       } }, '发布')] });
     }
     async function reply(post, byId, mask) {

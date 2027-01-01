@@ -15,6 +15,11 @@ export async function saveMask(m) {
   if ((await kvGet('activeMask')) === m.id) await kvSet('mask', m);
   return m;
 }
+// 面具 can be worn for everyone or bound to some characters (user 2027-01-02): a bound mask wins for that character
+export async function maskFor(charId) {
+  if (charId) { const b = (await masks()).find(m => m.charIds?.includes(charId)); if (b) return b; }
+  return (await kvGet('mask', null)) || { name: '', persona: '' };
+}
 export async function useMask(id) { const m = (await masks()).find(x => x.id === id); if (m) { await kvSet('activeMask', id); await kvSet('mask', m); } }
 export async function removeMask(id) { const list = (await masks()).filter(x => x.id !== id); await kvSet('masks', list); if ((await kvGet('activeMask')) === id && list[0]) await useMask(list[0].id); }
 

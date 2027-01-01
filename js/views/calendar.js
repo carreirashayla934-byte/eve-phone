@@ -1,3 +1,4 @@
+import { maskFor } from '../store.js';
 // 日历 · 纪念日 (after lover calendar): month glass card, marks from 纪念日 / his diary / home countdowns
 import { h, icon, sheet, toast, input, field, toggle, confirmBox } from '../ui.js';
 import { kvGet, kvSet, byIndex, all, get } from '../db.js';
@@ -37,7 +38,7 @@ export async function getSchedule(charId) {
 export async function genSchedule(char) {
   const ws = weekStart(), dates = weekDates(ws);
   const p = await profileFor('chat'); if (!p) throw new Error('还没有设置 API');
-  const mask = await kvGet('mask', { name: '她' });
+  const mask = { name: '她', ...(await maskFor(char?.id)) };
   const sys = [char.persona ? `【${char.name}的设定】\n${char.persona}` : '', char.personality ? `【性格】\n${char.personality}` : '',
     `【周日程生成】为${char.name}排这一周可执行的日程。只输出严格 JSON 数组，每项 {"date":"YYYY-MM-DD","start":"HH:MM","end":"HH:MM","title":"不超过20字","owner":"${char.name} 或 我"}。`,
     `可用日期：${dates.map((d, i) => d + WKC[i]).join('、')}。时间在 06:00–24:00，end>start，每天 3~6 项。owner 写「我」表示和${mask.name || '她'}一起的约定，其余写${char.name}。`,

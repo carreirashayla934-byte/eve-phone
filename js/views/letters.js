@@ -1,3 +1,4 @@
+import { maskFor } from '../store.js';
 // 慢递 (after lover letters): a letter takes time to arrive; he reads it, writes back, and the reply travels too.
 // kv 'letters' = [{ id, charId, from:'me'|'ta', title, body, sign, ps, sentAt, deliverAt, status, read, replyTo, replyId }]
 import { h, icon, toast, confirmBox, push, pop } from '../ui.js';
@@ -24,7 +25,7 @@ const parse = raw => { const t = String(raw || ''); try { const j = JSON.parse(t
 async function writeReply(l) {
   const c = await char(l.charId); if (!c) return null;
   const p = await profileFor('chat'); if (!p) return null;
-  const mask = await kvGet('mask', {}); const who = mask.name || '你';
+  const mask = await maskFor(c.id); const who = mask.name || '你';
   const hist = (await messages(c.id)).filter(m => m.kind !== 'sys').slice(-12).map(m => ({ role: m.role === 'user' ? 'user' : 'assistant', content: m.content }));
   const { messages: pr } = await build({ scene: 'letter', char: c, history: hist });
   const thread = (await list()).filter(x => x.charId === l.charId && x.id !== l.id).sort((a, b) => a.sentAt - b.sentAt).slice(-4)
@@ -75,7 +76,7 @@ const Read = {
     const box = h('div.wrap.lt'); el.append(box);
     (async () => {
       const all = await list(); const l = all.find(x => x.id === id); if (!l) return;
-      const mine = l.from === 'me'; const mask = await kvGet('mask', {});
+      const mine = l.from === 'me'; const mask = await maskFor(l.charId);
       const fresh = !mine && !l.read;
       if (fresh) { l.read = true; await save(all); }
       const rep = l.replyId && all.find(x => x.id === l.replyId), orig = l.replyTo && all.find(x => x.id === l.replyTo);

@@ -1,3 +1,4 @@
+import { maskFor } from './store.js';
 // Prompt assembly: one shared pipeline for every app (chat / moments / diary).
 // A preset is an ordered list of entries. Marker entries are placeholders filled at build time.
 import { all, get, kvGet, uid } from './db.js';
@@ -51,7 +52,7 @@ function wbActive(entry, scanText, charId) {
 export async function build({ scene = 'chat', char, history = [], input = '' }) {
   const presetId = (await kvGet('binding', {})).preset || 'default';
   const preset = (await get('presets', presetId)) || (await get('presets', 'default')) || defaultPreset();
-  const mask = await kvGet('mask', { name: '你', persona: '' });
+  const mask = { name: '你', persona: '', ...(await maskFor(char?.id)) };
   const ctx = { charName: char.name || 'TA', userName: mask.name || '你' };
   const tag = SCENES[scene];
   const scanText = history.slice(-6).map(m => m.content).join('\n') + '\n' + input;

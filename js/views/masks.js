@@ -24,10 +24,11 @@ export default {
     const draw = async () => {
       const ms = await masks(); const am = await kvGet('activeMask');
       const cs = await chars(); const ac = await activeChar();
+      const cs0 = await chars(); const nm = id => { const c = cs0.find(x => x.id === id); return c ? (c.remark || c.name) : ''; };
       const mf = [];
       for (const m of ms) {
-        const on = m.id === am;
-        mf.push(folder({ name: m.name || '未命名', photo: m.avatar ? await blobUrl(m.avatar) : '', letter: (m.name || '我').slice(0, 1), on, mark: on ? 'wearing' : '' },
+        const on = m.id === am; const to = (m.charIds || []).map(nm).filter(Boolean);
+        mf.push(folder({ name: m.name || '未命名', photo: m.avatar ? await blobUrl(m.avatar) : '', letter: (m.name || '我').slice(0, 1), on, mark: to.length ? '→ ' + to.join(' · ') : on ? 'wearing' : '' },
           async () => { if (!on) await useMask(m.id); push(MaskEdit, { id: m.id }); }));
       }
       mf.push(addFolder('新面具', () => push(MaskEdit, { create: true })));
