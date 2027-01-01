@@ -771,7 +771,12 @@ const Chat = {
         }
         // a long reply can run out of tokens before </状态>: keep what came through
         if ((inSt || looseSt) && stBuf.length) { inSt = false; looseSt = false; await takeState(stBuf.join('\n')); }
-        if (!shown.length && !searchQ) throw new Error('他没有回复（返回为空），换个模型或重试');
+        // nothing to show: if he did write something (only a state block / [记住] etc.) he simply chose not to text — no error.
+        // a truly empty answer gets one quiet retry before it is reported
+        if (!shown.length && !searchQ && !String(full || '').trim()) {
+          if (!opt.emptyRetry) { busy = false; typing.remove(); typingScene.remove(); return await replyRun({ ...opt, emptyRetry: true }); }
+          throw new Error('他没有回复（返回为空），换个模型或重试');
+        }
         if (pendingState && shown.length) { const lastM = shown[shown.length - 1]; lastM.state = pendingState; await updateMessage(lastM); const n = stateCard(lastM); if (n) (scene === 'offline' ? typingScene : typing).before(live(n)); pendingState = null; scrollEnd(); }
         if (searchQ && !opt.found) return { q: searchQ };
         armAnxious();
