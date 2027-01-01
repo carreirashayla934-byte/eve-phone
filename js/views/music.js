@@ -4,7 +4,7 @@ import { h, icon, toast, sheet, input, pop } from '../ui.js';
 import { kvGet, kvSet } from '../db.js';
 import { chars, avatarUrl } from '../store.js';
 import { complete, profileFor } from '../api.js';
-import { SOURCES, srcName, apiBase, call, search, player, play, toggle, next, prev, lyricAt, listenList, toggleListen, recentList, shuffle } from '../music.js';
+import { SOURCES, srcName, apiBase, call, search, player, play, toggle, next, prev, lyricAt, listenList, toggleListen, recentList, shuffle, importPlaylist, importFiles } from '../music.js';
 
 // Today's Pick polaroid (ported from the user's lover repo js/apps/music.js)
 const hash = s => { let x = 0; for (const ch of String(s)) x = (x * 31 + ch.charCodeAt(0)) | 0; return Math.abs(x); };
@@ -49,6 +49,21 @@ function apiSheet(after) {
   const s = sheet('音乐接口', h('div', {}, q, st, h('div.btns', {}, h('button.btn.dark', { onclick: save }, '保存'))));
 }
 
+// 导入: phone songs, a playlist share link, and (rarely) the Music-Api address
+function importSheet() {
+  const R = (ic, t, fn) => h('button.row', { onclick: fn }, svg(ic, 20), h('div.t', {}, h('b', {}, t)));
+  const link = input('', '粘贴歌单分享链接'); const st = h('small.mu-st');
+  const go = h('button.btn.dark', { onclick: async () => { if (!link.value.trim()) return; go.disabled = true; st.textContent = '导入中…';
+    try { const n = await importPlaylist(link.value); s.close(); toast(n ? `导入 ${n} 首，在 Together 里` : '都已经在了'); } catch (e) { st.textContent = e.message; } go.disabled = false; } }, '导入');
+  const files = () => { const i = h('input', { type: 'file', accept: 'audio/*,.mp3,.m4a,.flac,.wav,.aac', multiple: true, style: { position: 'fixed', left: '-9999px' } });
+    document.body.append(i); i.onchange = async () => { const fs = [...i.files]; i.remove(); if (!fs.length) return; s.close(); toast(`正在导入 ${fs.length} 首…`);
+      try { const n = await importFiles(fs); toast(`导入 ${n} 首，在 Together 里`); } catch (e) { toast(e.message); } }; i.click(); };
+  const s = sheet('导入', h('div', {},
+    h('div.group-card', { style: { marginTop: 0 } }, R('<path fill="none" stroke="currentColor" stroke-width="1.6" d="M9 17.5V6.2l10-2v11.3"/><circle cx="6.6" cy="17.6" r="2.4" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="16.6" cy="15.6" r="2.4" fill="none" stroke="currentColor" stroke-width="1.6"/>', '手机里的歌', files)),
+    h('div.mu-imp', {}, link, go), st,
+    h('button.mu-api', { onclick: () => { s.close(); apiSheet(); } }, '音乐接口')));
+}
+
 // waveform bars, fixed per song
 function bars(s, n = 54) { let x = 0; for (const ch of key(s)) x = (x * 31 + ch.charCodeAt(0)) >>> 0; const out = []; for (let i = 0; i < n; i++) { x = (x * 1103515245 + 12345) >>> 0; out.push(.25 + ((x >>> 8) % 1000) / 1000 * .75 * (0.55 + 0.45 * Math.sin(i / n * Math.PI))); } return out; }
 
@@ -57,7 +72,7 @@ export default {
   render(el) {
     const TABS = [['home', 'Music', I.home], ['keep', 'Together', I.star], ['recent', 'Recent', I.clock]];
     let tab = 0, src = 'netease', results = [], saved = [], recent = [];
-    const top = h('div.mu-top', {}, h('button.vh-back.glass', { 'aria-label': '返回', onclick: () => pop() }, icon('back')), h('button.vh-back.glass.mu-set', { 'aria-label': '音乐接口', onclick: () => apiSheet() }, svg('<g stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M6 4.5v15M12 4.5v15M18 4.5v15"/></g><g fill="#fff" stroke="currentColor" stroke-width="1.5"><rect x="3.6" y="13" width="4.8" height="3.4" rx="1.7"/><rect x="9.6" y="6.8" width="4.8" height="3.4" rx="1.7"/><rect x="15.6" y="10.8" width="4.8" height="3.4" rx="1.7"/></g>', 22)));
+    const top = h('div.mu-top', {}, h('button.vh-back.glass', { 'aria-label': '返回', onclick: () => pop() }, icon('back')), h('button.vh-back.glass.mu-set', { 'aria-label': '导入', onclick: () => importSheet() }, svg('<g stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M6 4.5v15M12 4.5v15M18 4.5v15"/></g><g fill="#fff" stroke="currentColor" stroke-width="1.5"><rect x="3.6" y="13" width="4.8" height="3.4" rx="1.7"/><rect x="9.6" y="6.8" width="4.8" height="3.4" rx="1.7"/><rect x="15.6" y="10.8" width="4.8" height="3.4" rx="1.7"/></g>', 22)));
     const pages = h('div.mu-pages');
     const pg = Array.from({ length: 4 }, () => h('div.mu-pg-i'));
     pages.append(...pg);

@@ -1361,3 +1361,8 @@ textarea.dos-in{min-height:46px}
 .vb{overflow-x:hidden;overscroll-behavior-x:none}
 .mf-head{margin:0 calc(-1 * var(--s4)) 14px;padding:0 var(--s4)}
 .mflow{touch-action:pan-y pinch-zoom}
+
+.mu-imp{display:flex;gap:8px;align-items:center;margin-top:14px}
+.mu-imp .in{flex:1}
+.mu-imp .btn{flex:none;padding:0 18px}
+.mu-api{display:block;margin:18px auto 0;font-size:12px;color:var(--ink-4)}

@@ -24,12 +24,45 @@ export async function call(path, params = {}, { timeout = 12000, base } = {}) {
 // second source: public Meting-API (CORS *, no server needed) — used when Music-Api is not set or fails
 export const METING = 'https://api.qijieya.cn/meting/';
 const mt = (server, type, id) => `${METING}?server=${server}&type=${type}&id=${encodeURIComponent(id)}`;
+const loose = t => { const i = t.indexOf('['); try { return JSON.parse(i >= 0 ? t.slice(i) : t); } catch { return null; } };
+const fromMeting = server => x => { const id = new URL(x.url || x.lrc, METING).searchParams.get('id'); return { source: server, id, name: x.name, artist: String(x.artist || '').split(/\s*[\/,、]\s*/).filter(Boolean), album: '', cover: x.pic || '', mt: 1 }; };
+// 导入: a playlist from its share link (网易云 / QQ音乐), no login, no server
+export async function importPlaylist(text) {
+  const t = String(text || '').trim();
+  const server = /qq\.com/.test(t) ? 'tencent' : 'netease';
+  const id = (t.match(/playlist(?:\/|\?id=|.*?[?&]id=)(\d+)/) || t.match(/[?&](?:id|disstid)=(\d+)/) || t.match(/^(\d{5,})$/) || [])[1];
+  if (!id) throw new Error(/163cn\.tv|c6\.y\.qq|url\.cn/.test(t) ? '这是短链接，在 App 里选「复制链接」再粘贴' : '没认出歌单链接');
+  const ctl = new AbortController(); const tm = setTimeout(() => ctl.abort(), 20000);
+  try {
+    const l = loose(await (await fetch(mt(server, 'playlist', id), { signal: ctl.signal })).text());
+    if (!Array.isArray(l) || !l.length) throw new Error('歌单是空的或设了隐私');
+    const songs = l.map(fromMeting(server)).filter(x => x.id);
+    return addToList(songs);
+  } finally { clearTimeout(tm); }
+}
+// 导入: songs from the phone; audio kept in IDB as a data URL (iOS Blob bug)
+export async function importFiles(files) {
+  const songs = [];
+  for (const f of files) {
+    const url = await new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = rej; r.readAsDataURL(f); });
+    const id = 'l' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+    await kvSet('song:' + id, url);
+    const base = f.name.replace(/\.[^.]+$/, ''); const m = base.split(/\s+-\s+/);
+    songs.push({ source: 'local', id, name: (m[1] || m[0]).trim(), artist: m[1] ? [m[0].trim()] : [], album: '', cover: '' });
+  }
+  return addToList(songs);
+}
+async function addToList(songs) {
+  const l = await listenList(); let n = 0;
+  for (const s of songs) if (!l.some(x => x.id === s.id && x.source === s.source)) { l.push({ source: s.source, id: s.id, name: s.name, artist: s.artist || [], album: s.album || '', cover: s.cover || '' }); n++; }
+  await kvSet('listenList', l); dispatchEvent(new CustomEvent('eve-listen')); return n;
+}
 async function metingSearch(q, source) {
   const server = source === 'tencent' ? 'tencent' : 'netease';
   const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), 12000);
   try {
-    const r = await fetch(mt(server, 'search', q), { signal: ctl.signal }); const l = await r.json(); if (!Array.isArray(l)) throw new Error('接口出错');
-    return l.map(x => { const id = new URL(x.url || x.lrc, METING).searchParams.get('id'); return { source: server, id, name: x.name, artist: String(x.artist || '').split(/\s*[\/,、]\s*/).filter(Boolean), album: '', cover: x.pic || '', mt: 1 }; }).filter(x => x.id);
+    const r = await fetch(mt(server, 'search', q), { signal: ctl.signal }); const l = loose(await r.text()); if (!Array.isArray(l)) throw new Error('接口出错');
+    return l.map(fromMeting(server)).filter(x => x.id);
   } finally { clearTimeout(t); }
 }
 export async function search(q, source, page = 1) {
@@ -39,6 +72,7 @@ export async function search(q, source, page = 1) {
 }
 // play links in order of preference; the player falls through to the next when one will not play
 export async function urlsOf(s) {
+  if (s.source === 'local') { const u = await kvGet('song:' + s.id); if (!u) throw new Error('这首歌的文件不在了'); return [u]; }
   const out = [];
   if (await apiBase()) { try { const d = await call('/v1/song/url', { id: s.id, source: s.source }); if (d?.url) out.push(https(d.url)); } catch (e) { if (e.code === 3002 && s.source !== 'netease') throw e; } }
   if (s.source === 'netease') out.push(mt('netease', 'url', s.id), `https://music.163.com/song/media/outer/url?id=${s.id}.mp3`);
@@ -47,6 +81,7 @@ export async function urlsOf(s) {
 }
 export async function urlOf(s) { return (await urlsOf(s))[0]; }
 async function lyricOf(s) {
+  if (s.source === 'local') return '';
   if (await apiBase()) { try { const d = await call('/v1/lyric', { id: s.id, source: s.source }); if (d?.lyric) return d.lyric; } catch {} }
   const r = await fetch(mt(s.source === 'tencent' ? 'tencent' : 'netease', 'lrc', s.id)); return r.ok ? r.text() : '';
 }
