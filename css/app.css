@@ -1357,3 +1357,7 @@ textarea.dos-in{min-height:46px}
 .ink-light.mf-nav i.on{background:#fff}
 .ink-light .mt.on::after{background:#fff}
 .gf-t b,.gf-t small{text-shadow:0 1px 3px rgba(0,0,0,.18)}
+/* the page never pans sideways: only the folders move (memory flow was 4px wider than the page) */
+.vb{overflow-x:hidden;overscroll-behavior-x:none}
+.mf-head{margin:0 calc(-1 * var(--s4)) 14px;padding:0 var(--s4)}
+.mflow{touch-action:pan-y pinch-zoom}
