@@ -20,7 +20,7 @@ const TABS = [
 ];
 const START = 2;
 
-const VERSION = 'v126';
+const VERSION = 'v127';
 async function boot() {
   const splash = runSplash();
   const upd = watchUpdates(splash);
@@ -62,7 +62,11 @@ function watchUpdates(splash) {
         busy = d.done < d.total; const pct = Math.round(d.done / Math.max(1, d.total) * 100);
         if (splash.alive()) splash.update(pct, `更新到 ${d.v} · ${d.done}/${d.total}`); else showPill(`正在更新 ${d.v} · ${pct}%`, pct);
         if (!busy && !updating) { if (!splash.alive()) showPill(`已更新到 ${d.v}`, 100), hidePill(); finish(); }
-      } else if (d.type === 'ready' && !updating) { busy = false; finish(); }
+      } else if (d.type === 'ready') {
+        // the page came up on an older copy than the worker now holds: reopen on the new one before anyone can enter
+        if (d.v && d.v !== VERSION && splash.alive() && sessionStorage.getItem('eveReloaded') !== '1') { updating = busy = true; sessionStorage.setItem('eveReloaded', '1'); splash.update(100, '更新好了 · 重新打开'); setTimeout(() => location.reload(), 300); return; }
+        if (!updating) { busy = false; finish(); }
+      }
     });
     // an update that is downloading holds the splash until every file is in, then the page reopens on the new version
     let updating = false;
@@ -73,6 +77,7 @@ function watchUpdates(splash) {
     });
     setTimeout(() => sessionStorage.removeItem('eveReloaded'), 15000);
     navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' }).then(async r => {
+      try { navigator.serviceWorker.controller?.postMessage({ type: 'ver' }); } catch {}
       r.addEventListener('updatefound', () => { updating = busy = true; });
       await r.update().catch(() => {});
       const w = r.installing || r.waiting;
