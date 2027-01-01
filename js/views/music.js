@@ -244,23 +244,32 @@ export default {
     // a line pops up under the speaker's avatar and fades after a few seconds (both sides)
     function pop(el2, text, ms) { clearTimeout(el2._t); el2.classList.remove('show'); void el2.offsetWidth; el2.replaceChildren(h('p', {}, text)); el2.classList.add('show');
       return new Promise(r => { el2._t = setTimeout(() => { el2.classList.remove('show'); r(); }, ms || Math.min(7000, 2600 + text.length * 90)); }); }
-    // 一起听聊天 = the real chat: your line goes into the chat and he answers through the same reply pipeline as messages
+    // 一起听聊天: its own conversation (kept apart from the chat, user 2027-01-02), built with the same prompt as messages
+    const RK = id => 'roomChat:' + id;
     async function roomSay() {
       const R = roomEls; if (!R) return; const t = R.ti.value.trim(); if (!t) return; R.ti.value = '';
-      const t0 = Date.now(); pop(R.sayMe, t);
-      await addMessage({ charId: R.c.id, role: 'user', content: t, at: t0 }).catch(() => {});
+      pop(R.sayMe, t);
+      const log = (await kvGet(RK(R.c.id), [])) || []; log.push({ role: 'user', content: t, at: Date.now() }); await kvSet(RK(R.c.id), log.slice(-200));
       if (R.busy) return; R.busy = true;
       try {
         await new Promise(r => setTimeout(r, 900));
-        const { replyHeadless } = await import('./chat.js'); await replyHeadless(R.c.id);
-        const fresh = (await messages(R.c.id)).filter(m => m.at >= t0 && m.role === 'assistant' && m.kind !== 'sys' && typeof m.content === 'string');
-        for (const m of fresh) { if (roomEls !== R) break; await pop(R.say, String(m.content).split(/\s*\/\/\s*/)[0]); }
+        const all = (await kvGet(RK(R.c.id), [])) || []; const hist = all.slice(-30).map(m => ({ role: m.role, content: m.content }));
+        let input = ''; while (hist.length && hist[hist.length - 1].role === 'user') input = hist.pop().content + (input ? '\n' + input : '');
+        const { build } = await import('../prompt.js'); const { messages: pr } = await build({ scene: 'chat', char: R.c, history: hist, input });
+        const s0 = player.cur;
+        pr.push({ role: 'system', content: `（你们正戴着同一副耳机一起听${s0 ? '《' + s0.name + '》- ' + arts(s0) : '歌'}，边听边聊。像平时发消息一样回 1~3 条，每条单独一行，短、自然；不要动作和括号，不要状态块和任何特殊行。）` });
+        const p = await profileFor('chat'); const out = await complete(p, pr, { stream: false, feature: '一起听' });
+        const lines = String(out || '').replace(/<状态>[\s\S]*$/, '').split('\n').map(x => x.trim()).filter(x => x && !/^\[.*?\]/.test(x) && !/^(好感度|焦虑值|占有欲|性欲值|表面|心声)/.test(x)).map(x => x.replace(/[（(][^）)]*[）)]/g, '').trim()).filter(Boolean).slice(0, 3);
+        for (const ln of lines) {
+          const L = (await kvGet(RK(R.c.id), [])) || []; L.push({ role: 'assistant', content: ln, at: Date.now() }); await kvSet(RK(R.c.id), L.slice(-200));
+          if (roomEls !== R) break; await pop(R.say, ln.split(/\s*\/\/\s*/)[0]);
+        }
       } catch (e) { toast('他没接上：' + (e.message || '')); }
       R.busy = false;
     }
     async function roomLog() {
       const R = roomEls; if (!R) return; const mine = R.mk?.name || '我';
-      const ms = (await messages(R.c.id)).filter(m => m.kind !== 'sys' && typeof m.content === 'string' && m.at >= roomAt - 1000);
+      const ms = ((await kvGet(RK(R.c.id), [])) || []).filter(m => m.at >= roomAt - 1000);
       sheet('一起听', h('div.rm-hist', {}, ...(ms.length ? ms.map(m => h('div.rm-hm' + (m.role === 'user' ? '.me' : ''), {}, h('small', {}, m.role === 'user' ? mine : R.nm), h('p', {}, String(m.content).split(/\s*\/\/\s*/)[0]))) : [h('div.mu-empty', {}, '一起听')])));
     }
     let rProg = null, rTA = null, rTB = null, rLyr = null;
