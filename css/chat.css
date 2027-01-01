@@ -557,3 +557,17 @@ body.chat-full.dock-peek .chat.root-view .composer{padding-bottom:calc(var(--saf
 .view.chat:has(.vb.ink-dark) .composer .bar .vbtn,.view.chat:has(.vb.ink-dark) .composer .bar .send,.view.chat:has(.vb.ink-dark) .composer .bar>button:first-child{color:#1b1b1d;filter:none}
 .view.chat:has(.vb.ink-dark) .composer .bar .send svg.i,.view.chat:has(.vb.ink-dark) .composer .bar .vbtn svg.i,.view.chat:has(.vb.ink-dark) .composer .bar>button:first-child svg.i{stroke:#1b1b1d}
 .view.chat:has(.vb.ink-dark) .tools{background:rgba(255,255,255,.45);border-color:rgba(255,255,255,.8);color:#1b1b1d}
+/* light wallpaper: every remaining white text in chat follows the ink (user 2027-01-02) */
+.view.chat:has(.vb.ink-dark) .tsep,.view.chat:has(.vb.ink-dark) .sysn{color:rgba(0,0,0,.5);text-shadow:none}
+.view.chat:has(.vb.ink-dark) .sysn .acts button{color:#1b1b1d}
+.view.chat:has(.vb.ink-dark) .sysn .rc-peek{background:rgba(255,255,255,.5);box-shadow:inset 0 0 0 .5px rgba(0,0,0,.08);color:#1b1b1d}
+.view.chat:has(.vb.ink-dark) .qref{color:rgba(0,0,0,.6);background:rgba(255,255,255,.5);box-shadow:inset 0 0 0 .5px rgba(0,0,0,.08)}
+.view.chat:has(.vb.ink-dark) .qchip{color:rgba(0,0,0,.78);background:rgba(255,255,255,.55)!important}
+.view.chat:has(.vb.ink-dark) .qchip svg.i{stroke:#1b1b1d}
+.view.chat:has(.vb.ink-dark) .qt button,.view.chat:has(.vb.ink-dark) .vsw button{color:#1b1b1d;border-color:rgba(255,255,255,.9) rgba(0,0,0,.06) rgba(0,0,0,.08) rgba(255,255,255,.9);background:radial-gradient(ellipse at top left,rgba(255,255,255,.8),transparent 60%),rgba(255,255,255,.5);box-shadow:0 3px 10px -4px rgba(0,0,0,.14)}
+.view.chat:has(.vb.ink-dark) .qt button svg.i{stroke:#1b1b1d}
+.view.chat:has(.vb.ink-dark) .vsw{color:rgba(0,0,0,.5)}
+.view.chat:has(.vb.ink-dark) .scene .act,.view.chat:has(.vb.ink-dark) .scene.me .act{color:rgba(0,0,0,.6)}
+.view.chat:has(.vb.ink-dark) .scene .nm,.view.chat:has(.vb.ink-dark) .scene.me .nm{color:rgba(0,0,0,.55)}
+.view.chat:has(.vb.ink-dark) .scene,.view.chat:has(.vb.ink-dark) .scene.me{color:#1b1b1d}
+.view.chat:has(.vb.ink-dark) .pview span{color:rgba(0,0,0,.6)}
