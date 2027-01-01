@@ -10,6 +10,10 @@ const rectArr = new Float32Array(MAX * 4), radArr = new Float32Array(MAX), bendA
 export function setParams(p) { Object.assign(P, p); }
 export function params() { return { ...P }; }
 export function markDirty() { dirty = true; }
+// animations that move glass (the dock capsule) run inside the glass frame, before it reads rects — no one-frame lag / judder
+const PRE = []; export function beforeFrame(fn) { PRE.push(fn); }
+// the .glass list is cached and refreshed only when the DOM changes (querying it every frame was costly)
+let GL = [], glDirty = true; new MutationObserver(() => { glDirty = true; }).observe(document.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ['class'] });
 export function supported() { return ok; }
 export async function setWallpaper(blob) {
   if (!blob) { wallImg = null; drawBg(); return; }
@@ -125,7 +129,8 @@ function sh(t, s) { const o = gl.createShader(t); gl.shaderSource(o, s); gl.comp
 
 function collect() {
   let n = 0;
-  for (const el of document.querySelectorAll('.glass')) {
+  if (glDirty) { GL = [...document.querySelectorAll('.glass')]; glDirty = false; }
+  for (const el of GL) {
     if (n >= MAX) break;
     if (el.closest('.view.hidden,.off,[hidden]')) continue;
     const r = el.getBoundingClientRect();
@@ -148,6 +153,7 @@ function fullH() {
 function resize() { DPR = Math.min(devicePixelRatio || 1, 2); W = innerWidth; H = fullH(); for (const c of [bgc, glc]) if (c) c.style.height = H + 'px'; if (glc) { glc.width = W * DPR; glc.height = H * DPR; } drawBg(); }
 const t0 = performance.now();
 function frame() {
+  const now = performance.now(); for (const f of PRE) { try { f(now); } catch (e) { if (!f._w) { f._w = 1; console.warn('frame hook', e); } } }
   if (ok && !document.hidden) {
     if (dirty) { gl.bindTexture(gl.TEXTURE_2D, tex); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, bgc); dirty = false; }
     const n = collect();
