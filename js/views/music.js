@@ -176,7 +176,10 @@ export default {
         b.style.opacity = Math.max(.28, 1 - dist * .55).toFixed(2);
         comb.append(b);
       }
-      pg[1].replaceChildren(h('h1.mu-h1', {}, 'Together'), cs.length ? comb : h('div.mu-empty', {}, '一起听'));
+      // 收藏: the hearted songs sit right under the honeycomb (user 2027-01-02)
+      pg[1].replaceChildren(h('h1.mu-h1', {}, 'Together'), cs.length ? comb : h('div.mu-empty', {}, '一起听'),
+        h('div.mu-fav-h', {}, h('b', {}, '收藏'), h('small', {}, 'Saved · ' + saved.length)),
+        saved.length ? h('div.mu-l', {}, ...saved.map((s, i) => numRow(s, i, saved, { add: true, src: true }))) : h('div.mu-empty', {}, '收藏'));
     };
     // ---- the listening room
     const room = h('div.mu-room'); el.append(room);

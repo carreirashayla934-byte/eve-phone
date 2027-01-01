@@ -1436,3 +1436,6 @@ textarea.dos-in{min-height:46px}
 .rm-send{width:36px;height:36px;border-radius:50%;display:grid;place-items:center;flex:none}
 /* dock lens: full size, nudged up so it stays inside the bowed bar (user 2027-01-02: 别缩 上移一点) */
 .dock .sel{top:0;height:62px}
+.mu-fav-h{display:flex;align-items:baseline;gap:8px;margin:22px 2px 8px;color:var(--ink)}
+.mu-fav-h b{font-family:var(--serif);font-weight:500;font-size:20px;letter-spacing:1px}
+.mu-fav-h small{font:10px/1 ui-monospace,Menlo,monospace;letter-spacing:.08em;color:var(--ink-3)}
