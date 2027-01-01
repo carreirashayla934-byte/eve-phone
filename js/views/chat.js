@@ -215,7 +215,7 @@ const Chat = {
       let last = row; for (let x = row.nextElementSibling; x && x.classList.contains('m') && !x.querySelector('.who') && !x.classList.contains('me'); x = x.nextElementSibling) last = x;
       const open = last.nextElementSibling; if (open && open.classList.contains('st-tmp')) { open.remove(); return; }
       const prev = [...msgs.querySelectorAll('.st-card:not(.st-tmp)')].filter(x => x.compareDocumentPosition(row) & Node.DOCUMENT_POSITION_FOLLOWING).pop();
-      const card = prev ? prev.cloneNode(true) : (c.state ? stateCard({ id: 'tmp', state: c.state }) : null); if (!card) return;
+      const card = prev ? prev.cloneNode(true) : stateCard({ id: 'tmp', state: { ...(c.state || { aff: 30, anx: 10, pos: 10, des: 10 }), surface: c.mood || '', thought: c.thought || '……' } }); if (!card) return;
       card.classList.add('st-tmp', 'shown'); card.classList.remove('open'); card.onclick = () => { card.classList.toggle('open'); if (card.classList.contains('open')) setTimeout(() => card.scrollIntoView({ block: 'nearest', behavior: 'smooth' }), 360); }; last.after(card); setTimeout(() => card.scrollIntoView({ block: 'nearest', behavior: 'smooth' }), 80);
     });
     function findSheet() {
@@ -792,6 +792,15 @@ const Chat = {
         if (!shown.length && !searchQ && !String(full || '').trim()) {
           if (!opt.emptyRetry) { busy = false; typing.remove(); typingScene.remove(); return await replyRun({ ...opt, emptyRetry: true }); }
           throw new Error('他没有回复（返回为空），换个模型或重试');
+        }
+        // the model skipped the state block: ask for it on its own, quietly, so the 心声 card never stays empty (user 2027-01-02)
+        if (!pendingState && shown.length && c.innerVoice !== false) {
+          try {
+            const st0 = c.state || { aff: 30, anx: 10, pos: 10, des: 10 };
+            const recent = [...hist.slice(-6).map(m => (m.role === 'user' ? (mask.name || '她') : c.name) + '：' + String(m.content).slice(0, 120)), ...(input ? [(mask.name || '她') + '：' + input] : []), ...shown.map(m => c.name + '：' + String(m.content).slice(0, 120))].join('\n');
+            const out = await complete(p, [{ role: 'system', content: `你是${c.name}。${String(c.persona || '').slice(0, 600)}` }, { role: 'user', content: `刚才的对话：\n${recent}\n\n只输出你此刻的状态块，别的都不要：\n<状态>\n好感度: 0-100整数\n焦虑值: 0-100整数\n占有欲: 0-100整数\n性欲值: 0-100整数\n表层情绪: 两三个词\n深层情绪: 两三个词\n内心独白: 没说出口的心里话，20-60字，第一人称\n</状态>\n上一轮：好感度${st0.aff} 焦虑值${st0.anx} 占有欲${st0.pos} 性欲值${st0.des}，普通闲聊只变±1~5。` }], { stream: false, feature: '心声', max_tokens: 300 });
+            const mm = String(out || '').match(/<状态>([\s\S]*?)(<\/状态>|$)/); await takeState(mm ? mm[1] : String(out || ''));
+          } catch (e) { console.warn('state fallback', e); }
         }
         if (pendingState && shown.length) { const lastM = shown[shown.length - 1]; lastM.state = pendingState; await updateMessage(lastM); const n = stateCard(lastM); if (n) (scene === 'offline' ? typingScene : typing).before(live(n)); pendingState = null; scrollEnd(); }
         if (searchQ && !opt.found) return { q: searchQ };

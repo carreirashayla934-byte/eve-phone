@@ -550,3 +550,10 @@ body.chat-full.dock-peek .chat.root-view .composer{padding-bottom:calc(var(--saf
 .view.chat:has(.vb.ink-dark) .composer .bar>.fld textarea,.view.chat:has(.vb.ink-dark) .composer textarea{color:#1b1b1d;text-shadow:none}
 .view.chat:has(.vb.ink-dark) .composer textarea::placeholder{color:rgba(0,0,0,.4)}
 .scene .qt{margin:10px 0 0;justify-content:flex-start}.scene.me .qt{justify-content:flex-end}
+/* light wallpaper: the composer is light glass with dark ink (user 2027-01-02 白色背景下输入框颜色不对) */
+.view.chat:has(.vb.ink-dark) .composer .bar>.fld,.view.chat:has(.vb.ink-dark) .composer .bar>textarea,.view.chat:has(.vb.ink-dark) .composer .bar>button:first-child,.view.chat:has(.vb.ink-dark) .composer .bar::before,.view.chat:has(.vb.ink-dark) .tools button span.ic{
+  background:radial-gradient(ellipse at top left,rgba(255,255,255,.8),transparent 60%),rgba(255,255,255,.5)!important;box-shadow:inset 0 0 0 1px rgba(0,0,0,.05),0 4px 14px -6px rgba(0,0,0,.12)!important;-webkit-backdrop-filter:blur(12px) saturate(1.2)!important;backdrop-filter:blur(12px) saturate(1.2)!important}
+.view.chat:has(.vb.ink-dark) .composer .bar>textarea,.view.chat:has(.vb.ink-dark) .composer .bar>button:first-child,.view.chat:has(.vb.ink-dark) .composer .bar::before{border-color:rgba(255,255,255,.95) rgba(0,0,0,.06) rgba(0,0,0,.08) rgba(255,255,255,.95)!important}
+.view.chat:has(.vb.ink-dark) .composer .bar .vbtn,.view.chat:has(.vb.ink-dark) .composer .bar .send,.view.chat:has(.vb.ink-dark) .composer .bar>button:first-child{color:#1b1b1d;filter:none}
+.view.chat:has(.vb.ink-dark) .composer .bar .send svg.i,.view.chat:has(.vb.ink-dark) .composer .bar .vbtn svg.i,.view.chat:has(.vb.ink-dark) .composer .bar>button:first-child svg.i{stroke:#1b1b1d}
+.view.chat:has(.vb.ink-dark) .tools{background:rgba(255,255,255,.45);border-color:rgba(255,255,255,.8);color:#1b1b1d}
