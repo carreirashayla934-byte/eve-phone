@@ -1447,3 +1447,16 @@ textarea.dos-in{min-height:46px}
 .mu-del{position:absolute;right:10px;top:50%;width:48px;height:48px;margin-top:-24px;border-radius:50%;display:grid;place-items:center;color:var(--ink);opacity:0;transition:opacity .2s}
 .mu-sw.open .mu-del{opacity:1}
 .mu-sw.gone{max-height:0;opacity:0}
+/* 一起听: both people's lines pop under their own avatar, then fade */
+.rm-says{position:relative;align-self:stretch;height:0;z-index:3}
+.rm-says .rm-say{position:absolute;top:-46px;margin:0;max-width:calc(50% - 4px)}
+.rm-says .rm-say.him{left:calc(50% + 8px)}
+.rm-says .rm-say.me{right:calc(50% + 8px);align-self:auto;transform-origin:calc(100% - 24px) top}
+.rm-say.me::before{left:auto;right:18px}
+.rm-say.me p{border-radius:16px 6px 16px 16px;background:rgba(255,255,255,.62);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px)}
+.rm-says .rm-say{transition:opacity .35s,transform .35s}
+.rm-hist{display:flex;flex-direction:column;gap:10px;padding:4px 2px 10px}
+.rm-hm{align-self:flex-start;max-width:82%}.rm-hm.me{align-self:flex-end;text-align:right}
+.rm-hm small{display:block;font-size:10px;color:var(--ink-3);margin:0 4px 3px}
+.rm-hm p{margin:0;padding:7px 12px;border-radius:4px 14px 14px 14px;background:rgba(255,255,255,.85);color:#1b1b1d;font-size:14px;line-height:1.5;text-align:left}
+.rm-hm.me p{border-radius:14px 4px 14px 14px;background:rgba(255,255,255,.5)}

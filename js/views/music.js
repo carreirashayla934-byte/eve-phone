@@ -196,7 +196,7 @@ export default {
     const room = h('div.mu-room'); el.append(room);
     // shared wired earbuds (after the user's screen recording 2026-12-31): one bud at each outer ear, cords meet in a Y below
     const CORD = '<svg class="rm-cord" viewBox="0 0 220 132"><g fill="none" stroke="#8a8a90" stroke-width="1.3" stroke-linecap="round"><path d="M44 48C26 96 76 116 110 120"/><path d="M176 48C194 96 144 116 110 120"/><path d="M110 120V132"/></g><rect x="38" y="34" width="10" height="16" rx="5" fill="#fff" stroke="rgba(0,0,0,.22)" stroke-width=".7"/><rect x="172" y="34" width="10" height="16" rx="5" fill="#fff" stroke="rgba(0,0,0,.22)" stroke-width=".7"/><circle cx="110" cy="120" r="2.2" fill="#fff" stroke="rgba(0,0,0,.25)" stroke-width=".6"/></svg>';
-    let roomT = 0, roomAt = 0, roomEls = null;
+    let roomT = 0, roomAt = 0, roomEls = null, openedRoom = false;
     const avEl = (u, nm, cls) => { const a = h('div.rm-av' + cls); a.innerHTML = `<i>${u ? `<img src="${u}" alt="">` : `<span>${(nm || '·').slice(0, 1)}</span>`}</i><b class="rm-dots"><u></u><u></u><u></u></b>`; return a; };
     async function joinRoom(c, from, quick = false) {
       const u = await avatarUrl(c), nm = c.remark || c.name || 'TA';
@@ -208,14 +208,15 @@ export default {
       await kvSet('listenWith', c.id);
       const him = avEl(u, nm, '.him'), me = avEl(mu, mk.name || '我', '.me');
       const st = h('p.rm-st', {}, `等待 ${nm} 加入…`), time = h('small.rm-time'), ttl = h('div.rm-ttl');
-      const body = h('div.rm-body'), say = h('div.rm-say');
+      const body = h('div.rm-body'), say = h('div.rm-say.him'), sayMe = h('div.rm-say.me'), says = h('div.rm-says', {}, sayMe, say);
       const pair = h('div.rm-pair.wait', {}, me, him); pair.insertAdjacentHTML('beforeend', CORD);
-      const log = h('div.rm-log'), ti = h('input.rm-in', { placeholder: '和' + nm + '说…', enterkeyhint: 'send' });
+      const ti = h('input.rm-in', { placeholder: '和' + nm + '说…', enterkeyhint: 'send' });
+      const histB = h('button.rm-send.glass', { 'aria-label': '聊天记录', onclick: () => roomLog() }, icon('chat', 18));
       const sendB = h('button.rm-send.glass', { 'aria-label': '发送', onclick: () => roomSay() }, icon('send', 18));
       ti.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); roomSay(); } });
       room.replaceChildren(h('div.rm-top', {}, h('button', { 'aria-label': '收起', onclick: hideRoom }, svg(I.down, 24)), ttl, h('button', { 'aria-label': '结束一起听', onclick: leave }, icon('close', 18))),
-        pair, st, say, body, h('div.rm-chat', {}, log, h('div.rm-bar.glass', {}, ti, sendB)));
-      room.classList.add('show'); el.classList.add('rooming'); roomEls = { body, time, st, ttl, nm, c, say, log, ti, mk };
+        pair, says, st, body, h('div.rm-chat', {}, h('div.rm-bar.glass', {}, histB, ti, sendB)));
+      room.classList.add('show'); el.classList.add('rooming'); roomEls = { body, time, st, ttl, nm, c, say, sayMe, ti, mk };
       if (quick) { pair.classList.remove('wait'); const rm = await kvGet('listenRoom', null); roomAt = rm?.at || Date.now(); stLine(); drawRoom(); clearInterval(roomT); roomT = setInterval(() => { stLine(); roomTick(); }, 1000); drawMini(); return; }
       setTimeout(async () => {
         if (!room.classList.contains('show')) return;
@@ -233,28 +234,34 @@ export default {
         const p = await profileFor('chat'); if (!p) return; const s0 = player.cur;
         const t = await complete(p, [{ role: 'system', content: `你是「${R.c.name}」。${R.c.persona ? '你的设定：' + String(R.c.persona).slice(0, 500) : ''}\n你们刚戴上同一副耳机，一起听《${s0.name}》- ${arts(s0)}。用你的口吻对她说一两句话（20~40 字），像你平时发消息那样自然，只输出这句话本身，不要引号、动作和括号。` }, { role: 'user', content: '（耳机里开始放歌了）' }], { stream: false, max_tokens: 200, feature: '一起听' });
         const line = String(t || '').replace(/<状态>[\s\S]*$/, '').replace(/[（(][^）)]*[）)]/g, '').replace(/^["「“]|["」”]$/g, '').split('\n')[0].trim().slice(0, 40);
-        if (line && roomEls === R) { R.say.replaceChildren(h('p', {}, line)); R.say.classList.add('show'); }
+        if (line && roomEls === R) pop(R.say, line);
       } catch {}
     }
     async function leave() { clearInterval(roomT); cancelAnimationFrame(dRaf); room.classList.remove('show'); el.classList.remove('rooming'); roomEls = null; await kvSet('listenRoom', null); drawMini(); dispatchEvent(new CustomEvent('eve-music')); }
     // the room keeps going when you look elsewhere; the player and the mini bar bring it back
     function hideRoom() { room.classList.remove('show'); el.classList.remove('rooming'); drawMini(); }
-    function showRoom() { if (!roomEls) return false; closeFull(); room.classList.add('show'); el.classList.add('rooming'); drawRoom(); return true; }
-    // 一起听聊天: talk while the song plays; both sides also land in the normal chat so he remembers
+    function showRoom() { openedRoom = true; if (!roomEls) return false; closeFull(); room.classList.add('show'); el.classList.add('rooming'); drawRoom(); return true; }
+    // a line pops up under the speaker's avatar and fades after a few seconds (both sides)
+    function pop(el2, text, ms) { clearTimeout(el2._t); el2.classList.remove('show'); void el2.offsetWidth; el2.replaceChildren(h('p', {}, text)); el2.classList.add('show');
+      return new Promise(r => { el2._t = setTimeout(() => { el2.classList.remove('show'); r(); }, ms || Math.min(7000, 2600 + text.length * 90)); }); }
+    // 一起听聊天 = the real chat: your line goes into the chat and he answers through the same reply pipeline as messages
     async function roomSay() {
-      const R = roomEls; if (!R) return; const t = R.ti.value.trim(); if (!t || R.busy) return; R.ti.value = ''; R.busy = true;
-      const add = (who, txt) => { R.log.append(h('p.rm-m' + (who === 'me' ? '.me' : ''), {}, txt)); while (R.log.childElementCount > 6) R.log.firstChild.remove(); R.log.scrollTop = R.log.scrollHeight; };
-      add('me', t); await addMessage({ charId: R.c.id, role: 'user', content: t, at: Date.now() }).catch(() => {});
-      const dots = h('p.rm-m.dots', {}, '…'); R.log.append(dots);
+      const R = roomEls; if (!R) return; const t = R.ti.value.trim(); if (!t) return; R.ti.value = '';
+      const t0 = Date.now(); pop(R.sayMe, t);
+      await addMessage({ charId: R.c.id, role: 'user', content: t, at: t0 }).catch(() => {});
+      if (R.busy) return; R.busy = true;
       try {
-        const p = await profileFor('chat'); const s0 = player.cur;
-        const hist = (await messages(R.c.id)).filter(m => m.kind !== 'sys' && typeof m.content === 'string').slice(-12).map(m => ({ role: m.role === 'user' ? 'user' : 'assistant', content: String(m.content).split(/\s*\/\/\s*/)[0].slice(0, 300) }));
-        const out = await complete(p, [{ role: 'system', content: `你是「${R.c.name}」。${R.c.persona ? '你的设定：' + String(R.c.persona).slice(0, 600) : ''}\n你们正戴着同一副耳机一起听${s0 ? '《' + s0.name + '》- ' + arts(s0) : '歌'}，边听边聊。像平时发消息那样回她 1~2 句，短、自然，只输出要说的话，不要动作、括号、引号和状态块。` }, ...hist], { stream: false, max_tokens: 300, feature: '一起听' });
-        const line = String(out || '').replace(/<状态>[\s\S]*$/, '').replace(/[（(][^）)]*[）)]/g, '').split('\n').map(x => x.trim()).filter(Boolean).slice(0, 2).join(' ').slice(0, 80);
-        dots.remove();
-        if (line && roomEls === R) { add('ta', line); R.say.replaceChildren(h('p', {}, line)); R.say.classList.add('show'); await addMessage({ charId: R.c.id, role: 'assistant', content: line, at: Date.now() }).catch(() => {}); }
-      } catch (e) { dots.remove(); toast('他没接上：' + (e.message || '')); }
+        await new Promise(r => setTimeout(r, 900));
+        const { replyHeadless } = await import('./chat.js'); await replyHeadless(R.c.id);
+        const fresh = (await messages(R.c.id)).filter(m => m.at >= t0 && m.role === 'assistant' && m.kind !== 'sys' && typeof m.content === 'string');
+        for (const m of fresh) { if (roomEls !== R) break; await pop(R.say, String(m.content).split(/\s*\/\/\s*/)[0]); }
+      } catch (e) { toast('他没接上：' + (e.message || '')); }
       R.busy = false;
+    }
+    async function roomLog() {
+      const R = roomEls; if (!R) return; const mine = R.mk?.name || '我';
+      const ms = (await messages(R.c.id)).filter(m => m.kind !== 'sys' && typeof m.content === 'string' && m.at >= roomAt - 1000);
+      sheet('一起听', h('div.rm-hist', {}, ...(ms.length ? ms.map(m => h('div.rm-hm' + (m.role === 'user' ? '.me' : ''), {}, h('small', {}, m.role === 'user' ? mine : R.nm), h('p', {}, String(m.content).split(/\s*\/\/\s*/)[0]))) : [h('div.mu-empty', {}, '一起听')])));
     }
     let rProg = null, rTA = null, rTB = null, rLyr = null;
     function drawRoom() {
@@ -366,7 +373,7 @@ export default {
     player.audio.addEventListener('timeupdate', onTime);
     addEventListener('eve-music', onMusic); addEventListener('eve-listen', onList);
     drawSeg(); onList().then(() => requestAnimationFrame(syncLens));
-    kvGet('listenRoom', null).then(async rm => { if (!rm?.cid || roomEls) return; const c = (await chars()).find(x => x.id === rm.cid); if (c) { await joinRoom(c, null, true); hideRoom(); } });
+    kvGet('listenRoom', null).then(async rm => { if (!rm?.cid || roomEls) return; const c = (await chars()).find(x => x.id === rm.cid); if (c) { await joinRoom(c, null, true); if (!openedRoom) hideRoom(); else showRoom(); } });
     window.eveOpenRoom = () => showRoom();
     if (!player.cur) kvGet('musicNow').then(s => { if (s && !player.cur) { player.cur = s; drawMini(); } });
     addEventListener('resize', syncLens);
