@@ -142,6 +142,8 @@ export const CharEdit = {
       const save = async (quiet) => {
         if (!name.value.trim()) { toast('先写名字'); return false; }
         const nf = {}; for (const fd of ALL) { const v = ctl[fd.k].value.trim(); if (v) nf[fd.k] = v; }
+        // pasted text saves as-is into 原设定 without AI 提取 (user 2027-01-02 直接存)
+        const raw = src.value.trim(); if (raw) { nf.legacy = nf.legacy && !nf.legacy.includes(raw) ? nf.legacy + '\n\n' + raw : raw; ctl.legacy.value = nf.legacy; src.value = ''; }
         const cp = composePersona(nf);
         Object.assign(c, { name: name.value.trim(), enName: en.value.trim(), fields: nf, persona: cp.persona, personality: cp.personality, greeting: greeting.value.trim(), homeLine: homeLine.value.trim().replace(/\s*\/\s*/g, '\n') });
         await saveChar(c); if (!id) await setActive(c.id);
