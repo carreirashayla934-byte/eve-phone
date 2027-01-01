@@ -383,15 +383,15 @@ const Chat = {
       const btn = (ic, fn) => h('button', { onclick: e => { e.stopPropagation(); fn(); } }, icon(ic, 15));
       const speak = () => { TTS.unlock(); TTS.speak(String(m.content || '').split(/\s*\/\/\s*/)[0], { voice: c.voice || '' }); };
       const qt = h('div.qt', {}, isLatest && !busy ? btn('refresh', () => { qt.remove(); regenAsk(); }) : null, btn('wave', speak),
-        btn('doc', () => { navigator.clipboard?.writeText(m.content); toast('已复制'); close(); }), btn('more', () => { const o = row.querySelector('.qt2'); if (o) { o.remove(); return; } row.append(more()); }));
+        btn('doc', () => { navigator.clipboard?.writeText(m.content); toast('已复制'); close(); }), btn('more', () => { const o = qt.querySelectorAll('.qx'); if (o.length) { o.forEach(x => x.remove()); return; } more().forEach((x, i) => { if (!x) return; x.classList.add('qx'); x.style.animationDelay = i * 30 + 'ms'; qt.append(x); }); qt.scrollTo({ left: qt.scrollWidth, behavior: 'smooth' }); }));
       const close = () => row.querySelectorAll('.qt,.qt2').forEach(x => x.remove());
-      // 更多: a second row in the same glass, no sheet
-      const more = () => h('div.qt.qt2', {},
+      // 更多: the rest slide into the same row, same glass, no sheet
+      const more = () => [
         btn('reply', () => { close(); setQuote(m); }),
         btn('heart', async () => { close(); m.fav = !m.fav; await updateMessage(m); row.classList.toggle('fav', !!m.fav); toast(m.fav ? '收藏了' : '取消收藏'); }),
         btn('edit', () => { close(); edit(m); }),
         m.role === 'assistant' ? btn('spark', async () => { close(); await mem.add(c.id, 'long', m.content, { from: '手动' }); toast('已存进长期记忆'); }) : null,
-        btn('trash', async () => { close(); await removeMessage(m.id); list = list.filter(x => x.id !== m.id); renderAll(); }));
+        btn('trash', async () => { close(); await removeMessage(m.id); list = list.filter(x => x.id !== m.id); renderAll(); })];
       row.append(qt);
     }
     function menu(m) {

@@ -20,7 +20,7 @@ const TABS = [
 ];
 const START = 2;
 
-const VERSION = 'v118';
+const VERSION = 'v119';
 async function boot() {
   const splash = runSplash();
   const upd = watchUpdates(splash);
