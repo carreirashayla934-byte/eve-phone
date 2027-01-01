@@ -729,7 +729,8 @@ const Chat = {
         if (scene === 'chat') prompt.push({ role: 'system', content: '（现在是线上：你们隔着手机在发消息，你看不到对方，对方也看不到你。只输出要发出去的文字消息本身。严禁出现任何括号里的动作、神态、旁白或场景描写，不要写（）、()、【】或*…*，哪怕之前见面时这样写过。偶尔（很少）发出一句话又后悔，可以单独一行写 [撤回] 那句话，它会发出去几秒后被你撤回。想的时候也可以单独一行发：[红包] 金额|祝福、[亲属卡] 每月额度|备注、[位置] 地点|详细地址、[分享音乐] 歌名|歌手；对方给你的红包或亲属卡你想收，就单独一行写 [收下]。都按需、很少用。）' });
         const bi = c.bi || await kvGet('bilingual', { on: false, lang: '英语' });
         if (bi.on && scene === 'chat') prompt.push({ role: 'system', content: `（双语模式：每条消息都写成「${bi.lang}原文 // 中文翻译」，特殊行除外。）` });
-        if (opt.hint) prompt.push({ role: 'system', content: `（重新回复这一轮，围绕这个方向/关键词来回：${opt.hint}。保持你的性格和说话方式，不要提到这是重写。）` });
+        // 重回的方向是写给模型的导演要求，不是她说的话（user 2027-01-02）
+        if (opt.hint) prompt.push({ role: 'system', content: `【重写要求·仅供你参考，不是对方说的话】把你对她上一句的回复重写一遍，这次的内容和走向按这个方向来：${opt.hint}。\n对方并没有说过这句话，也看不到它：不要回应、复述、引用或提到它，不要说“你说的…”，不要把它当成聊天内容；只照这个方向去回她真正发来的上一句。保持你的性格、说话方式和原本的输出格式，不要提到重写。` });
         if (opt.anxious) {
           const lastAt = list.filter(m => m.role === 'assistant').slice(-1)[0]?.at || Date.now();
           const mins = Math.max(1, Math.round((Date.now() - lastAt) / 60000));
