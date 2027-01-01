@@ -78,9 +78,6 @@ const Chat = {
     async function doLoad() {
       c = await char(charId); mask = await maskFor(charId);
       if (!c) { toast('角色不存在'); return; }
-      // drop 心声 older than the keep window from stored messages and logs (once per open, in the background)
-      setTimeout(async () => { try { const cut = Date.now() - KEEP_MS; for (const m of await messages(c.id)) if (m.state && (m.state.at || m.at || 0) < cut) { delete m.state; await updateMessage(m); }
-        for (const k of ['states:', 'thoughts:']) { const a = (await kvGet(k + c.id)) || []; const b = a.filter(x => (x.at || 0) > cut); if (b.length !== a.length) await kvSet(k + c.id, b); } } catch {} }, 4000);
       syncSend();
       page.classList.toggle('offline', c.mode === 'offline');
       title.replaceChildren(...[h('b', {}, c.remark || c.name), h('small', {}, c.subtitle || (c.mode === 'offline' ? 'face to face' : 'always online')),
@@ -162,8 +159,7 @@ const Chat = {
     let pendingState = null;
     const ST_LINE = /^[-*•\s]*(好感度?|焦虑值?|占有欲?|性欲值?|欲望值?|表层情绪|深层情绪|内心独白)\s*[:：]/;
     const KEYS = [['aff', '好感', 'AFFECTION', /好感度?/], ['anx', '焦虑', 'ANXIETY', /焦虑值?/], ['pos', '占有', 'POSSESSION', /占有欲?/], ['des', '欲望', 'DESIRE', /性欲值?|欲望/]];
-    // 心声 only kept for a recent stretch so storage doesn't grow with the relationship (user 2027-01-02)
-    const KEEP_MS = 7 * 864e5, KEEP_N = 120;
+    // 心声 lives only as long as its rounds stay unsummarized: every summary (每30条) clears the 心声 it folded away (user 2027-01-02)
     async function takeState(txt) {
       const get = re => { const mm = txt.match(new RegExp('(?:' + re.source + ')\\s*[:：]\\s*([^\\n]+)')); return mm ? mm[1].trim() : ''; };
       const prev = c.state || { aff: 30, anx: 10, pos: 10, des: 10 }; const nx = { ...prev }; const delta = {};
@@ -172,7 +168,7 @@ const Chat = {
       c.state = nx; if (thought) { c.thought = thought.slice(0, 80); c.thoughtAt = Date.now(); } if (surface) c.mood = surface.split(/[、，,\s]/)[0].slice(0, 8);
       await saveChar(c);
       const snap = { at: Date.now(), ...nx, delta, surface, deep, thought };
-      const arr = (await kvGet('states:' + c.id)) || []; arr.push(snap); await kvSet('states:' + c.id, arr.filter(x => x.at > Date.now() - KEEP_MS).slice(-KEEP_N));
+      const arr = (await kvGet('states:' + c.id)) || []; arr.push(snap); await kvSet('states:' + c.id, arr.slice(-200));
       pendingState = snap;
     }
     function bars(st, delta = {}) {
@@ -195,9 +191,10 @@ const Chat = {
       const old = ((await kvGet('thoughts:' + c.id)) || []).slice().reverse().map(x => ({ at: x.at, thought: x.text, surface: x.mood }));
       // every reply's 心声 ever saved on the messages themselves, plus the state log (user 2027-01-02: 大卡片保存每一句的心声)
       let allMsgs = []; try { allMsgs = await messages(c.id); } catch { allMsgs = list; }
-      const onMsgs = allMsgs.filter(m => m.state?.thought).map(m => ({ ...m.state, at: m.state.at || m.at }));
-      const seen = new Set(); const stream = [...arr, ...onMsgs, ...old].filter(x => x.thought && (x.at || 0) > Date.now() - KEEP_MS).sort((a, b) => (b.at || 0) - (a.at || 0))
-        .filter(x => { const k = x.thought + '|' + Math.round((x.at || 0) / 5000); if (seen.has(k)) return false; seen.add(k); return true; }).slice(0, KEEP_N);
+      const live = allMsgs.filter(m => !m.summarized && !m.system); const cutAt = allMsgs.some(m => m.summarized) && live.length ? Math.min(...live.map(m => m.at || 0)) - 1 : 0;
+      const onMsgs = allMsgs.filter(m => !m.summarized && m.state?.thought).map(m => ({ ...m.state, at: m.state.at || m.at }));
+      const seen = new Set(); const stream = [...arr, ...onMsgs, ...old].filter(x => x.thought && (x.at || 0) > cutAt).sort((a, b) => (b.at || 0) - (a.at || 0))
+        .filter(x => { const k = x.thought + '|' + Math.round((x.at || 0) / 5000); if (seen.has(k)) return false; seen.add(k); return true; });
       const st = c.state || { aff: 30, anx: 10, pos: 10, des: 10 };
       sheet(null, h('div.inner', {},
         h('div.inner-h', {}, h('small', {}, 'INNER VOICE'), h('b', {}, c.thought || '……'), h('span', {}, [c.mood, c.doing, c.thoughtAt ? fmtTime(c.thoughtAt) : ''].filter(Boolean).join(' · '))),
@@ -845,7 +842,7 @@ const Chat = {
       if (!mm) return { content: line };
       let [, k, v] = mm;
       if (k === '心情') { c.mood = v.slice(0, 8); await saveChar(c); title.querySelector('.modechip')?.remove(); title.append(h('span.modechip', {}, c.mood)); await mem.add(c.id, 'event', `心情变成了「${c.mood}」`); return null; }
-      if (k === '心声') { c.thought = v.slice(0, 40); c.thoughtAt = Date.now(); await saveChar(c); const arr = (await kvGet('thoughts:' + c.id)) || []; arr.push({ at: Date.now(), text: c.thought, mood: c.mood || '' }); await kvSet('thoughts:' + c.id, arr.filter(x => x.at > Date.now() - KEEP_MS).slice(-60)); return null; }
+      if (k === '心声') { c.thought = v.slice(0, 40); c.thoughtAt = Date.now(); await saveChar(c); const arr = (await kvGet('thoughts:' + c.id)) || []; arr.push({ at: Date.now(), text: c.thought, mood: c.mood || '' }); await kvSet('thoughts:' + c.id, arr.slice(-60)); return null; }
       if (k === '状态') { c.doing = v.slice(0, 12); await saveChar(c); return null; }
       if (k === '记住') {
         const tg = mem.parseTags(v); const v2 = tg.text;

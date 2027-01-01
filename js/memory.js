@@ -4,7 +4,7 @@
 //  event    — short-term event stream (latest N injected with time)
 //  summary  — 对话回顾: older chat compressed into editable summaries
 //  candidate— proposed by the AI ([记住] lines or distillation); only enters `long` after the user approves
-import { all, byIndex, put, del, uid, kvGet } from './db.js';
+import { all, byIndex, put, del, uid, kvGet, kvSet } from './db.js';
 import { complete, profileFor, embed } from './api.js';
 
 // categories (#8): what a memory is about. Guessed instantly by keywords, AI can re-sort in batches.
@@ -157,7 +157,10 @@ export async function maybeSummarize(char, userName, onStatus, { force = false }
   const span = `${new Date(chunk[0].at).toLocaleDateString()}`;
   await add(char.id, 'summary', j.summary, { span, from: 'auto' });
   for (const t of j.memories || []) { const tx = typeof t === 'string' ? t : t?.text; const ct = CATS.includes(t?.cat) ? { cat: t.cat, catBy: 'ai' } : {}; if (tx) await add(char.id, 'candidate', tx, { from: '整理', ...ct }); }
-  for (const m of chunk) { m.summarized = true; await put('messages', m); }
+  // 心声 goes with the summary: the rounds just folded away drop their inner voice, and so do the logs up to them (user 2027-01-02)
+  for (const m of chunk) { m.summarized = true; delete m.state; await put('messages', m); }
+  const cut = chunk[chunk.length - 1].at;
+  for (const k of ['states:', 'thoughts:']) { const a = (await kvGet(k + char.id)) || []; const b = a.filter(x => (x.at || 0) > cut); if (b.length !== a.length) await kvSet(k + char.id, b); }
   return chunk.length;
 }
 
