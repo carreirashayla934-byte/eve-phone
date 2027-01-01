@@ -1350,3 +1350,10 @@ textarea.dos-in{min-height:46px}
 .slip.fade{opacity:.5}
 .slip .qt{margin:10px 0 0;grid-row:auto}
 @keyframes slip-in{from{opacity:0;transform:translateY(-14px) rotate(var(--r)) scale(.97)}to{opacity:1;transform:rotate(var(--r))}}
+/* memory page on a busy wallpaper: ink follows the wallpaper (ui.adaptIcons) + soft shadow, no plate */
+.mf-cap b,.mf-cap span,.mt{text-shadow:0 0 10px rgba(255,255,255,.75),0 1px 2px rgba(255,255,255,.6)}
+.ink-light.mf-cap b,.ink-light.mf-cap span,.ink-light .mt{text-shadow:0 1px 3px rgba(0,0,0,.55),0 0 12px rgba(0,0,0,.35)}
+.ink-light.mf-nav i{background:rgba(255,255,255,.4);box-shadow:0 1px 3px rgba(0,0,0,.3)}
+.ink-light.mf-nav i.on{background:#fff}
+.ink-light .mt.on::after{background:#fff}
+.gf-t b,.gf-t small{text-shadow:0 1px 3px rgba(0,0,0,.18)}
