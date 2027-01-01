@@ -583,3 +583,8 @@ body.chat-full.dock-peek .chat.root-view .composer{padding-bottom:calc(var(--saf
 .m.me .vc-tx{margin-left:0;margin-right:auto}
 .vc-t{display:none;flex-basis:100%;margin:2px 0 0;padding-top:8px;border-top:1px solid currentColor;border-top-color:rgba(127,127,127,.25);font-size:14px;line-height:1.5}
 .b.vc.open .vc-t{display:block}
+/* 文字图: a picture told in words, looks like a print but never like a real photo */
+.m .b.tpic{width:min(236px,70vw);padding:12px 14px 10px;border-radius:6px;display:flex;flex-direction:column;gap:10px;
+  background-image:repeating-linear-gradient(135deg,transparent 0 9px,rgba(127,127,127,.09) 9px 10px)!important;outline:1.5px dashed rgba(127,127,127,.45);outline-offset:-6px}
+.tp-top,.tp-foot{display:flex;justify-content:space-between;font:700 8.5px/1 "Courier New",ui-monospace,monospace;letter-spacing:.16em;opacity:.6}
+.tp-d{margin:0;min-height:96px;display:flex;align-items:center;justify-content:center;text-align:center;font-family:var(--serif);font-style:italic;font-size:15px;line-height:1.6;padding:6px 4px}

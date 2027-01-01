@@ -1,5 +1,5 @@
 import { maskFor } from '../store.js';
-import { h, icon, push, toast, sheet, confirmBox, field, input, toggle, banner, pickImages, shrinkImage } from '../ui.js';
+import { h, icon, push, toast, sheet, confirmBox, field, input, area, toggle, banner, pickImages, shrinkImage } from '../ui.js';
 import { char, saveChar, messages, addMessage, updateMessage, removeMessage, avatarUrl, applyRegex, kvGet, kvSet } from '../store.js';
 import { build, fmtTime } from '../prompt.js';
 import { complete, profileFor } from '../api.js';
@@ -123,11 +123,19 @@ const Chat = {
         sheet('通话记录', h('div.find-l', {}, ...tr.map(x => h('div.find-r', {}, h('time', {}, x.who === 'me' ? (mask.name || '我') : (c.remark || c.name)), h('p', {}, x.text))))); };
       return wrap;
     }
+    function textPhoto() {
+      const d = area('', '画面里有什么', 5);
+      const s = sheet('文字图', h('div', {}, d), { actions: [h('button.btn.dark', { onclick: async () => { const v = d.value.trim(); if (!v) return; s.close(); await ready;
+        const m = await addMessage({ charId: c.id, role: 'user', kind: 'tpic', content: v, mode: c.mode || 'online' }); window.eveBeep?.('send');
+        const prev = list[list.length - 1]; list.push(m); msgs.append(live(await node(m, prev))); linkRails(); scrollEnd();
+        if (tapMode()) return; clearTimeout(timer); timer = setTimeout(reply, (c.delaySec ?? 1.4) * 1000); } }, '发送')] });
+    }
     function buildTools() {
       let i = 0; const t = (ic, label, fn) => h('button.pm-row', { style: { '--i': i++ }, onclick: () => { pmClose(); fn(); } }, h('span.pm-ic', {}, icon(ic, 22)), h('span', {}, label));
       tools.querySelector('.pm-list').replaceChildren(
         t('pin', c.mode === 'offline' ? '回线上' : '见面', toggleMode),
         t('image', '图片', sendPhotos),
+        t('doc', '文字图', textPhoto),
         t('mail', '转账', transfer),
         t('box', '红包', () => cardSheet('hongbao')),
         t('heart', '亲属卡', () => cardSheet('kin')),
@@ -335,6 +343,10 @@ const Chat = {
         row.append(callEl(m));
       } else if (CARDS[m.kind]) {
         row.append(cardEl(m));
+      } else if (m.kind === 'tpic') {
+        // 文字图: a picture told in words — framed like a print but clearly not a real photo (user 2027-01-02)
+        if (m.quote) row.append(h('div.qref', {}, m.quote.who + '：' + m.quote.text));
+        row.append(h('div.b.tpic', {}, h('div.tp-top', {}, h('span', {}, 'TEXT PHOTO'), h('span', {}, '文字图')), h('p.tp-d', {}, m.content), h('div.tp-foot', {}, h('span', {}, '◌ no image'), h('span', {}, fmtTime(m.at)))));
       } else if (m.kind === 'voice') {
         // a "voice" message: a bar with a wave and seconds; 转文字 shows what was said
         const sec = Math.max(1, Math.min(60, Math.ceil(String(m.content).length / 4)));
@@ -659,7 +671,7 @@ const Chat = {
         if (m.kind === 'call') { const tr = (m.call?.transcript || []).slice(-8).map(x => (x.who === 'me' ? '对方' : '你') + '：' + x.text).join(' / ');
           out.push({ role: 'user', content: `[${m.content}${tr ? '，电话里说了：' + tr : ''}]`, at: m.at }); continue; }
         if (m.kind === 'photos') { out.push({ role: 'user', content: `[发了${(m.imgs || []).length}张图片]` + (i >= src.length - 8 ? `⟦img:${(m.imgs || []).join(',')}⟧` : ''), at: m.at }); continue; }
-        let content = m.kind === 'ticket' ? `[转账 ¥${m.content.split('|')[0]} ${m.content.split('|')[1] || ''}]` : m.kind === 'voice' ? `[语音] ${m.content}` : m.content;
+        let content = m.kind === 'ticket' ? `[转账 ¥${m.content.split('|')[0]} ${m.content.split('|')[1] || ''}]` : m.kind === 'voice' ? `[语音] ${m.content}` : m.kind === 'tpic' ? `[发了一张图片（用文字描述的画面）：${m.content}]` : m.content;
         if (m.mode === 'offline' && c.mode !== 'offline') content = '[当时在线下见面] ' + content;
         if (m.quote) content = `「引用 ${m.quote.who}：${i < cut ? String(m.quote.text).slice(0, 30) : m.quote.text}」\n` + content;
         if (i < cut && content.length > 160) content = content.slice(0, 150) + '…';
