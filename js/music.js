@@ -148,6 +148,15 @@ export async function widgetTracks(max = 12) {
 }
 
 // 最近播放
+// delete a song from one list; a local file goes too once no list keeps it (user 2027-01-02: 要有删除音乐)
+export async function removeSong(s, from) {
+  const k = x => x.source + ':' + x.id, id = k(s);
+  let L = await listenList(), R = await recentList();
+  if (from === 'saved') L = L.filter(x => k(x) !== id); else R = R.filter(x => k(x) !== id);
+  await kvSet('listenList', L); await kvSet('musicRecent', R);
+  if (s.source === 'local' && !L.some(x => k(x) === id) && !R.some(x => k(x) === id)) { await kvSet('song:' + s.id, null); }
+  dispatchEvent(new CustomEvent('eve-listen'));
+}
 export async function recentList() { return (await kvGet('musicRecent', [])) || []; }
 async function addRecent(s) {
   const l = (await recentList()).filter(x => !(x.id === s.id && x.source === s.source));

@@ -4,7 +4,7 @@ import { h, icon, toast, sheet, input, pop } from '../ui.js';
 import { kvGet, kvSet } from '../db.js';
 import { chars, avatarUrl, addMessage, messages } from '../store.js';
 import { complete, profileFor } from '../api.js';
-import { SOURCES, srcName, apiBase, call, search, player, play, toggle, next, prev, lyricAt, listenList, toggleListen, recentList, shuffle, importPlaylist, importFiles } from '../music.js';
+import { SOURCES, srcName, apiBase, call, search, player, play, toggle, next, prev, lyricAt, listenList, toggleListen, recentList, removeSong, shuffle, importPlaylist, importFiles } from '../music.js';
 
 // Today's Pick polaroid (ported from the user's lover repo js/apps/music.js)
 const hash = s => { let x = 0; for (const ch of String(s)) x = (x * 31 + ch.charCodeAt(0)) | 0; return Math.abs(x); };
@@ -111,7 +111,18 @@ export default {
 
     // ---- rows
     const isOn = s => player.cur && key(player.cur) === key(s);
-    const numRow = (s, i, list, opts = {}) => h('div.mu-nr' + (s.available === false ? '.off' : '') + (isOn(s) ? '.on' : ''), { onclick: () => s.available === false ? toast('这首是 VIP 或没有版权，放不了') : play(s, list) },
+    // swipe a row left to reveal delete (only rows that belong to a list: opts.from = 'saved' | 'recent')
+    const numRow = (s, i, list, opts = {}) => { const r = numRow0(s, i, list, opts); if (!opts.from) return r;
+      const del = h('button.mu-del.glass', { 'aria-label': '删除', onclick: async e => { e.stopPropagation(); wrap.classList.add('gone'); setTimeout(() => removeSong(s, opts.from), 260); } }, icon('trash', 18));
+      const wrap = h('div.mu-sw', {}, del, r); let x0 = null, y0 = 0, dx = 0, open = false, lock = 0;
+      r.addEventListener('touchstart', e => { x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; lock = 0; r.style.transition = 'none'; }, { passive: true });
+      r.addEventListener('touchmove', e => { if (x0 == null) return; const mx = e.touches[0].clientX - x0, my = e.touches[0].clientY - y0;
+        if (!lock) lock = Math.abs(mx) > 8 ? 1 : Math.abs(my) > 8 ? 2 : 0; if (lock !== 1) return;
+        dx = Math.max(-84, Math.min(0, (open ? -72 : 0) + mx)); r.style.transform = `translateX(${dx}px)`; }, { passive: true });
+      r.addEventListener('touchend', () => { if (x0 == null) return; x0 = null; r.style.transition = ''; if (lock !== 1) return; open = dx < -36; r.style.transform = open ? 'translateX(-72px)' : ''; wrap.classList.toggle('open', open); });
+      r.addEventListener('click', e => { if (open) { e.stopImmediatePropagation(); open = false; r.style.transform = ''; wrap.classList.remove('open'); } }, true);
+      return wrap; };
+    const numRow0 = (s, i, list, opts = {}) => h('div.mu-nr' + (s.available === false ? '.off' : '') + (isOn(s) ? '.on' : ''), { onclick: () => s.available === false ? toast('这首是 VIP 或没有版权，放不了') : play(s, list) },
       h('span.mu-no', {}, isOn(s) ? svg('<rect x="5" y="9" width="2.4" height="9" rx="1" fill="currentColor"/><rect x="10.8" y="5" width="2.4" height="13" rx="1" fill="currentColor"/><rect x="16.6" y="11" width="2.4" height="7" rx="1" fill="currentColor"/>', 16) : String(i + 1).padStart(2, '0')),
       h('div.t', {}, h('b', {}, s.name), h('span', {}, [arts(s), opts.src ? srcName(s.source) : '', s.duration ? mmss(s.duration) : ''].filter(Boolean).join(' · '))),
       s.vip ? h('em.mu-vip', {}, 'VIP') : null,
@@ -179,7 +190,7 @@ export default {
       // 收藏: the hearted songs sit right under the honeycomb (user 2027-01-02)
       pg[1].replaceChildren(h('h1.mu-h1', {}, 'Together'), cs.length ? comb : h('div.mu-empty', {}, '一起听'),
         h('div.mu-fav-h', {}, h('b', {}, '收藏'), h('small', {}, 'Saved · ' + saved.length)),
-        saved.length ? h('div.mu-l', {}, ...saved.map((s, i) => numRow(s, i, saved, { add: true, src: true }))) : h('div.mu-empty', {}, '收藏'));
+        saved.length ? h('div.mu-l', {}, ...saved.map((s, i) => numRow(s, i, saved, { add: true, src: true, from: 'saved' }))) : h('div.mu-empty', {}, '收藏'));
     };
     // ---- the listening room
     const room = h('div.mu-room'); el.append(room);
@@ -277,7 +288,7 @@ export default {
     function roomTick() { if (!roomEls || !rProg) return; const a = player.audio, d = a.duration || player.cur?.duration || 0, p = d ? a.currentTime / d : 0;
       const k = Math.round(p * rProg.children.length); [...rProg.children].forEach((b, i) => b.classList.toggle('on', i < k));
       rTA.textContent = player.loading ? '加载中' : mmss(a.currentTime); rTB.textContent = mmss(d); rLyr.textContent = player.err || lyricAt() || ''; }
-    const drawRecent = () => pg[2].replaceChildren(...[h('h1.mu-h1', {}, 'Recent'), h('div.mu-l', {}, ...recent.map((s, i) => numRow(s, i, recent, { add: true, src: true }))), recent.length ? null : h('div.mu-empty', {}, '最近播放')].filter(Boolean));
+    const drawRecent = () => pg[2].replaceChildren(...[h('h1.mu-h1', {}, 'Recent'), h('div.mu-l', {}, ...recent.map((s, i) => numRow(s, i, recent, { add: true, src: true, from: 'recent' }))), recent.length ? null : h('div.mu-empty', {}, '最近播放')].filter(Boolean));
     // search
     const seg = h('div.seg.mu-seg'), sq = input('', '歌名、歌手', 'search'), res = h('div.mu-l');
     pg[3].append(h('h1.mu-h1', {}, 'Search'), h('div.mu-q', {}, sq), seg, res);
