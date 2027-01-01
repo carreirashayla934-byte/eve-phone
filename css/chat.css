@@ -549,3 +549,4 @@ body.chat-full.dock-peek .chat.root-view .composer{padding-bottom:calc(var(--saf
 .chat.root-view:has(.vb.ink-dark) .composer::before{background:linear-gradient(to top,rgba(255,255,255,.5),rgba(255,255,255,.2) 55%,transparent)}
 .view.chat:has(.vb.ink-dark) .composer .bar>.fld textarea,.view.chat:has(.vb.ink-dark) .composer textarea{color:#1b1b1d;text-shadow:none}
 .view.chat:has(.vb.ink-dark) .composer textarea::placeholder{color:rgba(0,0,0,.4)}
+.scene .qt{margin:10px 0 0;justify-content:flex-start}.scene.me .qt{justify-content:flex-end}

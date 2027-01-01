@@ -376,11 +376,11 @@ const Chat = {
     function bindPress(node, m) {
       // one entry: tap a bubble (his or yours) for the tool row; no long-press menu
       node.addEventListener('contextmenu', e => e.preventDefault());
-      node.addEventListener('click', e => { const b = e.target.closest('.b'); if (b && !b.classList.contains('typing') && !e.target.closest('.qt,a,button,img,.card')) quickTools(b, m); });
+      node.addEventListener('click', e => { const b = e.target.closest('.b') || (node.classList.contains('scene') ? node : null); if (b && !b.classList.contains('typing') && !e.target.closest('.qt,a,button,img,.card')) quickTools(b, m); });
     }
     // tap his bubble: a small row under it — 重回 (latest reply only), 朗读, 复制, 更多; tap again to hide
     function quickTools(b, m) {
-      const row = b.closest('.m'); const open = row.querySelector('.qt');
+      const row = b.closest('.m') || b; const open = row.querySelector('.qt');
       msgs.querySelectorAll('.qt,.qt2').forEach(x => x.remove()); if (open) return;
       const lastAI = [...list].reverse().find(x => x.role === 'assistant' && x.kind !== 'sys');
       const isLatest = lastAI && list.indexOf(m) >= list.findLastIndex(x => x.role === 'user');
