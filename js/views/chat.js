@@ -208,7 +208,14 @@ const Chat = {
       const rail = e.target.closest('.rail'); if (!rail) return; const row = rail.closest('.m'); if (!row || row.classList.contains('me')) return;
       let n = row.nextElementSibling;
       while (n && !n.classList.contains('st-card') && !(n.classList.contains('m') && n.querySelector('.who'))) n = n.nextElementSibling;
-      if (n && n.classList.contains('st-card')) { n.classList.toggle('shown'); if (n.classList.contains('shown')) setTimeout(() => n.scrollIntoView({ block: 'nearest', behavior: 'smooth' }), 80); } else if (c.innerVoice !== false) innerCard();
+      if (n && n.classList.contains('st-card')) { n.classList.toggle('shown'); if (n.classList.contains('shown')) setTimeout(() => n.scrollIntoView({ block: 'nearest', behavior: 'smooth' }), 80); return; }
+      // this reply carried no state: the star still opens the small 心声 card (his latest one), never the big avatar card
+      if (c.innerVoice === false) return;
+      let last = row; for (let x = row.nextElementSibling; x && x.classList.contains('m') && !x.querySelector('.who') && !x.classList.contains('me'); x = x.nextElementSibling) last = x;
+      const open = last.nextElementSibling; if (open && open.classList.contains('st-tmp')) { open.remove(); return; }
+      const prev = [...msgs.querySelectorAll('.st-card:not(.st-tmp)')].filter(x => x.compareDocumentPosition(row) & Node.DOCUMENT_POSITION_FOLLOWING).pop();
+      const card = prev ? prev.cloneNode(true) : (c.state ? stateCard({ id: 'tmp', state: c.state }) : null); if (!card) return;
+      card.classList.add('st-tmp', 'shown'); card.onclick = () => card.remove(); last.after(card); setTimeout(() => card.scrollIntoView({ block: 'nearest', behavior: 'smooth' }), 80);
     });
     function findSheet() {
       const q = input('', '搜索聊天记录', 'search'); const out = h('div.find-l');
