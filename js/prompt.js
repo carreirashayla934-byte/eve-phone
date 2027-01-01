@@ -55,7 +55,10 @@ export async function build({ scene = 'chat', char, history = [], input = '' }) 
   const ctx = { charName: char.name || 'TA', userName: mask.name || '你' };
   const tag = SCENES[scene];
   const scanText = history.slice(-6).map(m => m.content).join('\n') + '\n' + input;
-  const wb = (await all('worldbook')).filter(e => wbActive(e, scanText, char.id));
+  // several world books (user 2027-01-02): a book can be off or point to some characters; entries inside can point further
+  const books = (await kvGet('wbBooks', null)) || []; const bookOf = id => books.find(b => b.id === (id || 'default'));
+  const bookOk = e => { const b = bookOf(e.bookId); if (!b) return true; if (b.on === false) return false; return !b.charIds?.length || b.charIds.includes(char.id); };
+  const wb = (await all('worldbook')).filter(e => bookOk(e) && wbActive(e, scanText, char.id));
   const mem = await recall(char.id, scanText);
   // automatic look-back into the raw archive: older lines that match what you're talking about now
   let past = '';

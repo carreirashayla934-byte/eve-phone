@@ -226,26 +226,44 @@ export const EntryEdit = {
 
 /* ================= WORLDBOOK ================= */
 // 世界书 · 票根 (after lover's ticket worldbook, in eve glass + mono): a book card with counts, filters, one ticket per entry
+// world books: kv wbBooks [{id,name,charIds,on}]; entries carry bookId (none = 'default')
+async function wbBooks() { let b = (await kvGet('wbBooks', null)) || []; if (!b.some(x => x.id === 'default')) { b = [{ id: 'default', name: '默认', charIds: [], on: true, createdAt: 0 }, ...b]; await kvSet('wbBooks', b); } return b; }
 export const WorldbookList = {
   id: 'wb', title: '世界书', sub: 'world info',
   render(el, p, { head, entry }) {
-    addBtn(head, () => push(WorldbookEdit, {}));
+    let bookId = 'default';
+    addBtn(head, () => push(WorldbookEdit, { bookId }));
     const box = h('div.wrap.wbt'); el.append(box);
-    let filter = 'all'; const open = new Set();
+    let filter = 'all', who = ''; const open = new Set();
     const draw = async () => {
-      const list = (await all('worldbook')).sort((a, b) => ((a.position === 'after') - (b.position === 'after')) || (a.createdAt || 0) - (b.createdAt || 0));
+      const chars = await all('characters'); const nameOf = id => { const c = chars.find(x => x.id === id); return c ? (c.remark || c.name) : '?'; };
+      const books = await wbBooks(); if (!books.some(b => b.id === bookId)) bookId = books[0].id;
+      const bk = books.find(b => b.id === bookId); const allE = await all('worldbook'); const inBook = e => (e.bookId || 'default') === bookId;
+      // the shelf: every book as a spine you tap to open; + starts a new one
+      const shelf = h('div.wbt-shelf', {}, ...books.map((b, i) => { const n = allE.filter(e => (e.bookId || 'default') === b.id).length;
+        return h('button.wbt-vol' + (b.id === bookId ? '.on' : '') + (b.on === false ? '.off' : ''), { style: { '--i': i }, onclick: () => { if (b.id === bookId) return editBook(b); bookId = b.id; open.clear(); draw(); } },
+          h('small', {}, 'VOL.' + String(i + 1).padStart(2, '0')), h('b', {}, b.name || '未命名'), h('em', {}, b.charIds?.length ? '→ ' + b.charIds.map(nameOf).join(' · ') : 'ALL'), h('i', {}, n)); }),
+        h('button.wbt-vol.add', { onclick: async () => { const b = { id: uid('b_'), name: '新世界书', charIds: [], on: true, createdAt: Date.now() }; books.push(b); await kvSet('wbBooks', books); bookId = b.id; editBook(b); } }, h('b', {}, '+')));
+      const editBook = b => { const nm = input(b.name || '', '书名'); const pick = new Set(b.charIds || []); const row = h('div.wb-who', {});
+        const dr = () => row.replaceChildren(h('button' + (!pick.size ? '.on' : ''), { type: 'button', onclick: () => { pick.clear(); dr(); } }, '所有人'), ...chars.map(c => h('button' + (pick.has(c.id) ? '.on' : ''), { type: 'button', onclick: () => { pick.has(c.id) ? pick.delete(c.id) : pick.add(c.id); dr(); } }, c.remark || c.name))); dr();
+        let on = b.on !== false;
+        const sh = sheet('世界书', h('div', {}, field('书名', nm), h('span.fl', { style: { marginTop: '12px' } }, '给谁用'), row, h('div.kv', { style: { marginTop: '14px' } }, h('span', {}, '启用'), toggle(on, v => on = v))), { actions: [
+          b.id !== 'default' ? h('button.btn.danger', { onclick: async () => { if (!await confirmBox('删掉这本和里面的条目？', '删除', true)) return; for (const e of allE.filter(e => e.bookId === b.id)) await del('worldbook', e.id); await kvSet('wbBooks', books.filter(x => x.id !== b.id)); bookId = 'default'; sh.close(); draw(); } }, '删除') : h('button.btn.ghost', { onclick: () => sh.close() }, '取消'),
+          h('button.btn.dark', { onclick: async () => { Object.assign(b, { name: nm.value.trim() || '未命名', charIds: [...pick], on }); await kvSet('wbBooks', books); sh.close(); draw(); } }, '保存')] }); };
+      const list = allE.filter(inBook).sort((a, b) => ((a.position === 'after') - (b.position === 'after')) || (a.createdAt || 0) - (b.createdAt || 0));
       const nConst = list.filter(w => w.constant).length, nOn = list.filter(w => w.on !== false).length;
       const stat = (k, v, dark) => h('div.wbt-stat' + (dark ? '.dark' : ''), {}, h('small', {}, k), h('b', {}, v));
       const book = h('section.wbt-book.glass', {},
-        h('div.wbt-bh', {}, h('div', {}, h('b.wbt-name', {}, 'WORLD BOOK'), h('small', {}, `${new Date().getFullYear()} · STARBOUND`)), h('span.wbt-live', {}, nOn ? 'LIVE' : 'IDLE')),
+        h('div.wbt-bh', {}, h('div', {}, h('b.wbt-name', {}, bk.name || 'WORLD BOOK'), h('small', {}, (bk.charIds?.length ? '→ ' + bk.charIds.map(nameOf).join(' · ') : 'FOR EVERYONE') + ' · STARBOUND')), h('button.wbt-live', { onclick: () => editBook(bk) }, bk.on === false ? 'OFF' : nOn ? 'LIVE' : 'IDLE')),
         h('div.wbt-stats', {}, stat('ENTRIES', list.length, true), stat('CONSTANT', nConst), stat('KEYWORD', list.length - nConst)),
         h('div.wbt-io', {},
-          h('button', { onclick: async () => { const n = await wbImport(); if (n) { toast(`导入了 ${n} 条`); await draw(); wbAutoKeys(draw); } } }, 'IMPORT'),
+          h('button', { onclick: async () => { const n = await wbImport(bookId); if (n) { toast(`导入了 ${n} 条`); await draw(); wbAutoKeys(draw); } } }, 'IMPORT'),
           h('button', { onclick: () => wbAutoKeys(draw, true) }, 'AI KEYS'),
-          h('button', { onclick: async () => download('worldbook.json', await all('worldbook')) }, 'EXPORT')));
+          h('button', { onclick: async () => download((bk.name || 'worldbook') + '.json', list) }, 'EXPORT')));
       const F = [['all', '全部'], ['const', '常驻'], ['key', '关键词'], ['before', '角色前'], ['after', '角色后']];
       const filters = h('div.wbt-filters', {}, ...F.map(([k, n]) => h('button' + (filter === k ? '.on' : ''), { onclick: () => { filter = k; draw(); } }, n)));
-      const shown = list.filter(w => filter === 'all' || (filter === 'const' ? w.constant : filter === 'key' ? !w.constant : filter === 'after' ? w.position === 'after' : w.position !== 'after'));
+      const whoRow = chars.length ? h('div.wbt-filters.wbt-who', {}, h('button' + (!who ? '.on' : ''), { onclick: () => { who = ''; draw(); } }, '所有人'), ...chars.map(c => h('button' + (who === c.id ? '.on' : ''), { onclick: () => { who = c.id; draw(); } }, '→ ' + (c.remark || c.name)))) : null;
+      const shown = list.filter(w => !who || !w.charIds?.length || w.charIds.includes(who)).filter(w => filter === 'all' || (filter === 'const' ? w.constant : filter === 'key' ? !w.constant : filter === 'after' ? w.position === 'after' : w.position !== 'after'));
       const tickets = shown.map((w, i) => {
         const kws = w.keys || []; const isOpen = open.has(w.id);
         const t = h('article.wbt-t.glass' + (isOpen ? '.open' : '') + (w.on === false ? '.off' : ''));
@@ -254,6 +272,7 @@ export const WorldbookList = {
           h('div.wbt-top', { onclick: fold },
             h('span.wbt-lamp' + (w.constant ? '.const' : ''), {}, h('i'), w.constant ? '常驻' : '关键词'),
             h('span.wbt-no', {}, 'NO.' + String(i + 1).padStart(3, '0')),
+            h('span.wbt-to', {}, w.charIds?.length ? '→ ' + w.charIds.map(nameOf).join(' · ') : 'ALL'),
             h('span.wbt-meta', {}, h('b', {}, w.position === 'after' ? 'AFTER' : w.position === 'depth' ? 'IN·D' + (w.depth || 2) : 'BEFORE')),
             h('span.wbt-chev', {}, icon('down', 14))),
           h('div.wbt-sum', { onclick: fold }, h('b', {}, w.title || '未命名'), h('small', {}, w.constant ? 'ALWAYS' : (kws.length ? kws.length + ' KEYS' : '—'))),
@@ -267,7 +286,7 @@ export const WorldbookList = {
         t.style.setProperty('--i', i);
         return t;
       });
-      box.replaceChildren(book, filters, ...(tickets.length ? tickets : [h('div.empty', {}, h('b', {}, list.length ? '这里没有条目' : '世界书是空的'))]));
+      box.replaceChildren(shelf, book, filters, whoRow || '', ...(tickets.length ? tickets : [h('div.empty', {}, h('b', {}, list.length ? '这里没有条目' : '世界书是空的'))]));
     };
     entry.reload = draw; draw();
   },
@@ -275,20 +294,24 @@ export const WorldbookList = {
 };
 export const WorldbookEdit = {
   id: 'wb-edit', title: '世界书条目', sub: 'entry',
-  render(el, { id }) {
+  render(el, { id, bookId }) {
     const box = h('div.wrap'); el.append(box);
     (async () => {
-      const w = (id && await get('worldbook', id)) || { id: uid('w_'), createdAt: Date.now(), title: '', content: '', keys: [], constant: false, position: 'before', depth: 2, on: true };
+      const w = (id && await get('worldbook', id)) || { id: uid('w_'), bookId: bookId || 'default', createdAt: Date.now(), title: '', content: '', keys: [], constant: false, position: 'before', depth: 2, on: true };
       const t = input(w.title, '条目名'), c = area(w.content, '内容', 8), k = input((w.keys || []).join('，'), '用逗号分隔，比如 学校，社团');
       const d = input(String(w.depth || 2), '2', 'number');
       let constant = !!w.constant, pos = w.position || 'before';
+      const chars = await all('characters'); const pick = new Set(w.charIds || []);
+      const whoRow = h('div.wb-who', {}); const drawWho = () => whoRow.replaceChildren(
+        h('button' + (!pick.size ? '.on' : ''), { type: 'button', onclick: () => { pick.clear(); drawWho(); } }, '所有人'),
+        ...chars.map(c => h('button' + (pick.has(c.id) ? '.on' : ''), { type: 'button', onclick: () => { pick.has(c.id) ? pick.delete(c.id) : pick.add(c.id); drawWho(); } }, c.remark || c.name))); drawWho();
       const posRow = h('div.seg', {}, ...[['before', '角色前'], ['after', '角色后'], ['depth', '插入对话']].map(([v, n]) => { const b = h('button' + (pos === v ? '.on' : ''), { onclick: () => { pos = v; posRow.querySelectorAll('button').forEach(x => x.classList.remove('on')); b.classList.add('on'); } }, n); return b; }));
-      box.append(card(field('名称', t), field('内容', c)),
+      box.append(card(field('名称', t), field('内容', c)), chars.length ? card(h('span.fl', {}, '给谁用'), whoRow) : '',
         card(h('div.kv', {}, h('span', {}, '常驻（每次都带上）'), toggle(constant, v => { constant = v; })), field('触发关键词', h('div.wb-kai', {}, k, h('button.btn.sm', { type: 'button', onclick: async e => { const b = e.currentTarget; b.disabled = true; b.textContent = '识别中'; try { const { complete, profileFor } = await import('../api.js'); const p = await profileFor('chat'); if (!p) { toast('先在设置里配好 API'); return; } const out = String(await complete(p, [{ role: 'system', content: '给这条世界书条目提取 2 到 6 个触发关键词（人名、地名、专有名词或聊天里最可能出现的词），只输出用中文逗号分隔的关键词，不要解释。' }, { role: 'user', content: `《${t.value}》\n${c.value.slice(0, 1500)}` }], { stream: false, feature: '世界书关键词' })); k.value = out.replace(/[\n。.]/g, '，').split(/[,，、]+/).map(x => x.trim()).filter(Boolean).slice(0, 8).join('，'); } catch (er) { toast('识别失败'); } finally { b.disabled = false; b.textContent = 'AI'; } } }, 'AI')), '常驻关闭时，最近的对话里出现任一关键词才会生效。'),
           h('span.fl', { style: { marginTop: '16px' } }, '放在哪里'), posRow, field('插入深度', d, '选「插入对话」时，放在倒数第几条消息之前。')),
         h('div.btns', {},
           id ? h('button.btn.danger', { onclick: async () => { await del('worldbook', id); pop(); } }, '删除') : null,
-          h('button.btn.dark', { onclick: async () => { Object.assign(w, { title: t.value.trim(), content: c.value, keys: k.value.split(/[,，、\s]+/).filter(Boolean), constant, position: pos, depth: +d.value || 2 }); await put('worldbook', w); toast('已保存'); pop(); } }, '保存')));
+          h('button.btn.dark', { onclick: async () => { Object.assign(w, { title: t.value.trim(), content: c.value, keys: k.value.split(/[,，、\s]+/).filter(Boolean), constant, charIds: [...pick], position: pos, depth: +d.value || 2 }); await put('worldbook', w); toast('已保存'); pop(); } }, '保存')));
     })();
   },
 };
@@ -514,7 +537,7 @@ export function download(name, obj) {
   const a = h('a', { href: URL.createObjectURL(b), download: name }); document.body.append(a); a.click(); setTimeout(() => a.remove(), 100);
 }
 // 世界书导入：json（ST/数组）、txt、md、docx 以外的纯文本；文本按「## 标题」「【标题】」或空行分段
-async function wbImport() {
+async function wbImport(bookId = 'default') {
   const raw0 = await new Promise(res => { const ta = area('', '把设定、条目或 JSON 粘贴到这里', 10); let done = false; const fin = v => { if (done) return; done = true; s.close(); res(v); };
     const s = sheet('导入世界书', h('div', {}, ta), { actions: [
       h('button.btn.ghost', { onclick: async () => { const f = await pickFile('.json,.txt,.md,text/plain,application/json'); if (f) fin({ raw: await f.text(), name: f.name }); } }, '选文件'),
@@ -528,7 +551,7 @@ async function wbImport() {
     arr = parts.map(p => p.trim()).filter(Boolean).map(p => { const lines = p.split('\n'); const t = lines[0].replace(/^#{1,3}\s*|[【】]/g, '').trim();
       const body = lines.length > 1 ? lines.slice(1).join('\n').trim() : p; return { title: t.slice(0, 30) || f.name.replace(/\.\w+$/, ''), content: body, keys: [], constant: false, position: 'before', on: true }; });
   }
-  let n = 0; for (const x of arr) { if (!x.content && !x.title) continue; await put('worldbook', { id: uid('w_'), createdAt: Date.now() + n, ...x }); n++; }
+  let n = 0; for (const x of arr) { if (!x.content && !x.title) continue; await put('worldbook', { id: uid('w_'), createdAt: Date.now() + n, ...x, bookId }); n++; }
   return n;
 }
 // AI 识别关键词：给没有关键词的非常驻条目补上
