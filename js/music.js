@@ -57,13 +57,22 @@ async function addToList(songs) {
   for (const s of songs) if (!l.some(x => x.id === s.id && x.source === s.source)) { l.push({ source: s.source, id: s.id, name: s.name, artist: s.artist || [], album: s.album || '', cover: s.cover || '' }); n++; }
   await kvSet('listenList', l); dispatchEvent(new CustomEvent('eve-listen')); return n;
 }
+// the public Meting host is flaky: an empty answer is often just a hiccup, so ask again (cache-busted) before giving up
 async function metingSearch(q, source) {
   const server = source === 'tencent' ? 'tencent' : 'netease';
-  const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), 12000);
-  try {
-    const r = await fetch(mt(server, 'search', q), { signal: ctl.signal }); const l = loose(await r.text()); if (!Array.isArray(l)) throw new Error('接口出错');
-    return l.map(fromMeting(server)).filter(x => x.id);
-  } finally { clearTimeout(t); }
+  let err = null;
+  for (let k = 0; k < (server === 'tencent' ? 1 : 3); k++) {
+    const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), 12000);
+    try {
+      const r = await fetch(mt(server, 'search', q) + (k ? `&_=${Date.now()}` : ''), { signal: ctl.signal, cache: 'no-store' });
+      const l = loose(await r.text());
+      if (Array.isArray(l) && l.length) return l.map(fromMeting(server)).filter(x => x.id);
+      err = null;
+    } catch (e) { err = e; } finally { clearTimeout(t); }
+    await new Promise(r => setTimeout(r, 500 + k * 400));
+  }
+  if (err) throw new Error(err.name === 'AbortError' ? '搜索超时' : '搜索接口连不上');
+  return [];
 }
 export async function search(q, source, page = 1) {
   if (await apiBase()) { try { const l = (await call('/v1/search', { q, source, page, size: 20 }).then(d => d?.list || [])).map(s => ({ ...s, cover: https(s.cover) })); if (l.length) return l; } catch (e) { if (page > 1) throw e; } }
