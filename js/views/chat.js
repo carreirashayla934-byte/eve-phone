@@ -156,6 +156,7 @@ const Chat = {
 
     // ---------- 状态 / 心声 (after lover's state panel, eve glass) ----------
     let pendingState = null;
+    const ST_LINE = /^[-*•\s]*(好感度?|焦虑值?|占有欲?|性欲值?|欲望值?|表层情绪|深层情绪|内心独白)\s*[:：]/;
     const KEYS = [['aff', '好感', 'AFFECTION', /好感度?/], ['anx', '焦虑', 'ANXIETY', /焦虑值?/], ['pos', '占有', 'POSSESSION', /占有欲?/], ['des', '欲望', 'DESIRE', /性欲值?|欲望/]];
     async function takeState(txt) {
       const get = re => { const mm = txt.match(new RegExp('(?:' + re.source + ')\\s*[:：]\\s*([^\\n]+)')); return mm ? mm[1].trim() : ''; };
@@ -294,6 +295,7 @@ const Chat = {
       const frag = document.createDocumentFragment();
       if (!prev || m.at - prev.at > GAP_SEP) frag.append(h('div.tsep', {}, fmtTime(m.at)));
       if (m.kind === 'sys') { frag.append(sysNote(m)); return frag; }
+      if (m.role === 'assistant' && !m.kind && ST_LINE.test(m.content || '')) return frag;   // a state line that leaked in an older version
       if (m.kind === 'recall') { frag.append(recallNote(m)); return frag; }
       const isMe = m.role === 'user';
       if (m.mode === 'offline') {
@@ -375,13 +377,21 @@ const Chat = {
     // tap his bubble: a small row under it — 重回 (latest reply only), 朗读, 复制, 更多; tap again to hide
     function quickTools(b, m) {
       const row = b.closest('.m'); const open = row.querySelector('.qt');
-      msgs.querySelectorAll('.qt').forEach(x => x.remove()); if (open) return;
+      msgs.querySelectorAll('.qt,.qt2').forEach(x => x.remove()); if (open) return;
       const lastAI = [...list].reverse().find(x => x.role === 'assistant' && x.kind !== 'sys');
       const isLatest = lastAI && list.indexOf(m) >= list.findLastIndex(x => x.role === 'user');
       const btn = (ic, fn) => h('button', { onclick: e => { e.stopPropagation(); fn(); } }, icon(ic, 15));
       const speak = () => { TTS.unlock(); TTS.speak(String(m.content || '').split(/\s*\/\/\s*/)[0], { voice: c.voice || '' }); };
       const qt = h('div.qt', {}, isLatest && !busy ? btn('refresh', () => { qt.remove(); regenAsk(); }) : null, btn('wave', speak),
-        btn('doc', () => { navigator.clipboard?.writeText(m.content); toast('已复制'); qt.remove(); }), btn('more', () => { qt.remove(); menu(m); }));
+        btn('doc', () => { navigator.clipboard?.writeText(m.content); toast('已复制'); close(); }), btn('more', () => { const o = row.querySelector('.qt2'); if (o) { o.remove(); return; } row.append(more()); }));
+      const close = () => row.querySelectorAll('.qt,.qt2').forEach(x => x.remove());
+      // 更多: a second row in the same glass, no sheet
+      const more = () => h('div.qt.qt2', {},
+        btn('reply', () => { close(); setQuote(m); }),
+        btn('heart', async () => { close(); m.fav = !m.fav; await updateMessage(m); row.classList.toggle('fav', !!m.fav); toast(m.fav ? '收藏了' : '取消收藏'); }),
+        btn('edit', () => { close(); edit(m); }),
+        m.role === 'assistant' ? btn('spark', async () => { close(); await mem.add(c.id, 'long', m.content, { from: '手动' }); toast('已存进长期记忆'); }) : null,
+        btn('trash', async () => { close(); await removeMessage(m.id); list = list.filter(x => x.id !== m.id); renderAll(); }));
       row.append(qt);
     }
     function menu(m) {
@@ -436,17 +446,39 @@ const Chat = {
       const st = h('div.pstack' + (urls.length > 1 ? '.multi' : ''));
       let order = urls.map((u, i) => i);
       const cards = urls.map(u => { const im = h('img', { src: u, alt: '', draggable: false }); return h('div.pcard', {}, im); });
-      const lay = () => order.forEach((idx, k) => { const el = cards[idx]; el.style.zIndex = String(50 - k); const r = k === 0 ? 0 : (k % 2 ? 4 : -4) * Math.min(k, 2) / (k > 1 ? 1.4 : 1);
-        el.style.transform = `translate(${k === 0 ? 0 : (k % 2 ? 7 : -7)}px, ${Math.min(k, 3) * -3}px) rotate(${r}deg) scale(${1 - Math.min(k, 3) * .03})`; el.style.opacity = k > 3 ? '0' : '1'; });
-      cards.forEach(cd => st.append(cd)); lay();
-      // drag the top photo sideways to flick it to the back; a tap opens it
-      let sx = 0, sy = 0, dx = 0, drag = false;
-      st.addEventListener('pointerdown', e => { sx = e.clientX; sy = e.clientY; dx = 0; drag = true; cards[order[0]].style.transition = 'none'; });
-      st.addEventListener('pointermove', e => { if (!drag || urls.length < 2) return; dx = e.clientX - sx; if (Math.abs(dx) > Math.abs(e.clientY - sy)) { e.preventDefault(); cards[order[0]].style.transform = `translate(${dx}px,0) rotate(${dx / 18}deg)`; } });
-      const up = () => { if (!drag) return; drag = false; const top = cards[order[0]]; top.style.transition = '';
-        if (Math.abs(dx) > 50 && urls.length > 1) { top.style.transform = `translate(${dx > 0 ? 140 : -140}%,0) rotate(${dx > 0 ? 14 : -14}deg)`; setTimeout(() => { order.push(order.shift()); lay(); }, 180); }
-        else if (Math.abs(dx) < 6) viewPhoto(urls, order[0]); else lay(); };
-      st.addEventListener('pointerup', up); st.addEventListener('pointercancel', () => { drag = false; lay(); });
+      const n = urls.length, num = n > 1 ? h('span.pnum', {}, `1 / ${n}`) : null;
+      // each depth in the fan has a pose; dragging blends every card one step toward the front
+      const pose = k => { k = Math.min(k, 3); return { x: k === 0 ? 0 : (k % 2 ? 7 : -7), y: k * -3, r: k === 0 ? 0 : (k % 2 ? 4 : -4) * (k > 1 ? 1 / 1.4 : 1) * Math.min(k, 2), s: 1 - k * .03 }; };
+      const put = (el, q) => { el.style.transform = `translate(${q.x}px, ${q.y}px) rotate(${q.r}deg) scale(${q.s})`; };
+      const lay = (p = 0) => order.forEach((idx, k) => { const el = cards[idx]; el.style.zIndex = String(50 - k); el.style.opacity = k > 3 ? '0' : '1';
+        if (k === 0) return put(el, pose(0)); const a = pose(k), b = pose(k - 1); put(el, { x: a.x + (b.x - a.x) * p, y: a.y + (b.y - a.y) * p, r: a.r + (b.r - a.r) * p, s: a.s + (b.s - a.s) * p }); });
+      const count = () => { if (num) num.textContent = `${order[0] + 1} / ${n}`; };
+      cards.forEach(cd => st.append(cd)); if (num) st.append(num); lay();
+      // swipe right in the chat to page through, no need to open it; a tap opens it full screen
+      let sx = 0, sy = 0, dx = 0, t0 = 0, drag = false, axis = '', busy = false;
+      const W = () => st.clientWidth || 180;
+      st.addEventListener('pointerdown', e => { if (busy) return; sx = e.clientX; sy = e.clientY; dx = 0; t0 = performance.now(); drag = true; axis = ''; try { st.setPointerCapture(e.pointerId); } catch {} });
+      st.addEventListener('pointermove', e => {
+        if (!drag) return; const mx = e.clientX - sx, my = e.clientY - sy;
+        if (!axis) { if (Math.abs(mx) < 6 && Math.abs(my) < 6) return; axis = Math.abs(mx) > Math.abs(my) && n > 1 ? 'x' : 'y'; if (axis === 'x') cards.forEach(c => c.style.transition = 'none'); }
+        if (axis !== 'x') return; e.preventDefault(); dx = mx;
+        const top = cards[order[0]]; top.style.transform = `translate(${dx}px, ${Math.abs(dx) * -.04}px) rotate(${dx / 16}deg)`;
+        lay(Math.min(1, Math.abs(dx) / W()));
+        top.style.transform = `translate(${dx}px, ${Math.abs(dx) * -.04}px) rotate(${dx / 16}deg)`;
+      });
+      const settle = () => { cards.forEach(c => c.style.transition = ''); };
+      const up = e => {
+        if (!drag) return; drag = false;
+        if (axis !== 'x') { settle(); if (!axis) viewPhoto(urls, order[0]); return; }
+        const v = dx / Math.max(1, performance.now() - t0); settle();
+        if (Math.abs(dx) > W() * .28 || Math.abs(v) > .45) {
+          busy = true; const top = cards[order[0]], dir = dx < 0 ? -1 : 1;
+          top.style.transform = `translate(${dir * 118}%, -6px) rotate(${dir * 13}deg)`; lay(1);
+          setTimeout(() => { top.style.transition = 'none'; order.push(order.shift()); lay(); top.style.opacity = '0';
+            requestAnimationFrame(() => { top.style.transition = ''; top.style.opacity = order.indexOf(cards.indexOf(top)) > 3 ? '0' : '1'; busy = false; }); count(); window.eveBeep?.('tick'); }, 200);
+        } else lay();
+      };
+      st.addEventListener('pointerup', up); st.addEventListener('pointercancel', () => { drag = false; settle(); lay(); });
       return st;
     }
     function viewPhoto(urls, i) {
@@ -588,7 +620,7 @@ const Chat = {
         h('button', { 'aria-label': '下一个', disabled: a.vi === a.vers.length - 1, onclick: e => { e.stopPropagation(); switchVer(a, a.vi + 1); } }, '›')));
     }
     function historyFor() {
-      const src = list.filter(m => !m.summarized && m.kind !== 'sys').slice(-(c.ctxN || 24));
+      const src = list.filter(m => !m.summarized && m.kind !== 'sys' && !(m.role === 'assistant' && !m.kind && ST_LINE.test(m.content || ''))).slice(-(c.ctxN || 24));
       const out = []; let prevAt = 0; const cut = src.length - 10;   // saves tokens: older lines are trimmed, old photos become text
       for (const [i, m] of src.entries()) {
         if (c.timeSense !== false && prevAt && m.at - prevAt > 30 * 60000) out.push({ role: 'system', content: `（${gapText(m.at - prevAt)}后，${fmtTime(m.at)}${partOfDay(m.at)}）` });
@@ -618,7 +650,7 @@ const Chat = {
       if (lastA) t += `你上一次回消息是${gapText(now - lastA.at)}前。`;
       if (lastU && now - lastU.at > 30 * 60000) t += `${mask.name || '对方'}上一条消息之前隔了${gapText(now - lastU.at)}。`;
       if (c.tz) { try { const their = new Date().toLocaleString('zh-CN', { timeZone: c.tz, hour12: false, month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', weekday: 'short' }); t += `你在${c.city || c.tz}，你那边现在是${their}，按你那边的时间生活和作息。`; } catch {} } else if (c.city) t += `你在${c.city}。`;
-      return t + '你清楚现在几点、过了多久，作息、问候和情绪都要符合这个时间，不要说和时间矛盾的话。';
+      return t + '这些是你心里有数的背景：你的作息、状态和说的话自然符合这个时间和你所在的地方，不说和它矛盾的话。但不要主动报时间、报日期、报城市或时差，不要反复提“这么晚了”“快去睡”“你那边几点”“隔了多久”，除非对方问起，或者这件事真的和正在聊的内容有关；同一件事说过一次就不要再说。';
     }
 
     let anxTimer = null, anxRound = 0;
@@ -645,8 +677,11 @@ const Chat = {
       const typingScene = h('div.scene', {}, h('p', { html: '<span class="act">……</span>' }));
       live(scene === 'offline' ? typingScene : typing); msgs.append(scene === 'offline' ? typingScene : typing); scrollEnd();
       const shown = []; let lastPrev = list[list.length - 1];
-      let inSt = false, stBuf = [];
+      let inSt = false, stBuf = [], looseSt = false;
       const emitLine = async (line) => {
+        // models sometimes drop the <状态> tags or fence them: state lines never become messages
+        if (/^(```\w*|【?状态】?|<\/?状态[^>]*>?)$/.test(line.trim())) { if (line.includes('</')) { inSt = false; } else if (line.includes('状态')) { inSt = true; stBuf = []; } return; }
+        if (!inSt && ST_LINE.test(line)) { stBuf.push(line.replace(/^[-*•\s]+/, '')); looseSt = true; return; }
         if (/<\/?状态>/.test(line) || inSt) {
           const open = line.includes('<状态>'), close = line.includes('</状态>');
           const body = line.replace(/<\/?状态>/g, '').trim();
@@ -685,7 +720,8 @@ const Chat = {
           anxRound++;
           prompt.push({ role: 'system', content: `（${mask.name || '对方'}已经${mins}分钟没回你了，这是你第${anxRound}次忍不住发消息。按你的性格再发 1~3 条：可以追问、撒娇、生闷气、担心，或者假装不在意。不要重复之前说过的话。）` });
         }
-        if (!opt.found && c.tools?.weather) prompt.push({ role: 'system', content: `（想知道某地天气时，单独一行写 [天气] 城市名${c.city ? '（你在' + c.city + '）' : ''}，会把实时天气给你，你再接着回。）` });
+        try { const rm = await kvGet('listenRoom', null); if (rm?.cid === c.id) { const mu = await import('../music.js'); const cur = mu.player.cur || await kvGet('musicNow', null); if (cur) prompt.push({ role: 'system', content: `（你们现在戴着耳机在一起听歌，正在放《${cur.name}》- ${(cur.artist || []).join(' / ')}${mu.player.audio.paused ? '（暂停中）' : ''}。可以自然地聊到这首歌，不用每句都提。）` }); } } catch {}
+        if (!opt.found && c.tools?.weather) prompt.push({ role: 'system', content: `（只有聊到天气、出门或对方那边情况、你确实想知道时，才单独一行写 [天气] 城市名${c.city ? '（你在' + c.city + '）' : ''}，会把实时天气给你，你再接着回。不要主动播报天气。）` });
         if (!opt.found) prompt.push({ role: 'system', content: '（你可以翻你们以前的聊天记录：想不起某件事、想确认对方以前说过什么时，单独一行写 [翻记录] 关键词，会把找到的原文给你，你再接着回。记不清的事不要编。用 [记住] 时可以在末尾加 #重要度(1-10) #情绪词，例如：[记住] 她怕打雷 #7 #担心）' });
         else if (String(opt.found.q).startsWith('⛅')) { let w = ''; try { w = await weather(opt.found.q.slice(1)); } catch (e) { w = '没查到：' + e.message; }
           prompt.push({ role: 'system', content: `（你查到的天气：${w} 自然地接着回，不要说“我查了天气”，也不要再写 [天气]。）` }); }
@@ -720,7 +756,9 @@ const Chat = {
         await queue;
         if (scene === 'offline') {
           const stm = full.match(/<状态>([\s\S]*?)(<\/状态>|$)/); if (stm) await takeState(stm[1]);
-          const body = full.replace(/<状态>[\s\S]*?(<\/状态>|$)/, '').split('\n').map(s => s.trim()).filter(Boolean);
+          let body = full.replace(/<状态>[\s\S]*?(<\/状态>|$)/, '').split('\n').map(s => s.trim()).filter(Boolean);
+          if (!stm) { const sl = body.filter(l => ST_LINE.test(l)); if (sl.length) await takeState(sl.join('\n')); }
+          body = body.filter(l => !ST_LINE.test(l) && !/^(```\w*|【?状态】?)$/.test(l));
           const specials = body.filter(l => /^\[(心情|状态|记住|动态|心声|翻记录)\]/.test(l));
           for (const s of specials) await handleSpecial(s);
           const text = body.filter(l => !/^\[(心情|状态|记住|动态|心声|翻记录)\]/.test(l)).join('\n');
@@ -730,7 +768,7 @@ const Chat = {
           for (const ln of rest) await emitLine(ln);
         }
         // a long reply can run out of tokens before </状态>: keep what came through
-        if (inSt) { inSt = false; if (stBuf.length) await takeState(stBuf.join('\n')); }
+        if ((inSt || looseSt) && stBuf.length) { inSt = false; looseSt = false; await takeState(stBuf.join('\n')); }
         if (!shown.length && !searchQ) throw new Error('他没有回复（返回为空），换个模型或重试');
         if (pendingState && shown.length) { const lastM = shown[shown.length - 1]; lastM.state = pendingState; await updateMessage(lastM); const n = stateCard(lastM); if (n) (scene === 'offline' ? typingScene : typing).before(live(n)); pendingState = null; scrollEnd(); }
         if (searchQ && !opt.found) return { q: searchQ };

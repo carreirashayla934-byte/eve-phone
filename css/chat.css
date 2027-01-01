@@ -506,3 +506,8 @@ body.chat-full.dock-peek .chat.root-view .composer{padding-bottom:calc(var(--saf
 
 .composer .bar .vbtn.on{animation:ic-blink 1s infinite}
 .tb-out{margin:10px 4px 0;font-size:13px;line-height:1.6;color:var(--ink-2)}
+
+/* photo stack: swipe in place to page; counter pill */
+.pnum{position:absolute;right:8px;bottom:8px;z-index:60;padding:3px 8px;border-radius:999px;font:11px/1.2 -apple-system,system-ui,sans-serif;letter-spacing:.04em;color:#fff;background:rgba(0,0,0,.32);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);pointer-events:none}
+.pstack.multi .pcard{transition:transform .42s cubic-bezier(.2,.9,.25,1.05),opacity .25s}
+.qt.qt2{grid-row:4;margin-top:-4px}
