@@ -20,7 +20,7 @@ const TABS = [
 ];
 const START = 2;
 
-const VERSION = 'v138';
+const VERSION = 'v139';
 async function boot() {
   const splash = runSplash();
   const upd = watchUpdates(splash);
@@ -203,8 +203,8 @@ function buildDock() {
     const restW = g.slot, restH = 62 - 8;
     const w = (restW + 18 * u) * (1 + stretch * u);
     const hh = (restH + (62 + 14 - restH) * u) * (1 - 1.4 * stretch * u);
-    sel.style.width = restW + 'px'; const tt = Math.max(-1, Math.min(1, (x - g.d.left - g.d.width / 2) / (g.d.width / 2))); const dy = BEND * tt * tt; const ang = Math.atan(2 * BEND * tt / (g.d.width / 2));
-    sel.style.transform = `translate(${x - g.d.left - 4 - restW / 2}px,${dy}px) rotate(${ang}rad)`; sel.style.opacity = u > .25 ? 0 : 1;
+    const selW = restW - 12; sel.style.width = selW + 'px'; const tt = Math.max(-1, Math.min(1, (x - g.d.left - g.d.width / 2) / (g.d.width / 2))); const dy = BEND * tt * tt; const ang = Math.atan(2 * BEND * tt / (g.d.width / 2));
+    sel.style.transform = `translate(${x - g.d.left - 4 - selW / 2}px,${dy}px) rotate(${ang}rad)`; sel.style.opacity = u > .25 ? 0 : 1;
     const away = dock.classList.contains('away') || dock.classList.contains('hid');
     if (u > .02 && !away) { cap.classList.remove('off'); cap.style.width = w + 'px'; cap.style.height = hh + 'px'; cap.style.transform = `translate(${x - w / 2}px,${g.d.top + 35 + dy - hh / 2}px) rotate(${ang}rad)`; cap.dataset.rot = ang.toFixed(4); }
     else cap.classList.add('off');
