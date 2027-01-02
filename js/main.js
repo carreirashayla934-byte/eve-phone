@@ -20,7 +20,7 @@ const TABS = [
 ];
 const START = 2;
 
-const VERSION = 'v164';
+const VERSION = 'v165';
 async function boot() {
   const splash = runSplash();
   const upd = watchUpdates(splash);
@@ -392,7 +392,7 @@ function runSplash() {
         cx.globalAlpha = a; cx.fillStyle = '#fff'; cx.fillRect(x - r * 2.4, y - .5, r * 4.8, 1); cx.fillRect(x - .5, y - r * 2.4, 1, r * 4.8);
         const gl = cx.createRadialGradient(x, y, 0, x, y, r * 2.2); gl.addColorStop(0, `rgba(255,255,255,${a})`); gl.addColorStop(1, 'rgba(255,255,255,0)'); cx.fillStyle = gl; cx.globalAlpha = 1; cx.fillRect(x - r * 2.2, y - r * 2.2, r * 4.4, r * 4.4); }
       cx.globalAlpha = 1;
-      for (const b of FLY) { if (t < b.d) continue; const u = ((t - b.d) % b.p) / b.dur; if (u > 1) continue; const im = IMG['bf' + b.im]; if (!ok(im)) continue;
+      if (0) for (const b of FLY) { if (t < b.d) continue; const u = ((t - b.d) % b.p) / b.dur; if (u > 1) continue; const im = IMG['bf' + b.im]; if (!ok(im)) continue;
         const x = b.dir > 0 ? -40 + (W + 80) * u : W + 40 - (W + 80) * u, y = H * b.y0 + Math.sin(u * Math.PI * b.wob) * H * .06 - u * H * b.rise;
         const flap = .3 + .7 * Math.abs(Math.cos(t * 7 + b.d * 3)), a = Math.min(1, u * 5, (1 - u) * 5) * .85, w = b.w, hh = w * im.naturalHeight / im.naturalWidth;
         cx.save(); cx.translate(x, y); cx.rotate(Math.sin(u * 8 + b.d) * .25 + (b.dir > 0 ? .15 : -.15)); cx.scale(b.dir * flap, 1);

@@ -1524,5 +1524,5 @@ dc-tape{pointer-events:none}
 .mk-dct{position:absolute!important;width:48px;height:16px;z-index:2}
 .mk-dct.a{top:-8px;left:-13px;transform:rotate(-28deg)}.mk-dct.b{bottom:-7px;right:-13px;transform:rotate(-24deg)}
 /* petals → birds particle layer over the swallows (vendor/petals, MIT) — dark clip inverted + multiplied = silver-grey ink on the paper */
-.splash .sp-petals{position:absolute;inset:auto;left:-8vw;top:calc(67.2vh - 26vw);width:68vw;height:51vw;pointer-events:none;opacity:0;transition:opacity .9s;filter:invert(1) grayscale(1) contrast(.9)!important;mix-blend-mode:multiply;z-index:3}
-.splash .sp-petals.on{opacity:.7}
+.splash .sp-petals{position:absolute;inset:auto;left:-8vw;top:calc(67.2vh - 26vw);width:68vw;height:51vw;pointer-events:none;opacity:0;transition:opacity .9s;filter:none!important;z-index:3;-webkit-mask-image:radial-gradient(closest-side,#000 70%,transparent);mask-image:radial-gradient(closest-side,#000 70%,transparent)}
+.splash .sp-petals.on{opacity:.85}
