@@ -86,6 +86,29 @@ export async function mergeDups(charId) {
   }
   return n;
 }
+// similar ones too (user 2027-01-03: 相似的也要合并): one call to the summary model groups memories that say the same thing and writes one line for each group
+export async function similarPlan(charId) {
+  const p = await profileFor('summary'); if (!p) throw new Error('没有可用的接口');
+  const rows = (await list(charId)).filter(m => RANK[m.layer]).slice(0, 160);
+  if (rows.length < 2) return [];
+  const txt = rows.map((m, i) => `${i + 1}. ${m.text}`).join('\n');
+  const sys = '下面是一个人的记忆条目。把说的是同一件事、同一个偏好或同一个约定的条目分到一组（意思相近、换了说法、一条是另一条的细节，都算），每组写一句合并后的记忆，保留所有具体信息（日期、地点、名字、数字），不要编造。不相似的不要分组。只输出 JSON：{"groups":[{"ids":[序号,...],"text":"合并后的一句"}]}，没有就 {"groups":[]}。';
+  const out = await complete(p, [{ role: 'system', content: sys }, { role: 'user', content: txt }], { stream: false, temperature: 0.2, feature: '记忆' });
+  let j; try { j = JSON.parse(String(out).replace(/^[\s\S]*?(\{[\s\S]*\})[\s\S]*$/, '$1')); } catch { return []; }
+  const seen = new Set();
+  return (j.groups || []).map(g => ({ items: [...new Set((g.ids || []).map(n => rows[n - 1]).filter(Boolean))].filter(m => !seen.has(m.id) && seen.add(m.id)), text: realDates(String(g.text || '').trim()) }))
+    .filter(g => g.items.length > 1 && g.text)
+    .map(g => ({ ...g, items: g.items.sort((a, b) => (RANK[b.layer] - RANK[a.layer]) || (a.createdAt - b.createdAt)) }));
+}
+export async function applySimilar(groups) {
+  let n = 0;
+  for (const { items: [k, ...rest], text } of groups) {
+    k.text = text; k.cat = k.cat || guessCat(text); k.hits = (k.hits || 0) + rest.reduce((s, r) => s + (r.hits || 0), 0);
+    k.createdAt = Math.min(k.createdAt, ...rest.map(r => r.createdAt)); if (rest.some(r => r.pinned)) k.pinned = true;
+    await update(k); for (const r of rest) { await del('memories', r.id); n++; }
+  }
+  return n;
+}
 export const update = (m) => { if (m.vec && m.vecText !== m.text) { delete m.vec; delete m.vecText; } return put('memories', m); };
 export const remove = (id) => del('memories', id);
 

@@ -101,16 +101,24 @@ export default {
       const R = (ic, t, fn) => h('button.row', { onclick: () => { s.close(); fn(); } }, icon(ic), h('div.t', {}, h('b', {}, t)));
       const s = sheet(null, h('div.group-card', { style: { marginTop: 0 } },
         R('spark', '现在总结', summarizeNow),
-        R('layers', '合并重复', mergeDup),
+        R('layers', '合并相似', mergeDup),
         R('doc', '导出记忆', exportMem),
         R('book', '导入记忆', importMem),
         R('tune', '整理设置', settings)));
     }
     async function mergeDup() {
-      const g = await mem.dupPlan(charId); const n = g.reduce((s, x) => s + x.length - 1, 0);
-      if (!n) { toast('没有重复的'); return; }
-      if (!(await confirmBox(`有 ${n} 条重复，合并成 ${g.length} 条？`, '合并'))) return;
-      await mem.mergeDups(charId); toast(`合并了 ${n} 条`); draw();
+      // near-identical ones (no API) + similar ones (one call); nothing is deleted until 合并 in the preview
+      const lex = (await mem.dupPlan(charId)).map(items => ({ items, text: items[0].text }));
+      toast('正在找相似的…');
+      let ai = []; try { ai = await mem.similarPlan(charId); } catch (e) { if (!lex.length) { toast(e.message); return; } }
+      const used = new Set(lex.flatMap(x => x.items.map(m => m.id)));
+      const g = [...lex, ...ai.filter(x => x.items.every(m => !used.has(m.id)))];
+      if (!g.length) { toast('没有相似的'); return; }
+      const on = g.map(() => true);
+      const body = h('div.mg-list', {}, ...g.map((x, i) => { const row = h('button.mg-row.on', { type: 'button', onclick: () => { on[i] = !on[i]; row.classList.toggle('on', on[i]); } },
+        ...x.items.map(m => h('s', {}, m.text)), h('b', {}, x.text)); return row; }));
+      const s = sheet('合并相似', body, { actions: [h('button.btn.ghost', { onclick: () => s.close() }, '取消'),
+        h('button.btn.dark', { onclick: async () => { const n = await mem.applySimilar(g.filter((_, i) => on[i])); s.close(); toast(`合并了 ${n} 条`); draw(); } }, '合并')] });
     }
     async function summarizeNow() {
       c = c || await char(charId);
