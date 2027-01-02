@@ -5,7 +5,7 @@ import { h, icon, toast, sheet, input, pop } from '../ui.js';
 import { kvGet, kvSet } from '../db.js';
 import { chars, avatarUrl, addMessage, messages } from '../store.js';
 import { complete, profileFor } from '../api.js';
-import { SOURCES, srcName, apiBase, call, search, player, play, toggle, next, prev, lyricAt, listenList, toggleListen, recentList, removeSong, shuffle, importPlaylist, importFiles } from '../music.js';
+import { SOURCES, srcName, apiBase, call, search, player, play, toggle, next, prev, lyricAt, listenList, toggleListen, recentList, removeSong, shuffle, loopOne, importPlaylist, importFiles } from '../music.js';
 
 // Today's Pick polaroid (ported from the user's lover repo js/apps/music.js)
 const hash = s => { let x = 0; for (const ch of String(s)) x = (x * 31 + ch.charCodeAt(0)) | 0; return Math.abs(x); };
@@ -22,6 +22,7 @@ const key = s => s ? s.source + ':' + s.id : '';
 const arts = s => (s.artist || []).join(' / ');
 const svg = (d, n = 22) => { const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('width', n); s.setAttribute('height', n); s.innerHTML = d; return s; };
 const I = {
+  one: '<g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 11V9a3 3 0 0 1 3-3h11M16 3l3 3-3 3M19 13v2a3 3 0 0 1-3 3H5M8 21l-3-3 3-3"/></g><path fill="currentColor" d="M11.2 10.2l1.6-.9h.7v5.4h-1.2v-3.9l-1.1.6z"/>',
   play: '<path fill="currentColor" d="M8 5.2v13.6L19 12z"/>', pause: '<path fill="currentColor" d="M7 5h3.2v14H7zM13.8 5H17v14h-3.2z"/>',
   next: '<path fill="currentColor" d="M4 6.5v11l7.5-5.5zM12.5 6.5v11l7.5-5.5z"/>', prev: '<path fill="currentColor" d="M20 6.5v11l-7.5-5.5zM11.5 6.5v11L4 12z"/>',
   shuf: '<path fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" d="M4 7h3.5c4 0 5 10 9 10H20M17.5 14.5 20 17l-2.5 2.5M4 17h3.5c1.3 0 2.2-1 3-2.3M20 7h-3.5c-1.3 0-2.2 1-3 2.3M17.5 4.5 20 7l-2.5 2.5"/>',
@@ -217,6 +218,13 @@ export default {
       ti.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); roomSay(); } });
       room.replaceChildren(h('div.rm-top', {}, h('button', { 'aria-label': '收起', onclick: hideRoom }, svg(I.down, 24)), ttl, h('button', { 'aria-label': '结束一起听', onclick: leave }, icon('close', 18))),
         pair, says, st, body, h('div.rm-chat', {}, h('div.rm-bar.glass', {}, histB, ti, sendB)));
+      // keyboard: only the input bar rides up with it; the room itself stays put (user 2027-01-03)
+      { const bar = ti.parentElement, vv = window.visualViewport; let raf = 0;
+        const place = () => { raf = requestAnimationFrame(place); if (scrollY || document.documentElement.scrollTop) scrollTo(0, 0);
+          const vh = vv ? vv.height + vv.offsetTop : innerHeight, kb = innerHeight - vh;
+          bar.style.transform = kb > 60 ? `translateY(${vh - 10 - bar.offsetHeight}px)` : ''; bar.classList.toggle('kb', kb > 60); };
+        ti.addEventListener('focus', () => { cancelAnimationFrame(raf); place(); });
+        ti.addEventListener('blur', () => { cancelAnimationFrame(raf); setTimeout(() => { bar.style.transform = ''; bar.classList.remove('kb'); scrollTo(0, 0); }, 60); }); }
       room.classList.add('show'); el.classList.add('rooming'); roomEls = { body, time, st, ttl, nm, c, say, sayMe, ti, mk };
       if (quick) { pair.classList.remove('wait'); const rm = await kvGet('listenRoom', null); roomAt = rm?.at || Date.now(); stLine(); drawRoom(); clearInterval(roomT); roomT = setInterval(() => { stLine(); roomTick(); }, 1000); drawMini(); return; }
       setTimeout(async () => {
@@ -286,6 +294,7 @@ export default {
         h('div.mu-ft', {}, h('button.mu-fh-h', { 'aria-label': '一起听', onclick: async () => { await toggleListen(s); } }, svg(fav ? I.heartF : I.heart, 24)), h('div', {}, h('h2', {}, s.name), h('span', {}, arts(s))), h('button.mu-fh-h', { 'aria-label': '更多', onclick: () => apiSheet() }, svg(I.more, 22))),
         rLyr, rProg, h('div.mu-ftm', {}, rTA, rTB),
         h('div.mu-fc', {}, h('button', { 'aria-label': '随机', onclick: () => { const q = shuffle(player.queue.length ? player.queue : [s]); player.queue = q; toast('随机播放'); } }, svg(I.shuf, 22)),
+          (() => { const b = h('button.mu-one' + (player.audio.loop ? '.on' : ''), { 'aria-label': '单曲循环', onclick: () => { const on = loopOne(); b.classList.toggle('on', on); toast(on ? '单曲循环' : '列表循环'); } }, svg(I.one, 22)); return b; })(),
           h('button', { 'aria-label': '上一首', onclick: () => prev() }, svg(I.prev, 30)),
           h('button.mu-fpp', { 'aria-label': '播放', onclick: () => toggle() }, svg(a.paused ? I.play : I.pause, 30)),
           h('button', { 'aria-label': '下一首', onclick: () => next() }, svg(I.next, 30)),
@@ -361,6 +370,7 @@ export default {
         h('div.mu-ft', {}, h('button.mu-fh-h', { 'aria-label': '一起听', onclick: async () => { await toggleListen(s); } }, svg(on ? I.heartF : I.heart, 24)), h('div', {}, h('h2', {}, s.name), h('span', {}, arts(s))), h('button.mu-fh-h', { 'aria-label': '更多', onclick: () => apiSheet() }, svg(I.more, 22))),
         lyr, waveEl, h('div.mu-ftm', {}, tA, tB),
         h('div.mu-fc', {}, h('button', { 'aria-label': '随机', onclick: () => { const q = shuffle(player.queue.length ? player.queue : [s]); player.queue = q; toast('随机播放'); } }, svg(I.shuf, 22)),
+          (() => { const b = h('button.mu-one' + (player.audio.loop ? '.on' : ''), { 'aria-label': '单曲循环', onclick: () => { const on = loopOne(); b.classList.toggle('on', on); toast(on ? '单曲循环' : '列表循环'); } }, svg(I.one, 22)); return b; })(),
           h('button', { 'aria-label': '上一首', onclick: () => prev() }, svg(I.prev, 30)),
           h('button.mu-fpp', { 'aria-label': '播放', onclick: () => toggle() }, svg(a.paused ? I.play : I.pause, 30)),
           h('button', { 'aria-label': '下一首', onclick: () => next() }, svg(I.next, 30)),

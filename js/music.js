@@ -127,6 +127,9 @@ export async function play(s, queue) {
   if (my === tok) { player.loading = false; emit(); }
   lyricOf(s).then(t => { if (my === tok) { player.lrc = parseLrc(t); emit(); } }).catch(() => {});
 }
+// 单曲循环 (user 2027-01-03): the song repeats until turned off; remembered across launches
+audio.loop = localStorage.getItem('eveLoopOne') === '1';
+export function loopOne(on = !audio.loop) { audio.loop = on; localStorage.setItem('eveLoopOne', on ? '1' : '0'); emit(); return on; }
 export function toggle() { if (!player.cur) return; if (audio.paused) audio.play().catch(() => {}); else audio.pause(); }
 function step(d) { const q = player.queue; if (!q.length || !player.cur) return; const i = q.findIndex(x => x.id === player.cur.id && x.source === player.cur.source); play(q[(i + d + q.length) % q.length]); }
 export const next = () => step(1), prev = () => step(-1);
