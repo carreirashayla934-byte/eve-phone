@@ -1530,4 +1530,3 @@ dc-tape{pointer-events:none}
 .mg-row{display:flex;flex-direction:column;gap:4px;text-align:left;padding:12px 14px;border-radius:14px;background:#fbfbfa;color:var(--ink);border:1px solid rgba(0,0,0,.06);opacity:.45;transition:opacity .2s}
 .mg-row.on{opacity:1}.mg-row s{font-size:12px;color:#8e8e93}.mg-row b{font-size:14px;font-weight:500;margin-top:2px}
 .mu-fc .mu-one{opacity:.38;transition:opacity .2s}.mu-fc .mu-one.on{opacity:1}
-.rm-bar.kb{position:fixed;left:18px;right:18px;top:0;z-index:60;background:rgba(255,255,255,.72);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px)}

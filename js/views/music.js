@@ -218,13 +218,6 @@ export default {
       ti.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); roomSay(); } });
       room.replaceChildren(h('div.rm-top', {}, h('button', { 'aria-label': '收起', onclick: hideRoom }, svg(I.down, 24)), ttl, h('button', { 'aria-label': '结束一起听', onclick: leave }, icon('close', 18))),
         pair, says, st, body, h('div.rm-chat', {}, h('div.rm-bar.glass', {}, histB, ti, sendB)));
-      // keyboard: only the input bar rides up with it; the room itself stays put (user 2027-01-03)
-      { const bar = ti.parentElement, vv = window.visualViewport; let raf = 0;
-        const place = () => { raf = requestAnimationFrame(place); if (scrollY || document.documentElement.scrollTop) scrollTo(0, 0);
-          const vh = vv ? vv.height + vv.offsetTop : innerHeight, kb = innerHeight - vh;
-          bar.style.transform = kb > 60 ? `translateY(${vh - 10 - bar.offsetHeight}px)` : ''; bar.classList.toggle('kb', kb > 60); };
-        ti.addEventListener('focus', () => { cancelAnimationFrame(raf); place(); });
-        ti.addEventListener('blur', () => { cancelAnimationFrame(raf); setTimeout(() => { bar.style.transform = ''; bar.classList.remove('kb'); scrollTo(0, 0); }, 60); }); }
       room.classList.add('show'); el.classList.add('rooming'); roomEls = { body, time, st, ttl, nm, c, say, sayMe, ti, mk };
       if (quick) { pair.classList.remove('wait'); const rm = await kvGet('listenRoom', null); roomAt = rm?.at || Date.now(); stLine(); drawRoom(); clearInterval(roomT); roomT = setInterval(() => { stLine(); roomTick(); }, 1000); drawMini(); return; }
       setTimeout(async () => {

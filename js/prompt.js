@@ -107,7 +107,8 @@ export async function build({ scene = 'chat', char, history = [], input = '' }) 
     else if (e.role === 'system') pushSys(fill(e.content, ctx));
     else out.push({ role: e.role, content: fill(e.content, ctx), _hist: true });
   }
-  if ((scene === 'chat' || scene === 'offline') && char.personality) out.push({ role: 'system', content: fill(`【${ctx.charName}的说话方式——照这个说】\n${char.personality}\n\n（这是你自己的说话习惯：句数、字数、称呼、口头禅、语气和例句都以这里为准，比通用格式要求优先。例句是语气参考，不要原样照搬。这里如果分了线上和线下两种说法，现在是${scene === 'offline' ? '线下见面' : '线上发消息'}，只用对应的那种。）`, ctx) });
+  // persona first: whatever the persona says about format (how many lines, length, punctuation, emoji, address, tone) beats the generic format; the generic one only fills gaps (user 2027-01-03)
+  if (scene === 'chat' || scene === 'offline') out.push({ role: 'system', content: fill((char.personality ? `【${ctx.charName}的说话方式——照这个说】\n${char.personality}\n\n` : '') + `（以人设为先：${ctx.charName}的人设和原设定里只要写了说话格式——一次发几条、每条多长、标点、表情、称呼、口头禅、语气——就照人设来，前面通用格式里的条数和长短要求自动让位；人设没写到的才按通用格式。例句是语气参考，不要原样照搬。人设如果分了线上和线下两种说法，现在是${scene === 'offline' ? '线下见面' : '线上发消息'}，只用对应的那种。特殊行和状态块照旧。）`, ctx) });
   if ((scene === 'chat' || scene === 'offline') && input) out.push({ role: 'user', content: input });
   for (const t of tails) out.push({ role: 'system', content: t });
   if (scene !== 'chat' && scene !== 'offline' && out[out.length - 1]?.role !== 'user') out.push({ role: 'user', content: '（开始）' });
