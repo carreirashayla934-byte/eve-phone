@@ -29,7 +29,8 @@ export default {
   id: 'moments', header: false,
   render(el, p, { entry }) {
     const box = h('div.wrap'); el.append(box);
-    const draw = async () => {
+    let drawN = 0;   // only the newest draw paints: an older one finishing late used to wipe his fresh comment (user 2027-01-03: 动态回复不了)
+    const draw = async () => { const my = ++drawN;
       const posts = (await all('moments')).sort((a, b) => b.at - a.at);
       const cs = await chars(); const byId = Object.fromEntries(cs.map(c => [c.id, c]));
       const mask = await kvGet('mask', {});
@@ -52,9 +53,9 @@ export default {
             h('button' + (liked ? '.on' : ''), { onclick: async () => { post.likes = liked ? post.likes.filter(x => x !== 'me') : [...post.likes, 'me']; await put('moments', post); draw(); } }, icon('heart', 16), post.likes.length || '赞'),
             h('button', { onclick: () => reply(post, byId, mask) }, icon('chat', 16), '评论'),
             h('button', { style: { marginLeft: 'auto' }, onclick: async () => { await del('moments', post.id); draw(); } }, icon('trash', 16))),
-          post.comments.length ? h('div.cm', {}, ...post.comments.map(x => h('div', {}, h('b', {}, (x.by === 'me' ? (mask.name || '我') : byId[x.by]?.name || '') + '：'), x.text))) : null));
+          post.comments.length ? h('div.cm', {}, ...post.comments.map(x => h('div', { onclick: () => reply(post, byId, mask, x) }, h('b', {}, (x.by === 'me' ? (mask.name || '我') : byId[x.by]?.name || '') + (x.to ? ' 回复 ' + (x.to === 'me' ? (mask.name || '我') : byId[x.to]?.name || '') : '') + '：'), x.text))) : null));
       }
-      box.replaceChildren(head, ...cards);
+      if (my === drawN) box.replaceChildren(head, ...cards);
     };
     async function write() {
       const t = area('', '此刻的想法…', 4);
@@ -66,11 +67,12 @@ export default {
         try { const mask = await maskFor(c.id); const txt = await commentAs(c, post, mask); post.comments.push({ by: c.id, text: txt, at: Date.now() }); post.likes.push(c.id); await put('moments', post); await mem.add(c.id, 'event', `看到了${mask.name || '对方'}的动态「${post.text.slice(0, 30)}」并评论了`); draw(); } catch (e) { toast('他暂时没法评论：' + e.message); }
       } }, '发布')] });
     }
-    async function reply(post, byId, mask) {
-      const t = area('', '写评论…', 2);
-      const s = sheet('评论', t, { actions: [h('button.btn.dark', { onclick: async () => {
+    async function reply(post, byId, mask, to) {
+      const toName = to ? (to.by === 'me' ? (mask.name || '我') : byId[to.by]?.name || '') : '';
+      const t = area('', to ? '回复 ' + toName : '写评论…', 2);
+      const s = sheet(to ? '回复 ' + toName : '评论', t, { actions: [h('button.btn.dark', { onclick: async () => {
         if (!t.value.trim()) return; s.close();
-        post.comments.push({ by: 'me', text: t.value.trim(), at: Date.now() }); await put('moments', post); draw();
+        post.comments.push({ by: 'me', text: t.value.trim(), at: Date.now(), ...(to && to.by !== 'me' ? { to: to.by } : {}) }); await put('moments', post); draw();
         const c = post.author !== 'me' ? byId[post.author] : await activeChar(); if (!c) return;
         try {
           const { messages: prompt } = await build({ scene: 'moments', char: c, history: [] });
