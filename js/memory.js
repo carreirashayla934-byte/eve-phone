@@ -60,9 +60,31 @@ export function realDates(text, at = Date.now()) {
 export async function add(charId, layer, text, extra = {}) {
   text = realDates((text || '').trim(), extra.at || Date.now()); if (!text) return null;
   // de-dup: exact or near-identical text in same layer
-  const same = (await list(charId, layer)).find(m => m.text === text);
+  const same = (await list(charId, layer)).find(m => m.text === text || nearDup(m.text, text));
   if (same) return same;
   return put('memories', { id: uid('m_'), charId, layer, text, createdAt: Date.now(), hits: 0, cat: guessCat(text), ...extra });
+}
+// near-duplicates: same words after stripping punctuation, or ≥80% of the shorter one's 2-grams shared (user 2027-01-03: 重复的弄成一条)
+const norm = t => String(t || '').replace(/[\s\p{P}\p{S}]/gu, '');
+export function nearDup(a, b) { const x = norm(a), y = norm(b); if (!x || !y) return false; if (x === y) return true;
+  { const [p, q] = x.length <= y.length ? [x, y] : [y, x]; if (p.length >= 3 && q.includes(p) && q.length <= p.length * 1.7) return true; }
+  const ga = grams(x), gb = grams(y), n = Math.min(ga.size, gb.size); return n >= 4 && score(ga, gb) / n >= .8; }
+const RANK = { core: 4, long: 3, event: 2, candidate: 1 };
+// plan which memories fold into which: the one kept is the higher layer, then the longer text
+export async function dupPlan(charId) {
+  const rows = (await list(charId)).filter(m => RANK[m.layer]).sort((a, b) => (RANK[b.layer] - RANK[a.layer]) || (norm(b.text).length - norm(a.text).length) || (a.createdAt - b.createdAt));
+  const keep = [], groups = [];
+  for (const m of rows) { const k = keep.find(x => nearDup(x.text, m.text)); if (k) groups.find(g => g[0] === k).push(m); else { keep.push(m); groups.push([m]); } }
+  return groups.filter(g => g.length > 1);
+}
+export async function mergeDups(charId) {
+  const groups = await dupPlan(charId); let n = 0;
+  for (const [k, ...rest] of groups) {
+    k.hits = (k.hits || 0) + rest.reduce((s, r) => s + (r.hits || 0), 0); k.createdAt = Math.min(k.createdAt, ...rest.map(r => r.createdAt));
+    if (rest.some(r => r.pinned)) k.pinned = true; await put('memories', k);
+    for (const r of rest) { await del('memories', r.id); n++; }
+  }
+  return n;
 }
 export const update = (m) => { if (m.vec && m.vecText !== m.text) { delete m.vec; delete m.vecText; } return put('memories', m); };
 export const remove = (id) => del('memories', id);

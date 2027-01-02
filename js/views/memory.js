@@ -101,9 +101,16 @@ export default {
       const R = (ic, t, fn) => h('button.row', { onclick: () => { s.close(); fn(); } }, icon(ic), h('div.t', {}, h('b', {}, t)));
       const s = sheet(null, h('div.group-card', { style: { marginTop: 0 } },
         R('spark', '现在总结', summarizeNow),
+        R('layers', '合并重复', mergeDup),
         R('doc', '导出记忆', exportMem),
         R('book', '导入记忆', importMem),
         R('tune', '整理设置', settings)));
+    }
+    async function mergeDup() {
+      const g = await mem.dupPlan(charId); const n = g.reduce((s, x) => s + x.length - 1, 0);
+      if (!n) { toast('没有重复的'); return; }
+      if (!(await confirmBox(`有 ${n} 条重复，合并成 ${g.length} 条？`, '合并'))) return;
+      await mem.mergeDups(charId); toast(`合并了 ${n} 条`); draw();
     }
     async function summarizeNow() {
       c = c || await char(charId);
