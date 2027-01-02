@@ -673,6 +673,7 @@ const Chat = {
         if (m.kind === 'photos') { out.push({ role: 'user', content: `[发了${(m.imgs || []).length}张图片]` + (i >= src.length - 8 ? `⟦img:${(m.imgs || []).join(',')}⟧` : ''), at: m.at }); continue; }
         let content = m.kind === 'ticket' ? `[转账 ¥${m.content.split('|')[0]} ${m.content.split('|')[1] || ''}]` : m.kind === 'voice' ? `[语音] ${m.content}` : m.kind === 'tpic' ? `[发了一张图片（用文字描述的画面）：${m.content}]` : m.content;
         if (m.mode === 'offline' && c.mode !== 'offline') content = '[当时在线下见面] ' + content;
+        else if (c.mode === 'offline' && m.mode && m.mode !== 'offline') content = '[手机上] ' + content;
         if (m.quote) content = `「引用 ${m.quote.who}：${i < cut ? String(m.quote.text).slice(0, 30) : m.quote.text}」\n` + content;
         if (i < cut && content.length > 160) content = content.slice(0, 150) + '…';
         const role = m.role === 'user' ? 'user' : 'assistant', last = out[out.length - 1];
@@ -755,7 +756,12 @@ const Chat = {
         { const you = mask.name && mask.name !== '你' ? mask.name : '对方';
           prompt.push({ role: 'system', content: `（视角铁律：你只是${c.name}，只写${c.name}自己发出的消息。绝对不要替${you}说话、不要写${you}的回复或台词、不要模仿${you}的口吻（比如用${you}对你的称呼来叫你自己），也不要替${you}做决定。${you}还没回复时，就以${c.name}的身份继续或者安静等待。）` }); }
         if (!input) prompt.push({ role: 'user', content: `（${mask.name && mask.name !== '你' ? mask.name : '对方'}这会儿还没回复。你是${c.name}，如果想主动说点什么就发，不想就只输出状态块。）` });
-        if (scene === 'offline') prompt.push({ role: 'system', content: `（线下铁律：你们此刻就在同一个地方面对面，不是在发消息，没有手机聊天、没有“回我消息”这回事。紧接着上一段的场景往下写：已经发生过的动作和场景（比如已经到了、已经进门、电梯已经到了）绝对不要再写一遍，时间和位置只能往前推进；先接住${mask.name && mask.name !== '你' ? mask.name : '她'}刚说的话和刚做的事，回应要合逻辑，听懂玩笑和反问。）` });
+        if (scene === 'offline') {
+          // earlier meetings that already left the window (summarized or older): he should still remember them (user 2027-01-03)
+          const inWin = new Set(hist.map(x => x.at)); const before = list.filter(m => m.mode === 'offline' && m.kind !== 'sys' && !inWin.has(m.at) && (m.summarized || m.at < (hist[0]?.at || 0))).slice(-12);
+          if (before.length) prompt.splice(Math.max(0, prompt.length - 1), 0, { role: 'system', content: '【之前见面时发生的】\n' + before.map(m => `${fmtTime(m.at)} ${m.role === 'user' ? (mask.name || '她') : c.name}：${String(m.content).slice(0, 120)}`).join('\n') });
+        }
+        if (scene === 'offline') prompt.push({ role: 'system', content: `（线下铁律：你们此刻就在同一个地方面对面，不是在发消息，没有手机聊天、没有“回我消息”这回事。前面任何“用手机联系”“不要用括号写动作”的说法都是线上的规则，现在不适用。你看得见她的样子、听得见她的语气、碰得到她，要写出此刻你们的距离、你的动作神态和身边的环境；带[手机上]的是之前隔着手机说的，现在人就在你面前。紧接着上一段的场景往下写：已经发生过的动作和场景（比如已经到了、已经进门、电梯已经到了）绝对不要再写一遍，时间和位置只能往前推进；先接住${mask.name && mask.name !== '你' ? mask.name : '她'}刚说的话和刚做的事，回应要合逻辑，听懂玩笑和反问。）` });
         if (scene === 'chat') prompt.push({ role: 'system', content: '（现在是线上：你们隔着手机在发消息，你看不到对方，对方也看不到你。只输出要发出去的文字消息本身。严禁出现任何括号里的动作、神态、旁白或场景描写，不要写（）、()、【】或*…*，哪怕之前见面时这样写过。偶尔（很少）发出一句话又后悔，可以单独一行写 [撤回] 那句话，它会发出去几秒后被你撤回。想的时候也可以单独一行发：[红包] 金额|祝福、[亲属卡] 每月额度|备注、[位置] 地点|详细地址、[分享音乐] 歌名|歌手；对方给你的红包或亲属卡你想收，就单独一行写 [收下]。都按需、很少用。）' });
         const bi = c.bi || await kvGet('bilingual', { on: false, lang: '英语' });
         if (bi.on && scene === 'chat') prompt.push({ role: 'system', content: `（双语模式：每条消息都写成「${bi.lang}原文 // 中文翻译」，特殊行除外。）` });

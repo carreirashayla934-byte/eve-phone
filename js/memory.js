@@ -150,8 +150,8 @@ export async function maybeSummarize(char, userName, onStatus, { force = false }
   const p = await profileFor('summary');
   if (!p) return 0;
   onStatus && onStatus('正在整理旧对话…');
-  const transcript = chunk.map(m => `${m.role === 'user' ? userName : char.name}：${m.content}`).join('\n');
-  const sys = `你在帮${char.name}整理记忆。读下面的对话，输出 JSON：{"summary":"用第三人称写的 2~5 句回顾，保留发生了什么、约好的事、情绪变化","memories":[{"text":"值得长期记住的事实或约定，一句","cat":"${CATS.join("/")} 之一"}]，没有就空数组}。只输出 JSON。`;
+  const transcript = chunk.map(m => `${m.mode === 'offline' ? '（见面时）' : ''}${m.role === 'user' ? userName : char.name}：${m.content}`).join('\n');
+  const sys = `你在帮${char.name}整理记忆。读下面的对话，输出 JSON：{"summary":"用第三人称写的 2~5 句回顾，保留发生了什么、约好的事、情绪变化","memories":[{"text":"值得长期记住的事实或约定，一句","cat":"${CATS.join("/")} 之一"}]，没有就空数组}。标（见面时）的行是两人线下当面相处时发生的，回顾里写明是见面时，在哪、做了什么、有过什么动作和接触都要记下来，和聊天一样算作你们的经历。只输出 JSON。`;
   const txt = await complete(p, [{ role: 'system', content: sys }, { role: 'user', content: transcript }], { stream: false, temperature: 0.3, feature: '记忆' });
   let j; try { j = JSON.parse(txt.replace(/^```(json)?|```$/g, '').trim()); } catch { j = { summary: txt.slice(0, 400), memories: [] }; }
   const span = `${new Date(chunk[0].at).toLocaleDateString()}`;
