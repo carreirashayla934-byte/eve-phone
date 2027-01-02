@@ -218,11 +218,6 @@ export default {
       ti.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); roomSay(); } });
       room.replaceChildren(h('div.rm-top', {}, h('button', { 'aria-label': '收起', onclick: hideRoom }, svg(I.down, 24)), ttl, h('button', { 'aria-label': '结束一起听', onclick: leave }, icon('close', 18))),
         pair, says, st, body, h('div.rm-chat', {}, h('div.rm-bar.glass', {}, histB, ti, sendB)));
-      // keyboard, this room only (user 2027-01-03): the room holds still against iOS's pan and just the input bar sits on the keyboard; event-driven, nothing global
-      { const bar = ti.parentElement, vv = window.visualViewport; let nb = 0;
-        const fit = () => { if (!vv) return; room.style.transform = vv.offsetTop ? `translateY(${vv.offsetTop}px)` : ''; const d = vv.height - 10 - nb; bar.style.transform = d < 0 ? `translateY(${d}px)` : ''; };
-        ti.addEventListener('focus', () => { room.style.transform = bar.style.transform = ''; nb = bar.getBoundingClientRect().bottom; vv?.addEventListener('resize', fit); vv?.addEventListener('scroll', fit); fit(); });
-        ti.addEventListener('blur', () => { vv?.removeEventListener('resize', fit); vv?.removeEventListener('scroll', fit); room.style.transform = bar.style.transform = ''; }); }
       room.classList.add('show'); el.classList.add('rooming'); roomEls = { body, time, st, ttl, nm, c, say, sayMe, ti, mk };
       if (quick) { pair.classList.remove('wait'); const rm = await kvGet('listenRoom', null); roomAt = rm?.at || Date.now(); stLine(); drawRoom(); clearInterval(roomT); roomT = setInterval(() => { stLine(); roomTick(); }, 1000); drawMini(); return; }
       setTimeout(async () => {
