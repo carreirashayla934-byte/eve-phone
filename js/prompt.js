@@ -75,7 +75,8 @@ export async function build({ scene = 'chat', char, history = [], input = '' }) 
     user_persona: mask.persona ? `【${ctx.userName}的设定】\n${mask.persona}` : '',
     wb_before: wb.filter(e => (e.position || 'before') === 'before').map(e => e.content).join('\n'),
     char_desc: char.persona ? `【${ctx.charName}的设定】\n${char.persona}` : '',
-    char_personality: char.personality ? `【性格与说话方式】\n${char.personality}` : '',
+    // chat/offline: the speech style moves next to the newest lines (below) so it isn't buried under memory and history (user 2027-01-03)
+    char_personality: char.personality && scene !== 'chat' && scene !== 'offline' ? `【性格与说话方式】\n${char.personality}` : '',
     wb_after: wb.filter(e => e.position === 'after').map(e => e.content).join('\n'),
     core_memory: mem.core.length ? '【核心记忆】\n' + mem.core.map(m => '· ' + m.text).join('\n') : '',
     long_memory: mem.long.length ? '【你记得的事】\n' + Object.entries(mem.long.reduce((o, m) => ((o[catOf(m)] ||= []).push(m.text), o), {})).map(([k, v]) => `〔${k}〕\n` + v.map(t => '· ' + t).join('\n')).join('\n') : '',
@@ -106,6 +107,7 @@ export async function build({ scene = 'chat', char, history = [], input = '' }) 
     else if (e.role === 'system') pushSys(fill(e.content, ctx));
     else out.push({ role: e.role, content: fill(e.content, ctx), _hist: true });
   }
+  if ((scene === 'chat' || scene === 'offline') && char.personality) out.push({ role: 'system', content: fill(`【${ctx.charName}的说话方式——照这个说】\n${char.personality}\n\n（这是你自己的说话习惯：句数、字数、称呼、口头禅、语气和例句都以这里为准，比通用格式要求优先。例句是语气参考，不要原样照搬。这里如果分了线上和线下两种说法，现在是${scene === 'offline' ? '线下见面' : '线上发消息'}，只用对应的那种。）`, ctx) });
   if ((scene === 'chat' || scene === 'offline') && input) out.push({ role: 'user', content: input });
   for (const t of tails) out.push({ role: 'system', content: t });
   if (scene !== 'chat' && scene !== 'offline' && out[out.length - 1]?.role !== 'user') out.push({ role: 'user', content: '（开始）' });
