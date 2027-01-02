@@ -1512,3 +1512,17 @@ button.wbt-live{background:none;border:0;cursor:pointer}
 .mk-paper::before{content:"";position:absolute;left:34px;top:0;bottom:0;width:1px;background:rgba(0,0,0,.08)}
 .mk-paper .mk-lab b{color:#141416}.mk-paper .mk-lab span{color:#8a8a90}
 .mk-txt{display:block;width:100%;border:0;outline:none;resize:vertical;background:repeating-linear-gradient(to bottom,transparent 0 27px,rgba(0,0,0,.1) 27px 28px);line-height:28px;font-size:15px;color:#1b1b1d;padding:0 0 0 26px;min-height:224px;font-family:var(--sans)}
+/* decoupage paper pieces — kept monochrome */
+dc-tape,dc-stamp,dc-ticket,dc-sticker,dc-photo,dc-note,dc-label,dc-tag{filter:grayscale(1) contrast(.96)}
+dc-tape{pointer-events:none}
+.lt-dct{position:absolute!important;top:-9px;left:50%;width:92px;height:22px;transform:translateX(-50%) rotate(-3deg);z-index:2}
+.lt-deco{position:relative;display:flex;align-items:center;justify-content:space-between;gap:14px;padding:6px 4px 2px}
+.lt-deco dc-ticket{width:212px;color:#26262a}
+.lt-dcs{width:62px;flex:none;touch-action:none;z-index:3}
+.sl-dct{position:absolute!important;top:-8px;left:22px;width:58px;height:17px;z-index:2;transform:rotate(calc(var(--r) * -6 - 4deg))}
+.slip:nth-child(even) .sl-dct{left:auto;right:26px;transform:rotate(5deg)}
+.mk-dct{position:absolute!important;width:48px;height:16px;z-index:2}
+.mk-dct.a{top:-8px;left:-13px;transform:rotate(-28deg)}.mk-dct.b{bottom:-7px;right:-13px;transform:rotate(-24deg)}
+/* petals → birds particle layer over the swallows (vendor/petals, MIT) — dark clip inverted + multiplied = silver-grey ink on the paper */
+.splash .sp-petals{position:absolute;inset:auto;left:-8vw;top:calc(67.2vh - 26vw);width:68vw;height:51vw;pointer-events:none;opacity:0;transition:opacity .9s;filter:invert(1) grayscale(1) contrast(.9)!important;mix-blend-mode:multiply;z-index:3}
+.splash .sp-petals.on{opacity:.7}

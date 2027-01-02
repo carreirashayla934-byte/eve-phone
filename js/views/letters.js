@@ -62,6 +62,7 @@ let timer = 0;
 export function startLetters() { if (timer) return; setTimeout(() => checkLetters().catch(() => {}), 5000); timer = setInterval(() => checkLetters().catch(() => {}), 6e4);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) checkLetters().catch(() => {}); }); }
 
+import '../deco.js';
 const stamp = (c, url, big) => h('span.lt-stamp' + (big ? '.big' : ''), {}, url ? h('i', { style: { backgroundImage: `url(${url})` } }) : h('i', {}, (c?.name || '?').slice(0, 1)));
 function postmark(t) {
   const d = new Date(t); const s = h('span.lt-pm');
@@ -73,7 +74,7 @@ const paras = t => String(t || '').split(/\n+/).map(s => s.trim()).filter(Boolea
 const Read = {
   id: 'letter', title: '信', sub: 'letter',
   render(el, { id, c, url }) {
-    const box = h('div.wrap.lt'); el.append(box);
+    const box = h('div.wrap.lt', { 'data-dc-bounds': '' }); el.append(box);
     (async () => {
       const all = await list(); const l = all.find(x => x.id === id); if (!l) return;
       const mine = l.from === 'me'; const mask = await maskFor(l.charId);
@@ -81,10 +82,12 @@ const Read = {
       if (fresh) { l.read = true; await save(all); }
       const rep = l.replyId && all.find(x => x.id === l.replyId), orig = l.replyTo && all.find(x => x.id === l.replyTo);
       box.replaceChildren(
-        h('article.lt-paper.glass', {}, postmark(mine ? l.sentAt : l.deliverAt), l.title ? h('h2', {}, l.title) : null,
+        h('article.lt-paper.glass', {}, h('dc-tape.lt-dct', { kind: 'washi', pattern: 'pinstripe', color: 'silver', seed: l.id }), postmark(mine ? l.sentAt : l.deliverAt), l.title ? h('h2', {}, l.title) : null,
           h('div.lt-body', {}, ...paras(l.body)), l.ps ? h('p.lt-ps', {}, 'P.S. ' + l.ps) : null,
           h('div.lt-sign', {}, h('span', {}, l.sign || (mine ? mask.name || '我' : c?.name)), h('small', {}, fD(l.sentAt)))),
         h('div.lt-meta.glass', {}, ...[['寄出', fT(l.sentAt)], ['路上', span(l.deliverAt - l.sentAt)], [l.status === 'transit' ? '预计送达' : '送达', fT(l.deliverAt)]].map(([a, b]) => h('div', {}, h('small', {}, a), h('b', {}, b)))),
+        h('div.lt-deco', {}, h('dc-ticket', { kind: 'admit', number: fD(l.sentAt), barcode: '', tearable: '', color: 'white', seed: l.id }, 'SLOW MAIL'),
+          h('dc-stamp.lt-dcs', { loose: '', color: 'white', value: fD(mine ? l.sentAt : l.deliverAt).slice(5), seed: l.id }, url && !mine ? h('img', { src: url, alt: '' }) : null)),
         orig ? h('button.lt-link.glass', { onclick: () => push(Read, { id: orig.id, c, url }) }, icon('mail', 18), h('span', {}, `回你 ${fD(orig.sentAt)} 的信`)) : '',
         rep && rep.status === 'arrived' ? h('button.lt-link.glass', { onclick: () => push(Read, { id: rep.id, c, url }) }, icon('mail', 18), h('span', {}, '他的回信')) : '',
         !mine ? h('button.btn.dark.block', { onclick: () => push(Write, { c, url, replyTo: l.id }) }, icon('pen', 18), '回一封信') : '',
@@ -108,7 +111,7 @@ const Write = {
       const eta = h('small'); const durs = h('div.lt-durs');
       const paint = () => { eta.textContent = '预计 ' + fT(Date.now() + DURS[dur][1]); durs.replaceChildren(...DURS.map((d, i) => h('button' + (i === dur ? '.on' : ''), { onclick: () => { dur = i; paint(); } }, d[0]))); };
       paint();
-      const paper = h('article.lt-paper.edit.glass', {}, stamp(c, url, true), ti, ta, h('div.lt-sign', {}, h('span', {}, mask.name || '我'), h('small', {}, fD(Date.now()))));
+      const paper = h('article.lt-paper.edit.glass', {}, h('dc-tape.lt-dct', { kind: 'masking', color: 'cream' }), stamp(c, url, true), ti, ta, h('div.lt-sign', {}, h('span', {}, mask.name || '我'), h('small', {}, fD(Date.now()))));
       box.replaceChildren(paper, h('section.lt-card.glass', {}, h('div.lt-ch', {}, h('b', {}, '多久送到'), eta), durs),
         h('button.btn.dark.block', { onclick: async () => {
           const body = ta.value.trim(); if (body.length < 2) return toast('信还是空的');

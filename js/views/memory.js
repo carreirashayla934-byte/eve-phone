@@ -1,4 +1,5 @@
 import { h, icon, toast, sheet, confirmBox, area, toggle, pickFile } from '../ui.js';
+import '../deco.js';
 import { char, kvGet, kvSet } from '../store.js';
 import { kvGet as kvg } from '../db.js';
 import * as mem from '../memory.js';
@@ -74,6 +75,7 @@ export default {
       list.replaceChildren(h('div.slips', {}, ...rows.map((m, i) => {
         const meta = [catTab ? mem.catOf(m) : '', fmtTime(m.createdAt), m.from, m.hits ? `想起 ${m.hits} 次` : ''].filter(Boolean).join(' · ');
         const sl = h('div.slip' + (tab === 'long' && mem.faded(m) ? '.fade' : ''), { style: { '--r': `${(i % 3 - 1) * .5}deg`, '--i': i } },
+          h('dc-tape.sl-dct', { kind: ['washi', 'masking', 'paper'][i % 3], pattern: ['pinstripe', 'plain', 'dots', 'grid'][i % 4], color: ['silver', 'white', 'cream'][i % 3], seed: m.id || i }),
           h('p', {}, m.text), h('small', {}, meta), m.conflict ? h('em', {}, `像：「${m.conflict}」`) : null);
         sl.onclick = () => { const open = sl.querySelector('.qt'); list.querySelectorAll('.slip .qt').forEach(x => x.remove()); if (open) return;
           sl.append(h('div.qt', {},

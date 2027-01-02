@@ -3,7 +3,7 @@
 import os, sys, json, hashlib
 v = sys.argv[1]
 files = ['index.html'] + (['manifest.webmanifest'] if os.path.exists('manifest.webmanifest') else [])
-for d in ['css', 'js', 'js/views', 'fonts', 'assets/sfx', 'assets/splash', 'assets/frame']:
+for d in ['css', 'js', 'js/views', 'fonts', 'assets/sfx', 'assets/splash', 'assets/frame', 'vendor/decoupage', 'vendor/decoupage/core', 'vendor/decoupage/elements', 'vendor/petals']:
     for f in sorted(os.listdir(d)):
         p = f'{d}/{f}'
         if os.path.isfile(p) and not f.endswith('.txt'): files.append(p)

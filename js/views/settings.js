@@ -1,4 +1,5 @@
 import { h, icon, push, pop, toast, field, input, area, toggle, confirmBox, sheet, pickImage, pickFile, shrinkImage } from '../ui.js';
+import '../deco.js';
 import { all, get, put, del, uid, kvGet, kvSet, exportAll, importAll, usage, saveBlob, blobUrl } from '../db.js';
 import { listModels, testProfile } from '../api.js';
 import { MARKERS, SCENES, defaultPreset } from '../prompt.js';
@@ -103,7 +104,7 @@ export const MaskEdit = {
       f.persona.value = m.persona || '';
       const no = String([...(m.id || 'new')].reduce((a, ch) => (a * 31 + ch.charCodeAt(0)) % 100000, 7)).padStart(5, '0');
       const photo = h('button.mk-photo', { type: 'button', 'aria-label': '换照片' });
-      const paintPhoto = async () => { const u = m.avatar ? await blobUrl(m.avatar) : ''; photo.style.backgroundImage = u ? `url(${u})` : ''; photo.replaceChildren(u ? '' : h('b', {}, (m.name || '我').slice(0, 1)), h('i.mk-tape.a'), h('i.mk-tape.b')); };
+      const paintPhoto = async () => { const u = m.avatar ? await blobUrl(m.avatar) : ''; photo.style.backgroundImage = u ? `url(${u})` : ''; photo.replaceChildren(u ? '' : h('b', {}, (m.name || '我').slice(0, 1)), h('dc-tape.mk-dct.a', { kind: 'washi', pattern: 'pinstripe', color: 'silver', seed: 'mka' + (m.id || '') }), h('dc-tape.mk-dct.b', { kind: 'masking', color: 'white', seed: 'mkb' + (m.id || '') })); };
       photo.onclick = async () => { const file = await pickImage(); if (!file) return; try { m.avatar = await saveBlob(await shrinkImage(file, 512)); await paintPhoto(); } catch (e) { toast('换照片失败：' + (e.message || e)); } };
       await paintPhoto();
       // 给谁用

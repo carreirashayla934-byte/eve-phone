@@ -20,7 +20,7 @@ const TABS = [
 ];
 const START = 2;
 
-const VERSION = 'v163';
+const VERSION = 'v164';
 async function boot() {
   const splash = runSplash();
   const upd = watchUpdates(splash);
@@ -215,6 +215,7 @@ function buildDock() {
 
 function runSplash() {
   const el = document.getElementById('splash');
+  let PET = null; if (!matchMedia('(prefers-reduced-motion: reduce)').matches) import('./petals.js').then(m => { PET = m; m.preload(el); }).catch(() => {});
   if (localStorage.getItem('eveSplash') === 'dark') el.classList.add('dark');
   const cv = el.querySelector('canvas'), cx = cv.getContext('2d');
   const pct = el.querySelector('.sp-pct'), bar = el.querySelector('.sp-line i');
@@ -412,7 +413,7 @@ function runSplash() {
     done() {
     const wait = Math.max(0, 900 - (performance.now() - t0)); if (!upd) label.textContent = '// ready · ' + VERSION;
     // stays after loading; any tap enters (no prompt shown)
-    setTimeout(() => { ready = true; setTimeout(() => { pct.textContent = '100%'; bar.style.width = '100%'; el.classList.add('done');
+    setTimeout(() => { ready = true; setTimeout(() => PET?.play(), 1100); setTimeout(() => { pct.textContent = '100%'; bar.style.width = '100%'; el.classList.add('done');
       const enter = () => { el.removeEventListener('pointerdown', enter); try { burst(); } catch {} setTimeout(() => el.classList.add('out'), 650); setTimeout(() => { alive = false; cancelAnimationFrame(raf); el.remove(); }, 1450); };
       el.addEventListener('pointerdown', enter); }, 450); }, wait);
   } };
