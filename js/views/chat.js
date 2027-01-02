@@ -773,7 +773,7 @@ const Chat = {
           anxRound++;
           prompt.push({ role: 'system', content: `（${mask.name || '对方'}已经${mins}分钟没回你了，这是你第${anxRound}次忍不住发消息。按你的性格再发 1~3 条：可以追问、撒娇、生闷气、担心，或者假装不在意。不要重复之前说过的话。）` });
         }
-        try { const rm = await kvGet('listenRoom', null); if (rm?.cid === c.id) { const mu = await import('../music.js'); const cur = mu.player.cur || await kvGet('musicNow', null); if (cur) prompt.push({ role: 'system', content: `（你们现在戴着耳机在一起听歌，正在放《${cur.name}》- ${(cur.artist || []).join(' / ')}${mu.player.audio.paused ? '（暂停中）' : ''}。可以自然地聊到这首歌，不用每句都提。）` }); } } catch {}
+        try { const rm = await kvGet('listenRoom', null); if (rm?.cid === c.id) { const mu = await import('../music.js'); const cur = mu.player.cur, a = mu.player.audio; if (cur && a.src && !a.paused && !a.ended) prompt.push({ role: 'system', content: `（你们现在戴着耳机在一起听歌，正在放《${cur.name}》- ${(cur.artist || []).join(' / ')}。只有话题碰到时才提这首歌，大多数回复不要提音乐。）` }); } } catch {}   // only while a song is actually playing (user 2027-01-03: 音乐都停了老提)
         if (!opt.found && c.tools?.weather) prompt.push({ role: 'system', content: `（只有聊到天气、出门或对方那边情况、你确实想知道时，才单独一行写 [天气] 城市名${c.city ? '（你在' + c.city + '）' : ''}，会把实时天气给你，你再接着回。不要主动播报天气。）` });
         if (!opt.found) prompt.push({ role: 'system', content: '（你可以翻你们以前的聊天记录：想不起某件事、想确认对方以前说过什么时，单独一行写 [翻记录] 关键词，会把找到的原文给你，你再接着回。记不清的事不要编。用 [记住] 时可以在末尾加 #重要度(1-10) #情绪词，例如：[记住] 她怕打雷 #7 #担心）' });
         else if (String(opt.found.q).startsWith('⛅')) { let w = ''; try { w = await weather(opt.found.q.slice(1)); } catch (e) { w = '没查到：' + e.message; }
